@@ -449,6 +449,23 @@ func fend() -> void:
 			return
 
 
+func stand_off(limit := 14.0) -> void:
+	## Turn round and deal with whoever has followed before doing anything that needs both hands.
+	var end := w.time + limit
+	while w.time < end and w.player.hp > 0:
+		var near: Sick = null
+		for s in threats(110.0):
+			if s.tgt == "player" and s.mode in ["chase", "windup", "lunge", "recover", "stagger"] and (near == null or s.pos.distance_squared_to(w.player.pos) < near.pos.distance_squared_to(w.player.pos)):
+				near = s
+		if near == null:
+			break
+		aim_at(near.pos)
+		if near.pos.distance_to(w.player.pos) < 30.0 and near.mode != "stagger" and w.player.shove_t <= 0.0 and w.player.swing_t <= 0.0:
+			hit(near.pos)
+		await ticked
+	halt()
+
+
 func state() -> Dictionary:
 	var m := {}
 	for k: String in w.mates:

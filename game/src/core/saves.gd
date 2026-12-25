@@ -274,7 +274,7 @@ static func _shaped(d: Dictionary) -> bool:
 
 static func _info(r: Dictionary) -> Dictionary:
 	var b: Dictionary = r.body
-	return {"saved_at": r.saved_at, "phase": b.phase, "clock": b.clock, "seed": int(b.seed), "home": _home(b)}
+	return {"saved_at": r.saved_at, "phase": b.phase, "clock": b.clock, "seed": int(b.seed), "day": int(b.get("day", 1)), "home": _home(b)}
 
 
 static func _home(b: Dictionary) -> Array:

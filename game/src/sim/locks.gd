@@ -16,6 +16,8 @@ static func pins(w: World, id: String) -> int:
 
 static func begin(w: World, id: String, at: Vector2) -> void:
 	if Items.at_hand(w, "pick") <= 0:
+		if id.begins_with("door:"):
+			w.flags["tried_" + id.trim_prefix("door:")] = true
 		w.cue("locked", at)
 		w.say("player", "need_pick")
 		return

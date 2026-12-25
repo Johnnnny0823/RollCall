@@ -65,11 +65,13 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 		"pry":
 			Act.start_work(w, "pry", 1.6, id)
 		"boarded":
+			w.flags["tried_" + id] = true
 			w.cue("locked", (w.doors[id] as Door)._mid)
 			w.say("player", "boarded")
 		"unlock":
 			Act.start_work(w, "unlock", 0.7, id)
 		"locked":
+			w.flags["tried_" + id] = true
 			w.cue("locked", (w.doors[id] as Door)._mid)
 			w.say("player", "locked_key" if (w.doors[id] as Door)._latch == "key" else "locked_chain")
 		"knock":

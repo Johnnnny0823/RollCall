@@ -629,7 +629,8 @@ static func search(b: Bot, id: String) -> bool:
 	for _i in 6:
 		if w.is_set("searched_" + id):
 			return true
-		if not await b.tap("s_" + id, 1.0):
+		await b.stand_off()
+		if not await b.go(w.campus.open_near(at + Vector2(0, 14), 6.0), 11.0) or not await b.tap("s_" + id, 1.0):
 			return b.fail("could not reach " + id)
 		var end := w.time + 14.0
 		while w.flags.has("lock") and w.time < end and w.player.hp > 0:

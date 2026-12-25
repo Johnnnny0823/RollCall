@@ -99,7 +99,7 @@ static func _people(w: World, out: Array[Dictionary]) -> void:
 		if d > 28.0 or not w.sees(p.pos, q.pos, false):
 			continue
 		if q.role != "":
-			_add(w, out, "p_" + q.id, q.pos, d, 4.0, "meet", "meet_" + q.role, "", "", q.id)
+			_add(w, out, "p_" + q.id, q.pos, d, 4.0, "meet", "chat" if q.role.begins_with("stu_") and not w.is_set("met_stu" if q.role == "stu_a" else "met_" + q.role) else "meet_" + q.role, "", "", q.id)
 		elif w.phase == "day":
 			_add(w, out, "p_" + q.id, q.pos, d, 12.0, "chat", "chat", "", "", q.id)
 
