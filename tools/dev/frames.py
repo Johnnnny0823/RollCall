@@ -1,6 +1,7 @@
 """Measures frame times of the real program at 1920x1080 while the key-driven player plays.
 
-  python tools/dev/frames.py [WIDTHxHEIGHT] [day] [night] [dawn]
+  python tools/dev/frames.py [WIDTHxHEIGHT] [day] [night] [dawn] [walk] [siege]
+walk is the way across the big campus on the second day, siege the second night in the classroom.
 Run it alone: anything else that uses the computer spoils the numbers. The window is off screen,
 vertical sync is off, and sound goes to the Dummy driver. About two minutes, one part after the other.
 """
@@ -13,7 +14,8 @@ import threading
 import time
 
 CASES = r"D:\AI-Workspace\test-output\RollCall\cases"
-PARTS = [("day", ["a_all_home", "--play", "--seed", "1", "--until", "24"]), ("night", ["night_walk", "--load", "crisis"]), ("dawn", ["save_dawn", "--load", "dawn", "--until", "440"])]
+PARTS = [("day", "", ["a_all_home", "--play", "--seed", "1", "--until", "24"]), ("night", "crisis_1", ["night_walk", "--load", "crisis"]),
+    ("dawn", "dawn_2", ["save_dawn", "--load", "dawn"]), ("walk", "dawn_2", ["lockers", "--load", "dawn"]), ("siege", "crisis_2", ["night_two", "--load", "crisis"])]
 
 
 def engines() -> int:
@@ -26,7 +28,7 @@ def main() -> int:
     size = next((x for x in a if "x" in x), "1920x1080")
     only = [x for x in a if "x" not in x]
     text = []
-    for name, args in PARTS:
+    for name, step, args in PARTS:
         if only and name not in only:
             continue
         most = [0]
@@ -41,6 +43,8 @@ def main() -> int:
         saves = os.path.join(CASES, "times_" + name)
         shutil.rmtree(saves, ignore_errors=True)
         shutil.copytree(os.path.join(CASES, "_played"), saves)
+        if step:
+            shutil.copy(os.path.join(saves, "steps", step + ".json"), os.path.join(saves, step.split("_")[0] + ".json"))
         r = subprocess.run([sys.executable, "tools/dev/sbx.py", "main", *([] if name == "day" else ["--no-import"]), "--timeout", "150", "--", "--resolution", size, "--disable-vsync", "--audio-driver", "Dummy",
                             "-s", "res://tests/play_keys.gd", "++", *args, "--saves", saves.replace("\\", "/"), "--unattended", "--times"], capture_output=True)
         going[0] = False
