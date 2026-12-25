@@ -32,6 +32,7 @@ func _run() -> void:
 	_test_round_trips()
 	_test_failures()
 	_test_repeat()
+	_test_old_saves()
 	await _test_runs()
 
 	_wipe(_root_dir)
@@ -81,8 +82,8 @@ func _click(button: MouseButton, down := true) -> InputEventMouseButton:
 
 func _test_settings(s: Node) -> void:
 	var path: String = s.path
-	_check(s.binds.size() == 21 and InputMap.has_action("quick_save") and InputMap.action_get_events("move_up").size() == 1, "settings: actions registered")
-	var names: Array = ["move_up", "run", "sneak", "use", "shove", "throw", "remote", "volume_up", "volume_down", "pause", "book", "dev_overlay"].map(func(a: String) -> String: return s.label(a))
+	_check(s.binds.size() == 24 and InputMap.has_action("quick_save") and InputMap.action_get_events("move_up").size() == 1, "settings: actions registered")
+	var names: Array = ["move_up", "run", "sneak", "use", "strike", "throw", "remote", "volume_up", "volume_down", "pause", "book", "dev_overlay"].map(func(a: String) -> String: return s.label(a))
 	_check(names == ["W", "左 Shift", "Ctrl", "E", "左鍵", "右鍵", "空白鍵", "滾輪上", "滾輪下", "Esc", "Tab", "F3"], "settings: labels", str(names))
 
 	_put_file(path, "{ this is not json")
@@ -105,8 +106,8 @@ func _test_settings(s: Node) -> void:
 	s.reset_keys()
 	var other: String = s.rebind("use", _key(KEY_Q))
 	_check(other == "call" and s.label("use") == "Q" and s.label("call") == "E", "settings: conflict swaps")
-	other = s.rebind("shove", _key(KEY_ESCAPE))
-	_check(other == "pause" and s.label("pause") == "左鍵" and s.label("shove") == "Esc", "settings: swapping with pause keeps it bound")
+	other = s.rebind("strike", _key(KEY_ESCAPE))
+	_check(other == "pause" and s.label("pause") == "左鍵" and s.label("strike") == "Esc", "settings: swapping with pause keeps it bound")
 	_check(s.rebind("drop", InputEventMouseMotion.new()) == "" and s.label("drop") == "G", "settings: motion is not a binding")
 
 	s.put("vol_voice", 0.25)
@@ -117,9 +118,17 @@ func _test_settings(s: Node) -> void:
 	s.reload()
 	_check(s.num("vol_voice") == 0.25 and s.on("toggle_grab") and s.num("vol_master") == 0.8 and s.label("use") == "Q" and s.label("pause") == "左鍵", "settings: persisted")
 	s.reset_keys()
-	_check(s.label("use") == "E" and s.label("pause") == "Esc" and s.label("shove") == "左鍵", "settings: reset keys")
+	_check(s.label("use") == "E" and s.label("pause") == "Esc" and s.label("strike") == "左鍵", "settings: reset keys")
 	s.put("toggle_run", false)
+
+	_put_file(path, JSON.stringify({"version": 1, "values": {"toggle_grab": false, "vol_sfx": 0.5}, "keys": {"shove": {"mouse": MOUSE_BUTTON_LEFT}, "call": {"key": KEY_Z}}}))
+	s.reload()
+	_check(s.on("toggle_grab") and s.num("vol_sfx") == 0.5 and s.label("strike") == "左鍵" and s.label("shove") == "V" and s.label("call") == "Z", "settings: first version moves to the new grab and strike keys")
 	s.put("toggle_grab", false)
+	s.flush()
+	s.reload()
+	_check(not s.on("toggle_grab"), "settings: holding to push stays chosen")
+	s.reset_keys()
 
 
 # --------------------------------------------------------------------------
@@ -152,7 +161,7 @@ func _test_pilot(s: Node) -> void:
 	p.read(o, null, dt)
 	await process_frame
 	p.read(o, null, dt)
-	_check(o.use_hit and o.volume == 1 and o.shove and not o.has_aim, "pilot: presses stay until a tick clears them")
+	_check(o.use_hit and o.volume == 1 and o.strike and not o.has_aim, "pilot: presses stay until a tick clears them")
 	o.clear_edges()
 
 	await process_frame
@@ -424,7 +433,7 @@ func _test_failures() -> void:
 
 
 func _counts(w: World) -> Array:
-	return [w.mates.size(), w.sick.size(), w.things.size(), w.doors.size(), w.crowd.size(), w.player.hands.size()]
+	return [w.mates.size(), w.sick.size(), w.things.size(), w.doors.size(), w.crowd.size(), w.player.bag.size()]
 
 
 func _test_repeat() -> void:
@@ -441,6 +450,24 @@ func _test_repeat() -> void:
 	var row: Dictionary = Saves.list()[0]
 	_check(row.ok and row.phase == w.phase and row.seed == 1 and row.saved_at > 0 and row.home is Array, "saves: list details", str(row))
 	Saves.discard("crisis")
+
+
+func _test_old_saves() -> void:
+	## Saves of the build before the bag still open and play on.
+	for slot: String in ["crisis", "dawn"]:
+		var from := FileAccess.get_file_as_string("res://tests/data/%s_v2.json" % slot)
+		_put_file(Saves.dir + "/%s.json" % slot, from)
+		var r := Saves.read(slot)
+		_check(r.ok, "old save %s: opens" % slot, str(r.get("why")))
+		if not r.ok:
+			continue
+		var w: World = r.world
+		_check(w.things.has("bat_1") and w.player.bag is Array and w.player.gear.size() == 3, "old save %s: has the new things" % slot)
+		for i in 1800:
+			w.tick(Orders.new())
+			w.events.clear()
+		_check(w.player.hp > 0 or slot == "crisis", "old save %s: runs for half a minute" % slot, "%s %.0f" % [w.phase, w.phase_t])
+		Saves.discard(slot)
 
 
 func _test_runs() -> void:

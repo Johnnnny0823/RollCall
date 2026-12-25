@@ -12,9 +12,12 @@ const SHELTERS := [[24.6, 11.6], [28.0, 12.4], [32.4, 11.0], [36.6, 12.2], [46.4
 static func step(w: World) -> void:
 	var dt := Tune.DT
 	for s in w.sick:
+		if s.hp <= 0.0:
+			continue
 		if s.delay > 0.0:
 			s.delay -= dt
 			if s.delay <= 0.0:
+				s.wait = 0.0
 				s.enter("enter")
 				w.cue("arrive", s.pos, {"n": s.n})
 			continue
@@ -26,6 +29,10 @@ static func step(w: World) -> void:
 			_tire(w, s, dt)
 		if s.tough_t <= 0.0:
 			s.tough = 0
+		if s.follow_t > 0.0:
+			s.follow_t -= dt
+			if s.follow_t <= 0.0:
+				_turn_with(w, s)
 		if (w.tick_n + s.n) % 4 == 0 and s.group != "street":
 			_watch(w, s)
 		_act(w, s, dt)
@@ -37,6 +44,18 @@ static func step(w: World) -> void:
 			if s.mode == "stagger" and got < s.vel.length() * dt * 0.4 and s.vel.length() > 60.0:
 				w.cue("thud", s.pos)
 				s.vel *= 0.1
+				s.hp -= Tune.THUD
+				if s.hp <= 0.0:
+					_die(w, s)
+	_sweep(w)
+
+
+static func _sweep(w: World) -> void:
+	for i in range(w.sick.size() - 1, -1, -1):
+		var s := w.sick[i]
+		if s.hp <= 0.0:
+			w.sick.remove_at(i)
+			w.fallen.append(s)
 
 
 # --------------------------------------------------------------------------
@@ -45,7 +64,7 @@ static func step(w: World) -> void:
 static func exposed(w: World, b: Body) -> bool:
 	if b == w.player:
 		return w.player.hp > 0
-	return (b as Mate).mode != "hide"
+	return not (b as Mate).mode in ["hide", "down", "dead"]
 
 
 static func _low(b: Body) -> bool:
@@ -55,7 +74,7 @@ static func _low(b: Body) -> bool:
 
 
 static func _watch(w: World, s: Sick) -> void:
-	if w.phase == "day" or s.mode in ["stagger", "enter"]:
+	if w.phase == "day" or s.mode == "stagger" or s.hp <= 0.0:
 		return
 	var hunting := s.mode in ["chase", "windup", "lunge", "recover"]
 	if w.phase == "dawn" and s.spent > 0.0 and not hunting:
@@ -74,6 +93,8 @@ static func _watch(w: World, s: Sick) -> void:
 		var reach := Tune.SIGHT_DAY if w.phase == "dawn" else Tune.SIGHT_NIGHT
 		if hunting:
 			reach *= 1.35
+		elif s.mode == "enter":
+			reach *= 0.5           # they come in after the noise, not after faces
 		if low:
 			reach *= Tune.SIGHT_SNEAK
 		if b == w.player and w.player.running:
@@ -94,7 +115,10 @@ static func _watch(w: World, s: Sick) -> void:
 		s.notice = maxf(0.0, s.notice - gap * 0.9)
 		s.unseen += gap
 		return
-	s.notice = minf(1.2, s.notice + lerpf(1.3, 0.15, clampf(bd / br, 0.0, 1.0)))
+	var gain := lerpf(1.3, 0.15, clampf(bd / br, 0.0, 1.0))
+	if best == w.player:
+		gain *= 1.0 - 0.12 * int(w.player.skill.calm)
+	s.notice = minf(1.2, s.notice + gain)
 	if s.notice < 1.0 and not hunting:
 		if s.mode in ["idle", "drift", "search", "gather", "shelter"]:
 			s.turn_to(best.pos - s.pos, 0.4)
@@ -121,7 +145,7 @@ static func hear(w: World, s: Sick, v: Wave, level: float) -> void:
 		return
 	if v.kind in ["bang", "crash", "scratch", "growl"] and s.pos.distance_to(v.at) < (48.0 if v.kind != "growl" else 4.0):
 		return
-	if s.mode == "enter" and level < 6.0:
+	if s.hp <= 0.0 or (s.mode == "enter" and level < 4.0):
 		return
 	var hunting := s.mode in ["chase", "windup", "lunge", "recover", "stagger"]
 	var value := level
@@ -141,8 +165,13 @@ static func hear(w: World, s: Sick, v: Wave, level: float) -> void:
 	s.heat = maxf(value, s.heat if same else 0.0)
 	s.mem = Tune.MEMORY + minf(4.0, value * 0.12)
 	s.ear = v.kind
+	s.follow_t = 0.0
+	if value > 3.0:
+		s.calm_post = ""       # whatever was behind that door is forgotten
 	if same:
 		return
+	if v.kind in ["can", "ring"]:
+		_herd(w, s, v.at)
 	var spread := clampf(6.0 + value * 0.9, 8.0, 34.0)
 	s._jit = Vector2.from_angle(w.rng.randf() * TAU) * spread * sqrt(w.rng.randf())
 	s.door = ""
@@ -153,6 +182,56 @@ static func hear(w: World, s: Sick, v: Wave, level: float) -> void:
 		s.enter("alert")
 		s.wait = w.rng.randf_range(0.18, 0.55)
 	w.cue("turned", s.pos, {"n": s.n, "to": v.at})
+
+
+static func _herd(w: World, s: Sick, at: Vector2) -> void:
+	## When one of them turns round, the ones beside it do as well, a moment later. So a can
+	## thrown a little short still moves the whole knot of them.
+	for q in w.sick:
+		if q == s or q.delay > 0.0 or q.hp <= 0.0 or q.tgt != "" or q.group == "street" or q.follow_t > 0.0:
+			continue
+		if not (q.mode in ["idle", "drift", "search", "shelter"] or (q.mode == "bang" and q.heat <= 4.0)):
+			continue
+		if q.pos.distance_squared_to(s.pos) < Tune.HERD * Tune.HERD and w.sees(q.pos, s.pos, false):
+			q.follow = at
+			q.follow_t = w.rng.randf_range(0.35, 1.0)
+
+
+static func _turn_with(w: World, s: Sick) -> void:
+	if s.tgt != "" or s.mode in ["alert", "seek", "chase", "stagger", "enter"]:
+		return
+	s.goal = s.follow
+	s.heat = 6.0
+	s.mem = Tune.MEMORY
+	s.ear = "herd"
+	s.door = ""
+	s.calm_post = ""
+	s._jit = Vector2.from_angle(w.rng.randf() * TAU) * 26.0 * sqrt(w.rng.randf())
+	s.enter("alert")
+	s.wait = w.rng.randf_range(0.1, 0.3)
+	w.cue("turned", s.pos, {"n": s.n, "to": s.goal})
+
+
+static func wound(w: World, s: Sick, dmg: float, dir: Vector2, power: float, by: Body) -> void:
+	## Hit with something. They take a lot of it, and only the head-on ones see it coming.
+	s.hp -= dmg
+	w.cue("sick_hit", s.pos, {"n": s.n, "dir": dir, "left": clampf(s.hp / Tune.SICK_HP, 0.0, 1.0)})
+	if s.hp > 0.0:
+		knock(w, s, dir, power, by)
+	else:
+		s.face = -dir
+		_die(w, s)
+
+
+static func _die(w: World, s: Sick) -> void:
+	s.enter("fallen")
+	s.vel = Vector2.ZERO
+	s.door = ""
+	s.tgt = ""
+	w.cue("sick_down", s.pos, {"n": s.n})
+	w.noise(s.pos, 5.0, "fall", "sick")
+	w.flags["kills"] = int(w.flags.get("kills", 0)) + 1
+	Items.gain(w, 10, "kill")
 
 
 static func knock(w: World, s: Sick, dir: Vector2, power: float, by: Body) -> void:
@@ -177,7 +256,10 @@ static func knock(w: World, s: Sick, dir: Vector2, power: float, by: Body) -> vo
 static func _act(w: World, s: Sick, dt: float) -> void:
 	match s.mode:
 		"enter":
-			if Walk.go(w, s, s.home, 42.0, w.nav.claw, 14.0, 2.0) or s.t > 40.0:
+			s.wait -= dt
+			if s.wait > 0.0:
+				Walk.brake(s)
+			elif Walk.go(w, s, s.home, (Tune.SICK_ENTER if s.group in ["corridor", "courtyard"] else Tune.SICK_SEEK) * (0.9 + 0.04 * (s.n % 6)), w.nav.claw, 14.0, 2.0) or s.t > 60.0:
 				_calm(w, s)
 		"idle":
 			Walk.brake(s)

@@ -67,10 +67,10 @@ func refresh(w: World) -> void:
 			continue
 		for p in d._cells:
 			var i := p.y * c.w + p.x
-			_fixed[claw][i] = 14.0
+			_fixed[claw][i] = 60.0 if d.latched else 14.0      # a bolted door is not a way in while there is another
 			_fixed[walk][i] = 2.0
 			_fixed[roll][i] = 2.0
-			if d.latched:
+			if d.latched or d.plank > 0.0:
 				walk.set_point_solid(p, true)
 				roll.set_point_solid(p, true)
 			_weigh(p)

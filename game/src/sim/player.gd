@@ -11,7 +11,8 @@ var iframe := 0.0
 var shove_t := 0.0
 var throw_t := 0.0
 var hurt_t := 0.0
-var hands: Array = []        ## ids of carried things, at most two
+var bag: Array = []          ## ids of carried things, newest last
+var gear := {"weapon": "", "body": "", "back": ""}      ## ids of what is worn or in the fist
 var grab := ""               ## id of the thing being pushed
 var grab_off := Vector2.ZERO ## thing position relative to the player while pushing
 var grab_latched := false    ## toggle mode: keep holding after the key is released
@@ -21,16 +22,24 @@ var busy_t := 0.0
 var busy_need := 0.0
 var busy_on := ""
 var bandaged := false
+var swing_t := 0.0           ## time left in the swing of a weapon
+var xp := 0
+var level := 1
+var points := 0              ## earned and not yet spent
+var skill := {"body": 0, "arm": 0, "hand": 0, "calm": 0}
+var food := Tune.FOOD
+var latch := true            ## a tap takes hold of things, another tap lets go
 
 var _focus := ""
 var _press_t := -1.0
 var _press_on := ""
 var _shove_dir := Vector2.DOWN
 var _shove_done := false
+var _swing_done := false
 var _step := 0.0
 var _winded := false
 var _blocked := 0.0
 
 
-func free_hand() -> bool:
-	return hands.size() < 2
+func air_max() -> float:
+	return Tune.STAMINA + 12.0 * int(skill.body)

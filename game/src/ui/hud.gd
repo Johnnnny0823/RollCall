@@ -15,8 +15,11 @@ const Top := preload("res://src/ui/hud_top.gd")
 const Hint := preload("res://src/ui/hud_hint.gd")
 const Roll := preload("res://src/ui/hud_roll.gd")
 const Rest := preload("res://src/ui/hud_rest.gd")
+const Down := preload("res://src/ui/hud_down.gd")
+const STAY := ["wear", "unwear", "drop", "learn"]     ## bag choices that leave the sheet open
 const PANELS := {
 	"book": preload("res://src/ui/panel_book.gd"),
+	"bag": preload("res://src/ui/panel_bag.gd"),
 	"duty": preload("res://src/ui/panel_duty.gd"),
 	"clue": preload("res://src/ui/panel_clue.gd"),
 	"breakfast": preload("res://src/ui/panel_breakfast.gd"),
@@ -38,6 +41,7 @@ var hint := Hint.new()
 var talk := Talk.new()
 var roll := Roll.new()
 var rest := Rest.new()
+var fallen := Down.new()
 
 var _play := Node2D.new()    ## everything that steps aside for a panel
 var _later: Array = []       ## [seconds, event] panels that open after a pause
@@ -48,7 +52,7 @@ var _hear := {}
 func _init() -> void:
 	layer = 10
 	add_child(_play)
-	for n: Node2D in [ears, body, remote, rest, top, hint, talk, prompt, roll]:
+	for n: Node2D in [ears, body, remote, rest, fallen, top, hint, talk, prompt, roll]:
 		_play.add_child(n)
 	_hear = {
 		"say": _say, "announce": _announce, "heard": _heard, "panel": _panel,
@@ -59,6 +63,9 @@ func _init() -> void:
 		"unlock": _simple, "ate": _ate, "release": _release, "door_broken": _door_broken, "door_crack": _door_crack,
 		"roll_start": _roll_start, "roll_name": _roll_name, "roll_end": _roll_end, "plan_set": _plan_set, "horn": _horn, "saved": _saved,
 		"rest_stop": _rest_stop, "loaded": _loaded,
+		"wear": _wear, "gear_broken": _broke, "make_no": _why, "heal_no": _why, "made": _made, "found": _found, "xp": _xp, "level": _level, "learned": _learned,
+		"hurt": _hurt, "plank_broken": _simple, "pried": _simple, "hungry": _hungry, "settled": _settled,
+		"mate_down": _mate, "mate_silent": _mate, "mate_up": _mate, "mate_dead": _mate,
 	}
 
 
@@ -77,7 +84,7 @@ func bind(w: World) -> void:
 	world = w
 	_drop_panel()
 	_later.clear()
-	for n in [ears, prompt, body, remote, rest, top, hint, talk, roll]:
+	for n in [ears, prompt, body, remote, rest, fallen, top, hint, talk, roll]:
 		n.clear()
 	if w.phase == "day" and w.phase_t < 1.0:
 		top.title("day")
@@ -114,6 +121,7 @@ func frame(w: World, view: Node, dt: float) -> void:
 	talk.frame(w, view, dt)
 	ears.frame(w, view, dt)
 	body.frame(w, dt)
+	fallen.frame(w, view, dt)
 	remote.frame(w, dt)
 	rest.frame(w, dt)
 	top.quiet = w.is_set("resting")
@@ -127,6 +135,7 @@ func frame(w: World, view: Node, dt: float) -> void:
 	_busy.clear()
 	talk.box_of(_busy)
 	body.box_of(_busy)
+	fallen.box_of(_busy)
 	remote.box_of(_busy)
 	top.box_of(_busy)
 	hint.box_of(_busy)
@@ -141,13 +150,24 @@ func blocks_game() -> bool:
 
 
 func toggle_book() -> void:
-	if world == null:
+	_toggle("book")
+
+
+func toggle_bag() -> void:
+	_toggle("bag")
+
+
+func _toggle(what: String) -> void:
+	if world == null or (what == "bag" and world.player.hp <= 0):
 		return
-	if panel == null:
-		hint.done("book")
-		top.show_goal()
-		_open("book", {})
-	elif panel_name == "book":
+	if panel == null or (panel_name != what and panel_name in ["book", "bag"] and panel.live):
+		hint.done(what)
+		if what == "bag" and Items.open(world):
+			hint.done("settled")
+		if what == "book":
+			top.show_goal()
+		_open(what, {})
+	elif panel_name == what:
 		panel.leave()
 
 
@@ -196,7 +216,8 @@ func _chosen(id: String) -> void:
 		_later.append([0.0, {"name": "recap"}])
 		panel.leave()
 	elif id.contains(":"):
-		panel.leave()
+		if not id.get_slice(":", 0) in STAY:
+			panel.leave()
 		pick.emit(id)
 	else:
 		panel.leave()
@@ -230,8 +251,8 @@ func _simple(e: Dictionary, _w: World, _v: Node) -> void:
 		top.news(s, "black" if e.e in ["storm", "rain_up", "lamp_out", "table_moved"] else "cream")
 
 
-func _full(_e: Dictionary, _w: World, _v: Node) -> void:
-	top.near(Lines.WHY.full)
+func _full(e: Dictionary, _w: World, _v: Node) -> void:
+	top.near(Lines.WHY.get(e.get("why", ""), Lines.WHY.full))
 
 
 func _empty(_e: Dictionary, _w: World, _v: Node) -> void:
@@ -335,8 +356,8 @@ func _roll_start(_e: Dictionary, w: World, _v: Node) -> void:
 
 
 func _roll_name(e: Dictionary, w: World, view: Node) -> void:
-	roll.call_name(e.who, e.here)
-	if not e.here:
+	roll.call_name(e.who, e.here, e.get("gone", false))
+	if not e.here and not e.get("gone", false):
 		ears.hear(w, view, "phone", e.pos, 8.0, "phone")
 
 
@@ -361,6 +382,59 @@ func _saved(e: Dictionary, _w: World, _v: Node) -> void:
 func _rest_stop(e: Dictionary, _w: World, _v: Node) -> void:
 	var why: String = e.get("why", "")
 	top.near(Words.REST.self if why == "self" else Words.fill(Words.REST.stop, Lines.WHY.get(why, "")))
+
+
+func _why(e: Dictionary, _w: World, _v: Node) -> void:
+	top.near(Lines.WHY.get(e.get("why", ""), ""))
+
+
+func _wear(e: Dictionary, _w: World, _v: Node) -> void:
+	if panel == null:          # picked up and put on at once
+		top.near(Words.fill(Words.PUT_ON, Lines.ITEM[e.kind][0]))
+
+
+func _broke(e: Dictionary, _w: World, _v: Node) -> void:
+	top.news(Words.fill(Words.BROKE, Lines.ITEM[e.kind][0]), "red")
+
+
+func _made(e: Dictionary, _w: World, _v: Node) -> void:
+	top.near(Words.fill(Words.MADE, Lines.MAKE[e.id][0]))
+
+
+func _found(e: Dictionary, _w: World, _v: Node) -> void:
+	var list := PackedStringArray()
+	for k: String in e.items:
+		list.append(Lines.ITEM[k][0] + (" %d" % e.items[k] if e.items[k] > 1 else ""))
+	top.near(Words.fill(Words.GOT, "、".join(list)))
+
+
+func _xp(e: Dictionary, _w: World, _v: Node) -> void:
+	body.gained(int(e.n))
+
+
+func _level(e: Dictionary, _w: World, _v: Node) -> void:
+	top.news(Words.fill(Words.LEVEL_UP, e.level), "yellow")
+
+
+func _learned(e: Dictionary, _w: World, _v: Node) -> void:
+	top.news(Words.fill(Words.LEARNED, Lines.SKILL[e.id][0]))
+
+
+func _hurt(e: Dictionary, _w: World, _v: Node) -> void:
+	if e.get("soaked", false):
+		top.near(Words.NOTICE.soaked)
+
+
+func _hungry(e: Dictionary, _w: World, _v: Node) -> void:
+	top.news(Words.NOTICE.starving if e.get("empty", false) else Words.NOTICE.hungry, "black")
+
+
+func _settled(_e: Dictionary, w: World, _v: Node) -> void:
+	top.title("settled", Lines.clock(w.clock))
+
+
+func _mate(e: Dictionary, _w: World, _v: Node) -> void:
+	top.news(Words.fill(Words.NOTICE[e.e], Words.name_of(e.who)), {"mate_down": "red", "mate_up": "yellow"}.get(e.e, "black"))
 
 
 func _loaded(_e: Dictionary, _w: World, _v: Node) -> void:

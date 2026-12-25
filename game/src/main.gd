@@ -10,7 +10,7 @@ const BUDGET_US := 9000          ## most time per frame spent on ticks
 const REST_SPEED := 14.0         ## how much faster the night passes for someone lying down
 const HURRY := 6.0               ## the same for a player holding the hurry key while nothing can happen
 const LISTEN := 2.6              ## seconds at normal speed after somebody speaks
-const STOPS := {"shove_hit": 0.05, "hurt": 0.09, "door_broken": 0.06, "mate_hurt": 0.03}
+const STOPS := {"shove_hit": 0.05, "hurt": 0.09, "door_broken": 0.06, "mate_hurt": 0.03, "swing_hit": 0.045, "sick_down": 0.06, "mate_down": 0.08}
 const DOWN_WAIT := 2.4
 const TITLE_SPOT := Vector2(41.5, 25.6) * 16.0
 
@@ -38,7 +38,7 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = true
 	for n: Node in [view, hud, menu, audio]:
 		add_child(n)
-	hud.pick.connect(func(choice: String) -> void: orders.choose = choice)
+	hud.pick.connect(_picked)
 	hud.ask.connect(_asked)
 	menu.new_game.connect(new_game)
 	menu.load_game.connect(load_game)
@@ -112,6 +112,15 @@ func _enter(w: World, play: bool) -> void:
 func _resume() -> void:
 	menu.close()
 	pilot.reset()
+
+
+func _picked(choice: String) -> void:
+	if hud.panel == null or not hud.panel.live:
+		orders.choose = choice
+		return
+	_idle.choose = choice          # the bag stays open, so the world takes one step for the sheet to show it
+	world.tick(_idle)
+	_idle.clear_edges()
 
 
 func _asked(what: String) -> void:
@@ -213,6 +222,8 @@ func _keys() -> void:
 			pause()
 	elif Input.is_action_just_pressed("book"):
 		hud.toggle_book()
+	elif Input.is_action_just_pressed("bag"):
+		hud.toggle_bag()
 	elif Input.is_action_just_pressed("dev_overlay"):
 		view.dev_overlay = not view.dev_overlay
 	elif Input.is_action_just_pressed("quick_save") and world.player.hp > 0 and not hud.blocks_game():

@@ -33,7 +33,18 @@ static func fill(w: World) -> void:
 		var s := _sick(w, "street", Vector2(q[0], q[1]) * 16.0)
 		s.calm_post = "gate"
 		s.beat = 9999.0       # silent until the festival is interrupted
+	extras(w)
 	_visitors(w)
+
+
+static func extras(w: World) -> void:
+	## Useful things that were lying around the campus all along. Also called for saves from
+	## before they existed.
+	for q: Array in [["mop_1", "mop", 18.6, 6.2], ["mop_2", "mop", 33.4, 10.8], ["bat_1", "bat", 77.6, 31.6], ["pad_1", "pad", 72.6, 30.6], ["pack_1", "pack", 68.4, 42.2]]:
+		if w.things.has(q[0]) or w.is_set("had_" + String(q[0])):
+			continue
+		w.flags["had_" + String(q[0])] = true
+		_thing(w, q[0], q[1], w.campus.open_near(Vector2(q[2], q[3]) * 16.0)).hp = Items.full(q[1])
 
 
 static func _thing(w: World, id: String, kind: String, at: Vector2) -> Thing:
@@ -59,7 +70,7 @@ static func _mate(w: World, id: String, title: String, at: String, mode: String)
 
 static func _sick(w: World, group: String, at: Vector2) -> Sick:
 	var s := Sick.new()
-	s.n = w.sick.size()
+	s.n = w.sick.size() + w.fallen.size()
 	s.id = "sick_%d" % s.n
 	s.group = group
 	s.pos = at
@@ -72,36 +83,52 @@ static func _sick(w: World, group: String, at: Vector2) -> Sick:
 
 
 static func night_wave(w: World) -> void:
-	## At the blackout they come down the stairwell and in from the bus gate, on foot.
-	var stairs := Vector2(49.0, 9.6) * 16.0
-	var road := w.anchor("bus_exit")
+	## The school gate gives way. Whoever was beating on it comes through first, more follow
+	## from the street, and the rest walk in where the buses leave. Nobody appears inside.
 	var d := w.campus.data.sick as Dictionary
-	var k := 0
-	var skip := w.rng.randi() % 3
-	for q: Array in d.corridor:
-		var s := _sick(w, "corridor", stairs + Vector2(w.rng.randf_range(-20, 20), 0))
-		s.home = Vector2(q[0], q[1]) * 16.0 + _jit(w, 12.0)
-		s.delay = 2.4 + k * 1.5
-		s.face = Vector2.DOWN
-		if k >= 6:
+	var posts: Array = d.corridor
+	var road := [Vector2(84.6, 14.8) * 16.0, Vector2(84.6, 26.6) * 16.0]
+	var front: Array[Sick] = []
+	for s in w.sick:
+		if s.group == "street":
+			front.append(s)
+	front.sort_custom(func(a: Sick, b: Sick) -> bool: return a.pos.x < b.pos.x)
+	var n := posts.size()
+	for i in n:       # the door the voices come through first, the far end of the corridor last
+		var k := n - 1 - i
+		var s: Sick = front[i] if i < front.size() else _sick(w, "corridor", road[i % 2] + _jit(w, 10.0))
+		s.group = "corridor"
+		s.home = Vector2(posts[k][0], posts[k][1]) * 16.0 + _jit(w, 12.0)
+		s.calm_post = ""
+		if i < 3:
 			s.calm_post = "clinic_w"
-			s.delay = 1.6 + (k - 6) * 0.9
 			s.home = Vector2(59.4, 11.2) * 16.0 + _jit(w, 8.0)
-		k += 1
+		if i < front.size():
+			s.enter("enter")
+			s.drop_path()
+			s.wait = 0.25 * i       # they get in each other's way for a moment
+			s.door = ""
+			s.beat = 0.0
+			s.heat = 0.0
+		else:
+			s.delay = 1.0 + (i - front.size()) * 1.4
+	var k := 0
 	for q: Array in d.courtyard:
-		var s := _sick(w, "courtyard", stairs)
+		var s := _sick(w, "courtyard", road[k % 2] + _jit(w, 10.0))
 		s.home = Vector2(q[0], q[1]) * 16.0 + _jit(w, 20.0)
-		s.delay = 14.0 + k
+		s.delay = 5.0 + k * 1.6
 		k += 1
+	var bus := w.anchor("bus_exit")
+	var skip := w.rng.randi() % 3
 	k = 0
-	var n := 0
-	for g: String in ["lane", "field", "service"]:
+	var m := 0
+	for g: String in ["service", "field", "lane"]:
 		for q: Array in d[g]:
-			if g == "field" and n == skip:
-				n += 1
+			if g == "field" and m == skip:
+				m += 1
 				continue
-			n += 1 if g == "field" else 0
-			var s := _sick(w, g, road + Vector2(w.rng.randf_range(-20, 20), w.rng.randf_range(-6, 6)))
+			m += 1 if g == "field" else 0
+			var s := _sick(w, g, bus + Vector2(w.rng.randf_range(-20, 20), w.rng.randf_range(-6, 6)))
 			s.home = Vector2(q[0], q[1]) * 16.0 + _jit(w, 14.0 if g == "field" else 4.0)
 			s.delay = 2.0 + k * 1.3
 			k += 1

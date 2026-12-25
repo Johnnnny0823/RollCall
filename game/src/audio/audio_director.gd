@@ -11,17 +11,23 @@ extends Node
 ## Kinds that are meant to stay silent, and why.
 const SILENT := {
 	"noise": "its cue or its wave is played", "section": "the song itself changes", "save": "", "saved": "", "loaded": "",
-	"visitor_left": "one of forty in a crowd", "supplies": "taking the crate is the sound", "door_broken": "the crash wave is played",
+	"visitor_left": "one of forty in a crowd", "supplies": "taking the crate is the sound",
 	"panel": "the page makes its own sound when it opens",
+	"found": "each thing that is taken out makes its own", "xp": "a number", "ring": "the clock is a loop, see _clocks",
+	"swing_miss": "the air was heard already", "sick_down": "its wave is played when the weight arrives",
+	"mate_silent": "nobody announces it, that the radio stays quiet is all there is",
 }
 ## How far an ear follows a noise that hardly reaches the infected, tiles.
-const REACH := {"step": 6.5, "scratch": 6.5, "door": 7.0, "shove": 9.0, "growl": 13.0, "put": 4.0, "bump": 8.0, "crash": 24.0, "bang": 12.0}
+const REACH := {"step": 6.5, "scratch": 6.5, "door": 7.0, "shove": 9.0, "growl": 13.0, "put": 4.0, "bump": 8.0, "crash": 24.0, "bang": 12.0, "fall": 10.0}
 const FLOOR := {"t": "tile", "k": "tile", "n": "tile", "p": "tile", "d": "tile", "y": "tile", "c": "conc", "b": "conc", "e": "conc", "s": "conc",
 	"r": "track", "g": "grass", "w": "wood"}
 const WORK := {"unlatch": "grab", "unlock": "unlock", "clinic_plug": "wires", "eat": "eat_hot", "cold": "eat_cold", "sleep": "blanket",
-	"breakfast": "eat_bread", "bandage": "bandage", "heal": "bandage", "supplies": "rummage", "board": "cloth"}
-const TAKE := {"can": "can_pick", "kit": "cloth", "crate": "crate"}
-const PUT := {"can": "can_pick", "kit": "cloth", "crate": "crate"}
+	"breakfast": "eat_bread", "bandage": "bandage", "heal": "bandage", "supplies": "rummage", "board": "cloth", "bread": "cloth"}
+## Work that sounds for as long as it lasts: [sound, seconds until it is asked for again].
+const TOIL := {"pry": ["craft", 1.38], "search": ["rummage", 0.95], "make": ["craft", 1.38], "nail": ["hammer", 0.44], "heal": ["bandage", 1.2], "bandage": ["bandage", 1.2], "revive": ["bandage", 1.2]}
+const TAKE := {"can": "can_pick", "ring": "can_pick", "kit": "cloth", "crate": "crate", "cloth": "cloth", "bandage": "cloth", "sleeve": "cloth", "pad": "cloth", "pack": "cloth"}
+const PUT := {"can": "can_pick", "ring": "can_pick", "kit": "cloth", "crate": "crate", "cloth": "cloth", "bandage": "cloth", "sleeve": "cloth", "pad": "cloth", "pack": "cloth"}
+const CLUB := {"bat": "club_metal"}
 
 var voices: AudioVoices
 var song: AudioSong
@@ -38,6 +44,8 @@ var _bangs := {}               ## place -> last blow
 var _swings := {}              ## place -> last door movement
 var _spots := {}               ## place -> who was spotted from there
 var _busy: AudioVoices.Voice   ## sound of the timed action, cut when it is broken off
+var _toil := 0.0               ## seconds until the work in hand is heard again
+var _clock := {}               ## alarm can -> [seconds until the next pull of the bell, its voices]
 var _gate := 0.0               ## seconds during which the gate is heard everywhere
 var _open := false             ## a menu is up
 var _tick := -1
@@ -93,7 +101,9 @@ func bind(w: World) -> void:
 	_soon.clear()
 	for d: Dictionary in [_steps, _bangs, _swings, _spots, _moan, _tread, _speed, _line]:
 		d.clear()
+	_clock.clear()
 	_busy = null
+	_toil = 0.0
 	_gate = 0.0
 	_tick = -1
 	_still = 0.0
@@ -132,6 +142,8 @@ func frame(w: World, _view: Node, dt: float) -> void:
 		_gate = maxf(0.0, _gate - dt)
 		_rolling(w, dt)
 		_machines(w, dt)
+		_clocks(w, dt)
+		_working(w, dt)
 		_breathe(w, dt)
 		_infected(w, dt)
 		_waiting(w, dt)
@@ -264,7 +276,12 @@ func _heard(e: Dictionary, w: World) -> void:
 			_blow(e, w, part, walls)
 			return
 		"crash":
+			if src == "gate":
+				return             # has a sound of its own, heard at once and everywhere
 			sound = "break_down"
+		"fall":
+			_later(0.16, func() -> void: voices.place("drop_body", AudioEar.side(w, e.pos), part, AudioEar.dull(walls, part)))
+			return
 		"door":
 			_swing(_swings.get(_cell(e.pos), {}), AudioEar.side(w, e.pos), part, AudioEar.dull(walls, part))
 			return
@@ -352,8 +369,22 @@ func _event(e: Dictionary, w: World) -> void:
 		"empty_hand":
 			own("empty_hand")
 		"hurt":
-			own("hurt")
-			own("thud", -5.0)
+			if e.get("soaked", false):        # teeth in padding: straps and a dull knock, no voice
+				own("wear", 7.0, 1.12)
+				own("thud", -2.0, 1.1)
+			else:
+				own("hurt")
+				own("thud", -5.0)
+		"swing":
+			# the whistle belongs to the moment the stick comes through, not to the drawing back
+			var land: float = Items.WEAPON.get(e.get("kind", ""), Items.WEAPON.mop).land
+			var heavy: bool = e.get("kind", "") in ["bat", "spike"]
+			_later(maxf(0.0, land - 0.12), func() -> void: own("swing_heavy" if heavy else "swing"))
+		"swing_hit":
+			beside(w, CLUB.get(e.get("kind", ""), "club"), at, -6.0 if e.get("weak", false) else 0.0, 1.12 if e.get("kind", "") == "spear" else 1.0)
+		"sick_hit":
+			if e.get("left", 0.0) > 0.0:
+				_later(0.07, func() -> void: away(w, "stagger", at, 9.0, -2.0))
 		"down":
 			own("down")
 			voices.hush(0.5, true)
@@ -441,11 +472,47 @@ func _event(e: Dictionary, w: World) -> void:
 			away(w, "crack", at, 20.0, 0.0 if e.get("left", 0.5) < 0.4 else -3.0)
 		"table_moved":
 			away(w, "table_moved", at, 18.0)
+		"pried":
+			own("let_go", 2.0, 0.8)
+		"plank_broken":
+			away(w, "snap", at, 22.0, 2.0)
+			_later(0.09, func() -> void: away(w, "crack", at, 20.0, -3.0))
+		"door_broken":
+			if e.get("kind", "") == "gate":       # every other door is heard when its crash arrives
+				var line := AudioEar.line(w, at)
+				var part := maxf(0.62, AudioEar.share(line.x, 70.0))
+				voices.place("gate_fall", AudioEar.side(w, at), part, mini(1, AudioEar.dull(line.y, part)))
 		# --- hands ---
 		"work":
-			_busy = own(WORK.get(e.get("kind", ""), "cloth"))
+			var toil := _toil_of(w, e.get("kind", ""))
+			_toil = toil[1] if not toil.is_empty() else 0.0
+			_busy = own(toil[0] if not toil.is_empty() else WORK.get(e.get("kind", ""), "cloth"))
 			if e.get("kind", "") == "board":
 				_later(0.42, func() -> void: own("rattle", -4.0))
+		"rummage":
+			beside(w, "let_go", at, -5.0, 1.2)       # the door of it; the rest is work
+		"made":
+			own("made")
+		"make_no", "heal_no":
+			own("dull")
+		"wear":
+			own("wear")
+		"unwear":
+			own("wear", -3.0, 0.9)
+		"gear_broken":
+			own("snap", 0.0 if e.get("slot", "") == "weapon" else -4.0, 1.0 if e.get("slot", "") == "weapon" else 0.86)
+		"level":
+			own("level")
+		"learned":
+			own("pen", 4.0)
+		"settled":
+			own("stomach")
+		"hungry":
+			own("stomach", 3.0 if e.get("empty", false) else 0.0)
+		"munch":
+			own("munch")
+		"ring_out":
+			away(w, "let_go", at, 10.0, -4.0, 1.3)   # the spring has run down
 		"work_stop":
 			voices.let_go(_busy, 0.1)
 			_busy = null
@@ -479,6 +546,17 @@ func _event(e: Dictionary, w: World) -> void:
 		"mate_hurt":
 			away(w, "gasp_" + String(e.who), at, 20.0)
 			away(w, "thud", at, 12.0, -6.0)
+		"mate_down":           # worse than a bite, and never out of earshot: there is a radio
+			away(w, "mate_down", at, 24.0, 0.0, 1.0, 0.35)
+		"mate_up":
+			away(w, "cloth", at, 9.0, 5.0)
+			_later(0.12, func() -> void: own("breath_out", 6.0, 0.94))
+			var up: String = e.who
+			_later(0.5, func() -> void:
+				if not talk.says(up):
+					away(w, "yes_" + up, at, 14.0))
+		"mate_dead":
+			own("breath_in", 6.0, 0.9)
 		"stumble":
 			away(w, "thud", at, 20.0, -4.0)
 			away(w, "gasp_" + String(e.get("who", "man")), at, 30.0)
@@ -653,6 +731,48 @@ func _machines(w: World, dt: float) -> void:
 		var part := AudioEar.share(lost, Tune.L_COOK)
 		var rise := smoothstep(0.0, 3.0, float(w.flags.get("cook_t", 0.0)))
 		voices.hold("pot", "simmer", 0.25 + 0.75 * rise, AudioEar.side(w, at), part, AudioEar.dull(l.y, part), 0.92 + 0.12 * rise)
+
+
+func _clocks(w: World, dt: float) -> void:
+	## An alarm can rings for as long as the world says so. One pull of the bell is a second and
+	## its tail runs into the next.
+	for id: String in _clock.keys():
+		if not w.things.has(id) or (w.things[id] as Thing)._ring <= 0.0:
+			for v: AudioVoices.Voice in _clock[id][1]:
+				if v.sound == "ring":
+					voices.let_go(v, 0.06)
+			_clock.erase(id)
+	for th: Thing in w.things.values():
+		if th._ring <= 0.0:
+			continue
+		if not _clock.has(th.id):
+			_clock[th.id] = [0.0, []]
+		var q: Array = _clock[th.id]
+		q[0] -= dt
+		if q[0] <= 0.0:
+			q[0] = maxf(0.0, q[0] + 1.0)
+			q[1] = (q[1] as Array).filter(func(v: AudioVoices.Voice) -> bool: return v.p.playing)
+			var v := away(w, "ring", th.pos, Tune.L_RING)
+			if v != null:
+				q[1].append(v)
+
+
+static func _toil_of(w: World, kind: String) -> Array:
+	return TOIL.get("nail" if kind == "make" and w.player.busy_on == "board" else kind, [])
+
+
+func _working(w: World, dt: float) -> void:
+	var toil := _toil_of(w, w.player.busy)
+	if toil.is_empty():
+		if _toil > 0.0:                # done or broken off: no tail beyond the work
+			_toil = 0.0
+			voices.let_go(_busy, 0.18)
+			_busy = null
+		return
+	_toil -= dt
+	if _toil <= 0.0:
+		_toil = toil[1]
+		_busy = own(toil[0])
 
 
 func _breathe(w: World, dt: float) -> void:

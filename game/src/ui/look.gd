@@ -42,7 +42,7 @@ const TAPES := {
 
 const KEYS := {
 	"move_up": "W", "move_down": "S", "move_left": "A", "move_right": "D", "run": "Shift", "sneak": "Ctrl", "use": "E",
-	"shove": "左鍵", "throw": "右鍵", "call": "Q", "remote": "空白鍵", "volume_up": "滾輪上", "volume_down": "滾輪下",
+	"strike": "左鍵", "shove": "V", "bag": "B", "heal": "H", "throw": "右鍵", "call": "Q", "remote": "空白鍵", "volume_up": "滾輪上", "volume_down": "滾輪下",
 	"rotate": "R", "next_target": "F", "drop": "G", "book": "Tab", "pause": "Esc", "dev_overlay": "F3", "quick_save": "F5",
 }
 
@@ -292,6 +292,10 @@ static func gap(list: Array, i: int) -> int:
 
 
 static func mouse_icon(label: String) -> String:
+	if label == "滾輪上":
+		return "ui_wheel_up"
+	if label == "滾輪下":
+		return "ui_wheel_down"
 	if label.contains("滾輪"):
 		return "ui_wheel"
 	if label.contains("左鍵"):

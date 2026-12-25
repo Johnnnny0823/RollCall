@@ -5,7 +5,7 @@ extends Body
 
 var n := 0                  ## index, staggers expensive checks
 var look := 0               ## sprite variant
-var group := ""             ## corridor, courtyard, field, service, street
+var group := ""             ## corridor, courtyard, lane, field, service, street
 var home := Vector2.ZERO    ## drifts around here when calm
 var goal := Vector2.ZERO    ## last place a sound came from
 var heat := 0.0             ## how loud that sound was, fades with time
@@ -23,6 +23,9 @@ var calm_post := ""         ## door it idly scratches at while nothing else happ
 var wait := 0.0
 var delay := 0.0            ## seconds until it walks in at the siren
 var spent := 0.0            ## daylight only: seconds of chasing it has had to pay for
+var hp := Tune.SICK_HP
+var follow := Vector2.ZERO  ## where the one beside it is looking
+var follow_t := 0.0
 
 var _jit := Vector2.ZERO
 var _hit := false

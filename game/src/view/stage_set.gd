@@ -14,6 +14,9 @@ const LEFT_BEHIND := Vector2(718, 513)
 const LANTERN := Vector2(208, 168)
 const WIDTHS := {"speaker": 26, "cart": 34, "table": 38, "battery": 17, "kit": 16, "crate": 30, "can": 9}
 const HEIGHTS := {"speaker": 38.0, "cart": 18.0, "table": 24.0, "crate": 20.0}
+## Rows where one board ends and the next begins, so that they can go one at a time.
+const BOARDS := {"plank_h": [0, 13, 22, 32], "plank_v": [0, 12, 24, 35, 48]}
+const SEARCH_NEAR := 70.0         ## px at which a cupboard starts to look worth opening
 
 
 class Piece:
@@ -23,6 +26,8 @@ class Piece:
 	var spot: Sprite2D
 	var casts: Array[Sprite2D] = []
 	var skin := ""
+	var look := ""           ## sprite of a thing that only has one
+	var nudge := Vector2.ZERO        ## keeps things dropped on one spot apart, in the picture only
 	var load: Sprite2D       ## what lies on the cart
 	var hop := 0.0           ## landing bounce, seconds left
 	var drawn := []          ## everything the picture was last built from
@@ -33,7 +38,10 @@ class Leaf:
 	var door: Door
 	var parts: Array[Sprite2D] = []
 	var marks: Array[Sprite2D] = []
+	var boards: Sprite2D     ## nailed across it, on doors that can be boarded up
+	var nailed := ""         ## and which sprite that is
 	var wreck: Sprite2D
+	var rock := 0.0          ## what is left of it is still swinging, seconds
 	var lintel: Sprite2D
 	var sign: Sprite2D       ## the room's name plate hangs on the lintel
 	var full := ""
@@ -48,6 +56,16 @@ class Roof:
 	var base := Vector2.ZERO
 	var sway := 0.0
 	var clear := 1.0
+
+
+class Hint:
+	## A place nobody has looked through yet.
+	var node: Sprite2D
+	var at := Vector2.ZERO
+	var top := 0.0
+	var sides: Array[Vector2] = []   ## where somebody could stand to look through it
+	var open := false        ## one of those is in plain sight of the player
+	var clear := 0.0
 
 
 var art: StageArt
@@ -84,6 +102,7 @@ var _phones := {}
 var _names := {}
 var _ticks := {}
 var _led: Array[Sprite2D] = []
+var _hints := {}                  ## search spot -> Hint
 var _prop_casts: Array[Sprite2D] = []
 var _cast_key := ""
 var lamps := 0                    ## changes whenever thrown shadows have to move
@@ -116,6 +135,7 @@ func _init(a: StageArt, l: StageLight, c: Campus, layers: Dictionary) -> void:
 	_furnish()
 	_doors()
 	_base_room()
+	_search_spots(layers.glow)
 	for i in 16:
 		_led.append(_dot(_stage, Color.BLACK, mat_led))
 	_edge = Sprite2D.new()
@@ -189,6 +209,9 @@ func spot(at: Vector2, w: int, h: int, strength := 0.34) -> Sprite2D:
 # Fixed parts
 # --------------------------------------------------------------------------
 func _furnish() -> void:
+	var spots := {}
+	for id: String in Items.SPOTS:
+		spots[Items.spot_at(id).round()] = "s_" + id
 	for p: Dictionary in campus.data.props:
 		var n: String = p.s
 		if not Art.props.has(n):
@@ -200,6 +223,8 @@ func _furnish() -> void:
 		if campus.roof[campus.cell_index(at + Vector2(0, 6))] == 0:
 			_reflect(n, at)
 		_props[p.get("id", n)] = s
+		if spots.has(at):
+			_props[spots[at]] = s         # furniture answers to the name of what can be searched there
 		var wide: float = (art.bit(n).rect as Rect2).size.x
 		if p.bw > 0 and wide <= 54.0 and (p.tall or n in ["mic_stand", "drum_kit", "amp", "lectern", "bins"]):
 			_tall.append([s, at])
@@ -252,6 +277,10 @@ func _doors() -> void:
 		for i in 2 if h and def.kind != "shutter" else 1:
 			l.parts.append(_put(l.full, foot, _stage, mat_prop))
 			l.marks.append(_put(l.full + "_crack1", foot, _stage, mat_prop))
+		if l.full in ["door_slide_h", "door_slide_v"]:
+			l.nailed = "plank_h" if h else "plank_v"
+			l.boards = _put(l.nailed, foot + Vector2(0, 0.15), _stage, mat_prop)
+			l.boards.visible = false
 		l.wreck = _put(l.full + "_broken", foot, _stage, mat_prop)
 		l.wreck.visible = false
 		l.wreck.offset.y += l.drop
@@ -263,6 +292,22 @@ func _doors() -> void:
 			l.lintel.set_instance_shader_parameter("beside", int(def.size) * 8.0 + 5.0)
 			l.sign = _props.get({"base_s": "sign_base", "clinic_s": "sign_clinic", "booth": "sign_booth", "coop_s": "sign_coop"}.get(def.id, ""))
 		leaves[def.id] = l
+
+
+func _search_spots(over: Node2D) -> void:
+	## The mark floats at the top of the furniture.
+	for id: String in Items.SPOTS:
+		var q := Hint.new()
+		q.at = Items.spot_at(id)
+		var on: Sprite2D = _props.get("s_" + id)
+		q.top = minf(-on.offset.y, 46.0) if on != null else 24.0
+		for k in 8:
+			var side := q.at + Vector2.from_angle(k * TAU / 8.0) * 26.0
+			if campus._clear_static(side, Tune.BODY):
+				q.sides.append(side)
+		q.node = _put("mark_search", q.at, over, null)
+		q.node.visible = false
+		_hints[id] = q
 
 
 func _base_room() -> void:
@@ -341,6 +386,10 @@ func reset(w: World) -> void:
 		r.clear = 1.0
 	for l: Leaf in leaves.values():
 		l.drawn = []
+		l.rock = 0.0
+	for q: Hint in _hints.values():
+		q.clear = 0.0
+		q.node.visible = false
 	_facing = "d"
 	_cast_key = ""
 
@@ -348,8 +397,9 @@ func reset(w: World) -> void:
 func frame(w: World, alpha: float, dt: float, seen: Rect2) -> void:
 	_t += dt
 	_prop_shadows(w)
-	_show_doors()
+	_show_doors(dt)
 	_show_things(w, alpha, dt, seen)
+	_show_hints(w, dt)
 	_show_roofs(w, dt)
 	_tick += 1
 	if _tick % 4 == 0 or dt <= 0.0:
@@ -366,19 +416,27 @@ func frame(w: World, alpha: float, dt: float, seen: Rect2) -> void:
 		art.dress(_posters[i], "poster%d" % clampi(int(gust + 1.0), 0, 2))
 
 
-func _show_doors() -> void:
+func _show_doors(dt: float) -> void:
 	for k: String in leaves:
 		var l: Leaf = leaves[k]
 		var d := l.door
 		var jolt := Vector2.ZERO
-		if d._shake > 0.02:
+		if l.rock > 0.0:                  # it rocks until it lies
+			l.rock = maxf(0.0, l.rock - dt)
+			jolt = Vector2(sin(_t * 47.0) * 2.4 * l.rock, -5.0 * l.rock * absf(sin(l.rock * PI * 3.0)))
+		elif d._shake > 0.02:
 			jolt = Vector2(sin(_t * 71.0), sin(_t * 53.0 + 1.0)) * d._shake * 1.7
-		var now := [d.slide, d.hp, d.broken, jolt]
+		var nailed := ceili(d.plank / Items.BOARD * 8.0) if l.boards != null else 0
+		var now := [d.slide, d.hp, d.broken, jolt, nailed]
 		if now == l.drawn:
 			continue
+		if d.broken and not l.drawn.is_empty() and not l.drawn[2]:
+			l.rock = 1.0 if d._kind == "gate" else 0.4
 		l.drawn = now
 		var foot := Vector2(d._rect.get_center().x, d._rect.end.y)
 		l.wreck.visible = d.broken
+		l.wreck.position = foot + jolt.round()
+		_show_boards(l, jolt)
 		var hurt := d.hp / d._hp_max
 		var crack := "" if hurt > 0.5 else ("_crack1" if hurt > 0.2 else "_crack2")
 		for i in l.parts.size():
@@ -406,6 +464,44 @@ func _show_doors() -> void:
 			m.position = foot + Vector2(0, 0.1)
 
 
+func _show_boards(l: Leaf, jolt: Vector2) -> void:
+	## The upper ones go first. They hang on the frame, so a door slid aside has none across it.
+	if l.boards == null:
+		return
+	var d := l.door
+	l.boards.visible = d.plank > 0.0 and not d.broken and d.slide < 0.4
+	if not l.boards.visible:
+		return
+	var rows: Array = BOARDS[l.nailed]
+	var n := rows.size() - 1
+	var from: int = rows[n - clampi(ceili(d.plank / Items.BOARD * n), 1, n)]
+	var part := Rect2(0, from, l.size.x, l.size.y - from)
+	art.crop(l.boards, l.nailed, part, (Vector2(-l.size.x * 0.5, from - l.size.y + l.drop) + jolt).round())
+
+
+func _show_hints(w: World, dt: float) -> void:
+	## Only near by, only what the player could walk up to, and gone once it has been searched.
+	var on := Items.open(w)
+	var p := w.player
+	var i := 0
+	for id: String in _hints:
+		var q: Hint = _hints[id]
+		i += 1
+		var far := p.pos.distance_to(q.at)
+		var show := on and far < SEARCH_NEAR and p.hp > 0 and not w.is_set("searched_" + id)
+		if show and (_tick + i) % 6 == 0:
+			q.open = q.sides.any(func(side: Vector2) -> bool: return w.sees(p.pos, side, false))
+		var here: bool = p._focus == "s_" + id
+		var goal := 0.0
+		if show and q.open:
+			goal = 0.95 if here else 0.62 * smoothstep(SEARCH_NEAR, SEARCH_NEAR - 26.0, far)
+		q.clear = move_toward(q.clear, goal, dt * 2.6)
+		q.node.visible = q.clear > 0.02
+		if q.node.visible:
+			q.node.position = q.at - Vector2(0, q.top + 1.0 + roundf(0.5 + 0.5 * sin(_t * (5.0 if here else 2.2) + i)))
+			q.node.modulate.a = q.clear
+
+
 func _show_things(w: World, alpha: float, dt: float, seen: Rect2) -> void:
 	for id: String in pieces.keys():
 		if not w.things.has(id):
@@ -415,12 +511,13 @@ func _show_things(w: World, alpha: float, dt: float, seen: Rect2) -> void:
 	for id: String in w.things:
 		var th: Thing = w.things[id]
 		var q: Piece = pieces.get(id)
-		if q == null:
+		if th.at != "":
+			if q != null:
+				_hide(q)
+			continue
+		if q == null:                    # things in a bag or on a body get no picture here
 			q = _piece(th)
 			pieces[id] = q
-		if th.at != "":
-			_hide(q)
-			continue
 		var held := p.grab == id
 		var at := th._prev.lerp(th.pos, alpha)
 		at = me.round() + (at - me).round() if held else at.round()
@@ -433,7 +530,12 @@ func _show_things(w: World, alpha: float, dt: float, seen: Rect2) -> void:
 		elif q.hop > 0.0:
 			q.hop = maxf(0.0, q.hop - dt)
 			lift = absf(sin((0.42 - q.hop) / 0.42 * PI * 2.5)) * 7.0 * (q.hop / 0.42)
-		var skin := _skin(w, th, held)
+		elif th._ring > 0.0:             # the clock shakes the whole can about
+			at.x += roundf(sin(_t * 83.0))
+			lift = 1.0 if fposmod(_t, 0.14) < 0.07 else 0.0
+		else:
+			at += q.nudge
+		var skin := q.look if q.look != "" else _skin(w, th, held)
 		var now := [at, lift, held, skin, _facing, seen.has_point(at), lamps, th.cargo, light.env.film > 0.0]
 		if now == q.drawn:
 			continue
@@ -503,7 +605,13 @@ func _piece(th: Thing) -> Piece:
 	var q := Piece.new()
 	q.node = _put("can", th.pos, _stage, mat_thing)
 	q.mirror = _reflect("can", th.pos)
-	q.spot = spot(th.pos, WIDTHS.get(th.kind, 9), 9 if HEIGHTS.has(th.kind) else 5, 0.36)
+	if Art.extras.has("thing_" + th.kind):
+		q.look = "thing_" + th.kind
+		var k := th.id.hash()
+		if th.kind != "ring" and th.id.contains("_n"):       # what a cupboard held is all put down on one spot
+			q.nudge = Vector2(k % 7 - 3, (k / 7) % 5 - 2)
+	var wide: int = WIDTHS.get(th.kind, int((art.bit(q.look).rect as Rect2).size.x) - 3 if q.look != "" else 9)
+	q.spot = spot(th.pos, wide, 9 if HEIGHTS.has(th.kind) else 5, 0.36)
 	q.tall = HEIGHTS.get(th.kind, 10.0)
 	if th.kind == "cart":
 		q.load = _put("battery", Vector2.ZERO, q.node, mat_thing)
@@ -627,7 +735,7 @@ func _show_roofs(w: World, dt: float) -> void:
 	var me := Rect2(p.x - 9, p.y - 34, 18, 34)
 	var party: Array[Rect2] = [me]       # nobody the player is looking after may vanish under a roof
 	for m: Mate in w.mates.values():
-		if m.mode in ["follow", "lean", "push", "ride"]:
+		if m.mode in ["follow", "lean", "push", "ride", "down"]:
 			party.append(Rect2(m.pos.x - 9, m.pos.y - 34, 18, 34))
 	for r in _roofs:
 		var over := false

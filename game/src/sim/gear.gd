@@ -94,7 +94,7 @@ static func push(w: World, p: Player, want: Vector2, fast: bool) -> void:
 static func _nudge_door(w: World, p: Player, th: Thing, want: Vector2) -> void:
 	## Both hands are busy, so an unlocked door gets hooked open with a foot. Not quiet.
 	for d: Door in w.doors.values():
-		if d.open or d.latched or d.broken or Reach.wedge_on(w, d.id):
+		if d.open or d.latched or d.broken or Reach.barred(w, d):
 			continue
 		if Campus.circle_rect(th.pos + want * 14.0, 13.0, d._rect) != Vector2.ZERO:
 			swing(w, d, true, false, "player")
@@ -389,13 +389,23 @@ static func step(w: World) -> void:
 				sp._roll = 0.0
 				_pulse(w, sp)
 	_lamps(w, dt)
-	for th: Thing in w.things.values():
+	for th: Thing in w.things.values():      # values() is a copy, so one may go while we look
 		if th._fly_t >= 0.0:
 			th._fly_t += dt
 			if th._fly_t >= th._fly_len:
 				th._fly_t = -1.0
 				w.cue("can_land", th.pos, {"g": w.campus.ground(th.pos)})
 				w.noise(th.pos, Tune.L_CAN, "can", "player")
+				th._ring = 8.0 if th.kind == "ring" else 0.0
+		elif th._ring > 0.0:       # the alarm clock on the can goes on and on
+			var was := th._ring
+			th._ring -= dt
+			if th._ring <= 0.0:
+				w.things.erase(th.id)
+				w.cue("ring_out", th.pos)
+			elif int(was / 0.9) != int(th._ring / 0.9):
+				w.cue("ring", th.pos)
+				w.noise(th.pos, Tune.L_RING, "ring", "player")
 	for d: Door in w.doors.values():
 		_door(w, d, dt)
 
@@ -436,7 +446,7 @@ static func _lamps(w: World, dt: float) -> void:
 static func swing(w: World, d: Door, open: bool, quiet: bool, who: String) -> void:
 	if d.broken or d.open == open:
 		return
-	if open and d.latched:
+	if open and (d.latched or d.plank > 0.0):
 		return
 	d.open = open
 	d._slow = quiet
@@ -493,19 +503,32 @@ static func door_hit(w: World, d: Door, power: float, angry: bool) -> void:
 	if w.player.brace == d.id:
 		soft *= Tune.BRACE
 	var before := d.hp
-	d.hp -= power * soft
+	power *= soft
+	if d.plank > 0.0 and power > 0.0:       # the boards go first
+		var cut := minf(d.plank, power)
+		d.plank -= cut
+		power -= cut
+		if d.plank <= 0.0:
+			w._dirty = true
+			w.cue("plank_broken", d._mid, {"id": d.id})
+	d.hp -= power
 	d._shake = 1.0 if angry else 0.45
 	w.cue("bang", d._mid, {"id": d.id, "angry": angry, "hp": d.hp / d._hp_max, "kind": d._kind})
 	for mark: float in [0.5, 0.2]:
 		if before > d._hp_max * mark and d.hp <= d._hp_max * mark:
 			w.cue("door_crack", d._mid, {"id": d.id, "left": mark})
 	if d.hp <= 0.0:
-		d.hp = 0.0
-		d.broken = true
-		d.slide = 1.0
-		w._dirty = true
-		w.cue("door_broken", d._mid, {"id": d.id, "kind": d._kind})
-		w.noise(d._mid, Tune.L_CRASH, "crash", d.id)
+		break_door(w, d)
+
+
+static func break_door(w: World, d: Door) -> void:
+	d.hp = 0.0
+	d.broken = true
+	d.latched = false
+	d.slide = 1.0
+	w._dirty = true
+	w.cue("door_broken", d._mid, {"id": d.id, "kind": d._kind})
+	w.noise(d._mid, Tune.L_CRASH, "crash", d.id)
 
 
 static func table_hit(w: World, th: Thing, power: float) -> void:

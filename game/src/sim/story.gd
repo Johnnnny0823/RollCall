@@ -6,12 +6,14 @@ extends RefCounted
 const OPENING := Rect2(38.4 * 16.0, 22.3 * 16.0, 5.2 * 16.0, 2.4 * 16.0)
 const ROLL := ["cen", "you", "man", "player"]
 const DAYLIGHT := [[34.6, 10.6], [49.4, 12.6], [57.0, 10.6], [29.0, 21.8], [47.0, 21.8], [54.4, 21.6], [36.6, 26.4], [46.6, 26.6],
-	[8.6, 35.6], [13.0, 34.4], [16.0, 37.0], [64.0, 19.6], [70.4, 19.0], [76.0, 19.8], [52.5, 41.8], [57.4, 43.6], [33.6, 44.6], [27.0, 36.0]]
+	[8.6, 36.6], [16.0, 38.0], [64.0, 19.6], [70.4, 19.0], [76.0, 19.8], [52.5, 41.8], [57.4, 43.6], [33.6, 44.6], [27.0, 36.0]]
 
 
 static func step(w: World, o: Orders) -> void:
 	if o.choose != "":
 		_choice(w, o.choose)
+	if Items.open(w):
+		_hunger(w)
 	match w.phase:
 		"day":
 			_day(w)
@@ -21,6 +23,45 @@ static func step(w: World, o: Orders) -> void:
 			_night(w)
 		"dawn":
 			_dawn(w)
+
+
+static func _hunger(w: World) -> void:
+	var p := w.player
+	var was := p.food
+	p.food = maxf(0.0, p.food - Tune.FOOD_FALL * Tune.DT)
+	for mark: float in [Tune.FOOD_LOW, 0.0]:
+		if was > mark and p.food <= mark:
+			w.cue("hungry", p.pos, {"empty": mark <= 0.0})
+
+
+static func _first_shelter(w: World) -> void:
+	## The door is shut and for the first time in an hour nothing is chasing anybody. That is
+	## when the stomach speaks up, and living here begins.
+	var p := w.player
+	var quiet := w.campus.in_zone(p.pos, "base") and sealed(w) and p.grab == "" and p.hurt_t <= 0.0
+	for s in w.sick:
+		if quiet and s.delay <= 0.0 and (w.campus.in_zone(s.pos, "base") or (s.tgt == "player" and s.mode == "chase")):
+			quiet = false
+	if not quiet:
+		w.flags.quiet_t = 0.0
+		return
+	if _add(w, "quiet_t", Tune.DT * 20.0) < 3.0:
+		return
+	Items.settle(w)
+	w.say("player", "hungry", 0.9)
+	for id: String in ["cen", "you", "man"]:
+		if w.home(id):
+			w.say(id, id + "_hungry", 3.4)
+			break
+
+
+static func missing(w: World) -> int:
+	## Companions who are not back and who may, as far as anybody knows, still come back.
+	var n := 0
+	for m: Mate in w.mates.values():
+		if not w.home(m.id) and not m.known_dead:
+			n += 1
+	return n
 
 
 static func calm(w: World) -> bool:
@@ -198,6 +239,9 @@ static func _start_siren(w: World) -> void:
 	w.flags.erase("closing")
 	w.note("placed", {"place": w.flags.get("place", "none")})
 	w.cue("siren", w.player.pos)
+	for s in w.sick:
+		s.beat = w.rng.randf_range(0.0, 0.5)
+		s.heat = 30.0
 	w.cue("save", w.player.pos, {"slot": "crisis"})
 	if not w.is_set("did_cen"):
 		w.say("cen", "cen_siren", 1.4)
@@ -207,6 +251,13 @@ static func _start_siren(w: World) -> void:
 # Siren and blackout
 # --------------------------------------------------------------------------
 static func _siren(w: World) -> void:
+	## The gate buckles while the siren runs; the blackout is the moment it goes.
+	var gate: Door = w.doors.gate
+	for k: Array in [[1.6, 0.5], [4.2, 0.2]]:
+		if w.phase_t > k[0] and _once(w, "gate_%d" % int(k[1] * 10.0)):
+			gate.hp = gate._hp_max * float(k[1])
+			gate._shake = 1.0
+			w.cue("door_crack", gate._mid, {"id": gate.id, "left": k[1]})
 	if w.phase_t > 3.6 and _once(w, "flicker"):
 		w.cue("flicker", w.player.pos)
 	if w.phase_t > 6.0:
@@ -224,6 +275,8 @@ static func _blackout(w: World) -> void:
 		w.cue("song_stop", sp.pos, {"at": sp.song, "why": "blackout"})
 	sp.song = 0.0
 	w.cue("blackout", w.player.pos)
+	Gear.break_door(w, w.doors.gate)
+	w.settle()
 	Setup.night_wave(w)
 	var cen: Mate = w.mates.cen
 	var place: String = w.flags.get("place", "a")
@@ -250,15 +303,10 @@ static func _blackout(w: World) -> void:
 	man.lame = true
 	man.post = w.anchor("man_bed")
 	man.enter("stay")
-	for s in w.sick:
-		if s.group == "street":
-			s.heat = 0.0
-			s.beat = w.rng.randf_range(0.0, 2.0)
 	if w.battery_at("clinic") != null:
 		w.flags.clinic_lamp = true
 		w.cue("lamp_on", w.anchor("clinic_lamp"))
-	w.say("you", "you_trapped", 5.0)
-	w.say("you", "you_need_cart", 10.5)
+	w.say("you", "you_gate", 0.9)
 	w.say("cen", "cen_home_wait" if w.is_set("did_cen") else "cen_battery", 16.0)
 
 
@@ -278,6 +326,10 @@ static func _night(w: World) -> void:
 		w.note("chorus", {"place": w.campus.zone_id(sp.pos)})
 	if w.tick_n % 20 == 0:
 		_clinic_watch(w)
+		if not Items.open(w):
+			_first_shelter(w)
+	if (t > 26.0 or w.is_set("crowded")) and _once(w, "need_cart"):
+		w.say("you", "you_need_cart", 6.0 if w.is_set("once_trapped") else 0.0)
 	open_for_knock(w)
 	if w.is_set("evac"):
 		_evacuate(w)
@@ -306,11 +358,13 @@ static func _clinic_watch(w: World) -> void:
 		return
 	var near := 0
 	for s in w.sick:
-		if s.delay <= 0.0 and s.pos.distance_to(d._mid) < 120.0 and s.group != "street":
+		if s.delay <= 0.0 and s.pos.distance_to(d._mid) < 120.0 and s.group != "street" and s.mode != "enter":
 			near += 1
 	if near >= 2 and not w.is_set("crowded"):
 		w.flags.crowded = true
-		if w.is_set("once_quiet") and _once(w, "back"):
+		if _once(w, "trapped"):
+			w.say("you", "you_trapped", 0.6)
+		elif w.is_set("once_quiet") and _once(w, "back"):
 			w.say("you", "you_back")
 	elif near == 0 and w.is_set("crowded"):
 		w.flags.crowded = false
@@ -324,6 +378,8 @@ static func _clinic_watch(w: World) -> void:
 	for s in w.sick:
 		if s.delay <= 0.0 and w.campus.in_zone(s.pos, "clinic") and s.pos.x > 62.0 * 16.0:
 			inside = true
+	if w.campus.in_zone(w.player.pos, "clinic"):
+		return         # with the player in the room they leave together, or stand and shove
 	if (left <= 0.2 or d.broken or inside) and not w.is_set("evac") and not w.is_set("evac_done"):
 		w.flags.evac = true
 		w.flags.erase("open_for")
@@ -409,10 +465,13 @@ static func sealed(w: World) -> bool:
 
 static func can_sleep(w: World) -> String:
 	## Empty when it is safe to lie down, otherwise the reason it is not.
-	if w.phase_t < 20.0:
+	if w.phase_t < 30.0:
 		return "soon"
 	if not sealed(w):
 		return "door"
+	for m: Mate in w.mates.values():
+		if m.mode == "down" and w.campus.in_zone(m.pos, "base"):
+			return "mate"
 	for s in w.sick:
 		if s.delay > 0.0 or s.group == "street":
 			continue
@@ -470,10 +529,17 @@ static func sleep(w: World) -> void:
 	w.flags.cooking = false
 	w.flags.erase("evac")
 	w.flags.erase("open_for")
+	Items.settle(w)
+	w.player.food = maxf(8.0, w.player.food - 40.0)
 	var home := []
 	for m: Mate in w.mates.values():
 		m.vel = Vector2.ZERO
+		if m.mode == "down":       # eleven hours are more than anybody has
+			Mates.lose(w, m)
+		if m.mode == "dead":
+			continue
 		if w.campus.in_zone(m.pos, "base"):
+			m.hp = Tune.MATE_HP
 			home.append(m.id)
 			m.post = w.anchor("seat_" + m.id)
 			m.enter("seat")
@@ -501,6 +567,7 @@ static func sleep(w: World) -> void:
 	w.player.vel = Vector2.ZERO
 	w.player.stamina = w.player.stamina_max
 	w.note("slept", {"home": home, "battery": b.charge if b != null else 0.0})
+	Items.gain(w, 25, "night")
 	if "you" in home and w.player.hp >= Tune.HP_MAX and not w.things.has("kit_gift"):
 		Setup._thing(w, "kit_gift", "kit", w.anchor("seat_player") + Vector2(14, 6))
 		w.flags.kit_gift = true
@@ -564,18 +631,20 @@ static func _next_name(w: World) -> void:
 		w.cue("roll_end", w.player.pos, {"n": w.home_mates().size() + 1})
 		return
 	var who: String = ROLL[i]
-	var here := who == "player" or w.campus.in_zone((w.mates[who] as Mate).pos, "base")
+	var here := who == "player" or w.home(who)
+	var gone: bool = who != "player" and (w.mates[who] as Mate).known_dead
 	w.flags.roll_who = who if here else ""
 	w.flags.roll_t = 2.3 if here else 3.6
-	w.cue("roll_name", w.anchor("seat_" + who), {"who": who, "here": here})
+	w.cue("roll_name", w.anchor("seat_" + who), {"who": who, "here": here, "gone": gone})
 
 
 static func eat_breakfast(w: World) -> void:
 	w.flags.ate = true
-	w.player.stamina_max = minf(Tune.STAMINA, w.player.stamina_max + 30.0)
+	Items.feed(w, 60.0)
+	w.player.stamina_max = minf(w.player.air_max(), w.player.stamina_max + 30.0)
 	var from := "none"
 	for id: String in ["man", "you", "cen"]:
-		if w.campus.in_zone((w.mates[id] as Mate).pos, "base"):
+		if w.home(id):
 			from = id
 			break
 	if from == "man":
@@ -604,13 +673,15 @@ static func _choice(w: World, pick: String) -> void:
 					w.note("plan", {"what": v})
 					w.cue("plan_set", w.player.pos, {"what": v})
 		"horn":
-			if w.phase == "dawn" and not w.is_set("horn_used") and w.campus.in_zone((w.mates.cen as Mate).pos, "base"):
+			if w.phase == "dawn" and not w.is_set("horn_used") and w.home("cen"):
 				w.flags.horn_used = true
 				w.flags.horn = v
 				w.flags.horn_t = 6.4
 				w.note("horn", {"place": v})
 				w.cue("horn", w.anchor("horn_" + v), {"place": v})
 				w.noise(w.anchor("horn_" + v), Tune.L_HORN, "horn", "horn")
+		_:
+			Items.choice(w, k, v)
 
 
 static func _check_plan(w: World) -> void:
@@ -625,8 +696,9 @@ static func _check_plan(w: World) -> void:
 	for id: String in w.mates:
 		if id in known:
 			continue
-		var m: Mate = w.mates[id]
-		if w.campus.in_zone(m.pos, "base"):
+		if plan == id and (w.mates[id] as Mate).known_dead:
+			_finish(w, "lost_" + id)
+		if w.home(id):
 			known.append(id)
 			w.flags.home_ids = known
 			w.note("found_" + id)
@@ -666,10 +738,13 @@ static func goal(w: World) -> String:
 				return "test" if w.speaker().socket != "" else "place"
 			return "closing" if w.is_set("closing") or w.flags.has("closing_at") else "tasks"
 		"night":
-			var missing := w.home_mates().size() < 3
+			for m: Mate in w.mates.values():
+				if m.mode == "down":
+					return "help_" + m.id
+			var away := missing(w) > 0
 			if w.campus.in_zone(w.player.pos, "base"):
-				return "hold_missing" if missing else "hold"
-			return "rescue" if missing else "go_base"
+				return "hold_missing" if away else "hold"
+			return "rescue" if away else "go_base"
 		"dawn":
 			if not w.is_set("rolled"):
 				return "" if w.is_set("rolling") else "roll"

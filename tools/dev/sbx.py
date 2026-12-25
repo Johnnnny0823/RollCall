@@ -24,9 +24,9 @@ NOISE = re.compile(r"^\s*$|^Godot Engine|^OpenGL API|^Using |^WARNING: ObjectDB|
 
 
 def slot():
-    """At most two engines run at once on this machine; the lock dies with the process."""
+    """At most four engines run at once on this machine; the lock dies with the process."""
     os.makedirs(BOX, exist_ok=True)
-    files = [open(os.path.join(BOX, f"slot{i}.lock"), "a+") for i in range(2)]
+    files = [open(os.path.join(BOX, f"slot{i}.lock"), "a+") for i in range(4)]
     while True:
         for f in files:
             try:
@@ -110,13 +110,26 @@ def main() -> int:
         print(f"import finished, {bad} error lines")
     if not extra:
         return 1 if bad else 0
-    try:
-        out = subprocess.run([GODOT, "--path", box, *extra], capture_output=True, timeout=timeout, env=env)
-        code = out.returncode
-        text = (out.stdout + b"\n" + out.stderr).decode("utf-8", "replace")
-    except subprocess.TimeoutExpired as e:
-        code = 124
-        text = ((e.stdout or b"") + b"\n" + (e.stderr or b"")).decode("utf-8", "replace") + f"\nTIMEOUT after {timeout} s"
+    said = os.path.join(BOX, name + ".out")
+    note = ""
+    with open(said, "wb") as f:
+        run = subprocess.Popen([GODOT, "--path", box, *extra], stdout=f, stderr=subprocess.STDOUT, env=env)
+        end = time.time() + timeout
+        while run.poll() is None:
+            time.sleep(0.1)
+            if time.time() > end:
+                note = f"\nTIMEOUT after {timeout} s"
+            elif os.path.getsize(said) < 40000:       # a script that does not compile would sit there until the end
+                with open(said, "rb") as g:
+                    if b"Failed to load script" in g.read():
+                        time.sleep(0.5)
+                        note = "\nstopped: a script does not compile"
+            if note:
+                run.kill()
+                run.wait()
+    code = 124 if note else run.returncode
+    with open(said, encoding="utf-8", errors="replace") as f:
+        text = f.read() + note
     lines = squash([t for t in text.splitlines() if not NOISE.search(t)])
     if len(lines) > 160:
         log = os.path.join(BOX, name + ".log")

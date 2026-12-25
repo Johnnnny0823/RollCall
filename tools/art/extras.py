@@ -1,4 +1,4 @@
-"""Doors, small marks, interface pieces, title lettering and the program icon.
+"""Doors, small marks, things to carry, interface pieces, title lettering and the program icon.
 
   python tools/art/extras.py                build extra.png, extras.json, icon.png and icon.ico
   python tools/art/extras.py check          build again, compare with the files that were there, test every name
@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extras_bits  # noqa: E402
 import extras_check  # noqa: E402
 import extras_doors  # noqa: E402
+import extras_items  # noqa: E402
 import extras_logo  # noqa: E402
 import extras_ui  # noqa: E402
 from px import ART, DATA, Img, write_json  # noqa: E402
@@ -47,6 +48,8 @@ def build_sprites() -> None:
         add(name, im, py=im.h // 2)
     for name, (im, flush) in extras_ui.pieces().items():
         add(name, im, flush=flush)
+    for name, (im, px_, py_, flush) in extras_items.pieces().items():
+        add(name, im, px_, py_, flush)
     add("logo", extras_logo.logo())
     add("logo_small", extras_logo.logo_small())
 
@@ -109,7 +112,8 @@ def save_icon() -> None:
 # --------------------------------------------------------------------------
 FILES = [os.path.join(ART, "extra.png"), os.path.join(DATA, "extras.json"), os.path.join(ART, "icon.png"), os.path.join(ART, "icon.ico")]
 DOORS = ["door_slide_h", "door_slide_h2", "door_metal_h", "door_shutter_h", "door_gate_v", "door_slide_v"]
-MODULES = ["extras_bits", "extras_doors", "extras_ui", "extras_logo"]
+MODULES = ["extras_bits", "extras_doors", "extras_ui", "extras_logo", "extras_items"]
+FOUND = ["mop", "bat", "spike", "spear", "sleeve", "pad", "pack", "cloth", "tape", "wood", "scrap", "bandage", "ring", "bread"]
 
 
 def wanted() -> list[str]:
@@ -121,7 +125,10 @@ def wanted() -> list[str]:
     n += [f"ui_tape{i}" for i in range(3)] + [f"ui_magnet{i}" for i in range(3)]
     n += ["ui_tick", "ui_cross", "ui_circle", "ui_bandage", "ui_radio"] + [f"ui_battery{i}" for i in range(5)] + ["ui_ear", "ui_eye", "ui_arrow"]
     n += [f"ui_snd_{s}" for s in ("step", "door", "bang", "can", "song", "voice", "cart", "horn")]
-    return n + ["ui_bag", "ui_ration", "ui_phone0", "ui_phone1", "logo", "logo_small"]
+    n += ["ui_bag", "ui_ration", "ui_phone0", "ui_phone1", "logo", "logo_small"]
+    n += [f"thing_{s}" for s in FOUND] + [f"item_{s}" for s in FOUND + ["can", "kit", "battery", "crate", "mend", "board"]]
+    n += [f"held_{s}" for s in FOUND[:4]] + ["plank_h", "plank_v"]
+    return n + ["ui_shield", "ui_fist", "ui_star", "ui_down", "ui_food", "mark_search"]
 
 
 def build() -> None:
@@ -142,6 +149,12 @@ def check() -> None:
     colours |= {extras_doors.CAP_TOP, extras_doors.CAP_HI, extras_doors.CAP_LO}      # wall caps as painted on the map
     build_sprites()
     bad += extras_check.records("extra.png", "extras.json", wanted(), FLUSH, ("_crack1", "_crack2"), colours)
+    for p, d in (("plank_h", "door_slide_h"), ("plank_v", "door_slide_v")):
+        if (SPRITES[p][0].w, SPRITES[p][0].h, *SPRITES[p][1:]) != (SPRITES[d][0].w, SPRITES[d][0].h, *SPRITES[d][1:]):
+            bad.append(f"{p}: does not lie on {d}")
+    for n in SPRITES:
+        if n.startswith("item_") and (SPRITES[n][0].w, SPRITES[n][0].h) != (24, 24):
+            bad.append(f"{n}: not 24 x 24")
     for d in DOORS:
         sizes = {(SPRITES[d + s][0].w, SPRITES[d + s][0].h, *SPRITES[d + s][1:]) for s in ("", "_crack1", "_crack2", "_broken")}
         if len(sizes) != 1:
@@ -176,6 +189,10 @@ def review(folder: str) -> None:
     out = lambda n: os.path.join(folder, n)
     R.contact(shown, flat + tall + lint, out("sheet_doors.png"), 5, 270, 5, True)
     R.contact(SPRITES, [n for n in names if n[:4] in ("mark", "note", "conf", "leaf", "spli", "glas", "spar", "drop", "moth")], out("sheet_bits.png"), 7, 170, 5)
+    R.contact(SPRITES, [n for n in names if n.startswith("thing_")], out("sheet_things.png"), 6, 150, 5, True)
+    R.contact(SPRITES, [n for n in names if n.startswith("held_")], out("sheet_held.png"), 6, 100, 5)
+    R.paper(SPRITES, [n for n in names if n.startswith("item_")], out("sheet_items.png"), 6, 150, 5)
+    R.boarded(SPRITES, out("map_planks.png"), 4)
     small = [n for n in names if n.startswith("ui_") and SPRITES[n][0].w < 70]
     R.contact(SPRITES, small, out("sheet_ui.png"), 6, 236, 5, True)
     R.contact(SPRITES, ["ui_book", "ui_blackboard", "ui_board"], out("sheet_panels.png"), 4, 312, 4, True)

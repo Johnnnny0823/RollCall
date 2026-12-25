@@ -8,7 +8,8 @@ var run := false
 var sneak := false
 var use := false          ## E is down
 var use_hit := false      ## E went down this tick
-var shove := false
+var strike := false       ## swing what is in the fist, or shove with bare hands
+var shove := false        ## always shove
 var throw := false
 var aim := Vector2.ZERO   ## world position under the cursor
 var has_aim := false
@@ -19,12 +20,14 @@ var volume := 0
 var rotate := false
 var next := false         ## cycle overlapping targets
 var drop := false
-var toggle_grab := false  ## accessibility: hold keys become switches
+var heal := false         ## dress a wound with whatever is in the bag
+var toggle_grab := false  ## E takes hold with a tap and lets go with a tap, instead of being held down
 var choose := ""          ## pick made on an open panel
 
 
 func clear_edges() -> void:
 	use_hit = false
+	strike = false
 	shove = false
 	throw = false
 	call_tap = false
@@ -34,4 +37,5 @@ func clear_edges() -> void:
 	rotate = false
 	next = false
 	drop = false
+	heal = false
 	choose = ""

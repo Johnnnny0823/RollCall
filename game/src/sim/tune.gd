@@ -34,8 +34,8 @@ const PUSH_TABLE := 40.0
 const CART_EMPTY := 82.0
 const CART_LOADED := 64.0
 const CART_RUN := 1.32
-const CART_TURN := 3.7
-const CART_TURN_LOADED := 3.0
+const CART_TURN := 4.7
+const CART_TURN_LOADED := 4.0
 const CART_AXLE := 9.0
 const CART_R := 7.5
 const CART_HANDLE := 19.0
@@ -45,6 +45,11 @@ const SUPPORT := 45.0
 const MATE_WALK := 68.0
 const MATE_RUN := 98.0
 const MATE_CART := 60.0
+const MATE_HP := 3
+const MATE_SAFE := 1.5         ## seconds after a bite before the next one can land
+const BLEED := 70.0            ## seconds somebody who went down holds on
+const REVIVE := 2.2            ## with something to dress the wound
+const REVIVE_BARE := 5.0
 const LIMP_RAW := 24.0
 const LIMP_FIXED := 40.0
 const FIX_DARK := 58.0
@@ -71,6 +76,11 @@ const DAY_MEMORY := 4.5
 const DAY_CHASE := 6.5        ## seconds of chase in daylight before it gives up
 const DAY_REST := 11.0        ## and seconds before it bothers again
 const SEARCH := 7.0
+const SICK_HP := 12.0
+const SICK_ENTER := 56.0      ## walking in from the road
+const THUD := 1.0             ## shoved into a wall
+const AMBUSH := 3.0           ## a blow from behind, crouched and unnoticed
+const HERD := 74.0            ## the ones beside somebody who turns round turn as well
 
 # --- loudness (tiles) ---------------------------------------------------------
 const L_SNEAK := 1.0
@@ -81,7 +91,8 @@ const L_CART_RUN := 10.0
 const L_SPEAKER_ROLL := 5.0
 const L_TABLE := 7.0
 const L_SHOVE := 5.0
-const L_CAN := 13.0
+const L_CAN := 17.0
+const L_RING := 20.0
 const L_DOOR := 4.5
 const L_DOOR_SNEAK := 1.5
 const L_BANG := 10.0
@@ -130,6 +141,15 @@ const STORM_FULL := 340.0      ## seconds from blackout until rain covers most s
 const SHELTER_RAIN := 0.36     ## rain level at which infected start looking for a roof
 const SHELTER_SPEED := 36.0
 const L_COOK := 13.0
+
+# --- hunger: starts the first time the classroom is safe --------------------------
+const FOOD := 100.0
+const FOOD_FIRST := 28.0       ## nobody has eaten since noon
+const FOOD_FALL := 0.085       ## per second
+const FOOD_LOW := 30.0         ## below this breath comes back slowly
+const FOOD_EMPTY_AIR := 62.0   ## the most breath an empty stomach allows
+const BREAD := 40.0
+const COLD_FOOD := 35.0
 const L_GROWL := 8.5          ## one that spots somebody draws in the ones around it
 
 

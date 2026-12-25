@@ -1,43 +1,47 @@
 extends Node2D
-## Bottom left: what is in the player's hands, and how they are holding up. Both stay out
-## of sight until there is something to say.
+## Bottom left: how the player is holding up, and what is within reach without opening the
+## bag, each with the key that uses it. In the afternoon it stays out of sight until there
+## is something to say; after the siren it is always there.
 
 var _hands := Hands.new()
 var _state := State.new()
+var _need := Need.new()
 var _hp := 3
 var _hp_t := 99.0
 var _top := 100.0
 var _air_t := 99.0
+var _xp := 0
+var _xp_t := 99.0
 
 
 class Hands extends UiBit:
-	var items: Array = []        ## {kind, left}
+	var items: Array = []        ## {icon, key, n, bar, tone}
 
 	func _draw() -> void:
 		var pen := UiPen.new(self)
 		var x := 0
 		for q: Dictionary in items:
-			var w := 30 if q.kind != "crate" else 44
-			pen.tape(x + 5, -4, 13, 6, "cream", x)
-			pen.box(x + 1, 0, w - 2, 28, UiLook.INK)
-			pen.box(x, 1, w, 26, UiLook.INK)
-			pen.box(x + 1, 1, w - 2, 26, UiLook.PAPER2)
-			pen.box(x + 1, 1, w - 2, 25, UiLook.PAPER1)
-			var art: String = {"battery": "battery", "can": "can", "kit": "kit", "crate": "crate_small"}.get(q.kind, "can")
-			if q.kind == "battery":
-				pen.icon_mid(art, x + 15, 9)
-				pen.middle(str(q.left), x + 15, 16, UiLook.RED if q.left <= 8 else UiLook.INK1)
-			else:
-				pen.icon_mid(art, x + w / 2, 14)
-			pen.tape(x + 6, -3, 12, 5, "cream", x + 3)
-			x += w + 4
+			pen.box(x + 1, 0, 30, 30, UiLook.INK)
+			pen.box(x, 1, 32, 28, UiLook.INK)
+			pen.box(x + 1, 1, 30, 28, UiLook.PAPER2)
+			pen.box(x + 1, 1, 30, 26, UiLook.PAPER1)
+			pen.icon_mid(q.icon, x + 16, 14 if q.bar >= 0.0 else 15)
+			if q.n != "":
+				pen.rimmed(q.n, x + 29 - UiLook.width(q.n), 17, UiLook.PAPER if q.tone == "" else UiLook.YELLOW, UiLook.INK)
+			if q.bar >= 0.0:
+				pen.box(x + 3, 24, 26, 4, UiLook.INK1)
+				pen.box(x + 4, 25, int(ceil(24.0 * q.bar)), 2, UiLook.MINT if q.bar > 0.5 else (UiLook.YELLOW if q.bar > 0.22 else UiLook.RED))
+			if q.key != "":
+				var label := UiLook.key(q.key)
+				pen.cap(label, x + (32 - UiLook.cap_width(label)) / 2, -13)
+			x += 36
 
 
 class State extends UiBit:
 	var hp := 3
+	var guard := 0
 	var air := 1.0
 	var top := 1.0
-	var peel := 0.0
 	var show_hp := false
 	var show_air := false
 
@@ -48,6 +52,10 @@ class State extends UiBit:
 			var z := UiLook.icon_size("ui_bandage")
 			for i in 3:      # a lost one leaves only its shape
 				pen.icon("ui_bandage", x, 5 - z.y / 2, Color.WHITE if i < hp else Color(0.16, 0.13, 0.2, 0.8))
+				x += z.x + 1
+			z = UiLook.icon_size("ui_shield")
+			for i in guard:
+				pen.icon("ui_shield", x + 2, 5 - z.y / 2)
 				x += z.x + 1
 			x += 5
 		if show_air:
@@ -67,46 +75,98 @@ class State extends UiBit:
 				pen.box(x + 1 + i, 6, 1, 2, UiLook.INK)
 
 
+class Need extends UiBit:
+	## Food and learning. Only there once the classroom has been safe.
+	var food := 1.0
+	var low := false
+	var level := 1
+	var k := 0.0
+	var points := 0
+	var plus := 0
+
+	func _draw() -> void:
+		var pen := UiPen.new(self)
+		var z := UiLook.icon_size("ui_food")
+		pen.icon("ui_food", 0, 5 - z.y / 2)
+		var x := z.x + 3
+		pen.box(x, 1, 42, 7, UiLook.INK)
+		pen.box(x + 1, 2, int(round(40.0 * food)), 5, UiLook.RED if low else UiLook.MINT)
+		x += 50
+		z = UiLook.icon_size("ui_star")
+		pen.icon("ui_star", x, 5 - z.y / 2)
+		x += z.x + 2
+		x += pen.rimmed(str(level), x, -1, UiLook.YELLOW if points > 0 else UiLook.PAPER, UiLook.INK) + 4
+		pen.box(x, 2, 32, 5, UiLook.INK)
+		pen.box(x + 1, 3, int(round(30.0 * k)), 3, UiLook.YELLOW)
+		x += 36
+		if points > 0:
+			var label := UiLook.key("bag")
+			x += pen.cap(label, x, -3) + 3
+			pen.rimmed(Words.BAG.can_learn, x, -1, UiLook.YELLOW, UiLook.INK)
+		elif plus > 0:
+			pen.rimmed("+%d" % plus, x, -1, UiLook.YELLOW, UiLook.INK)
+
+
 func _ready() -> void:
 	add_child(_hands)
 	add_child(_state)
+	add_child(_need)
 
 
 func clear() -> void:
 	_hands.snap(0.0)
 	_state.snap(0.0)
+	_need.snap(0.0)
+	_need.plus = 0
 	_hp = 3
 	_hp_t = 99.0
 	_air_t = 99.0
+	_xp_t = 99.0
 	_top = 100.0
+
+
+func gained(n: int) -> void:
+	_xp = _xp + n if _xp_t < 1.4 else n
+	_xp_t = 0.0
 
 
 func box_of(list: Array[Rect2]) -> void:
 	if _hands.shown > 0.3:
-		list.append(Rect2(_hands.position, Vector2(66, 32) * UiLook.u))
+		list.append(Rect2(_hands.position - Vector2(0, 14) * UiLook.u, Vector2(maxi(1, _hands.items.size()) * 36, 46) * UiLook.u))
 	if _state.shown > 0.3:
-		list.append(Rect2(_state.position, Vector2(132, 10) * UiLook.u))
+		list.append(Rect2(_state.position, Vector2(150, 10) * UiLook.u))
+	if _need.shown > 0.3:
+		list.append(Rect2(_need.position, Vector2(160, 10) * UiLook.u))
 
 
 func frame(w: World, dt: float) -> void:
 	var p := w.player
 	var foot := UiLook.size.y - 12
-	# hands
-	var tag := ""
-	for tid: String in p.hands:
-		var th: Thing = w.things[tid]
-		tag += "%s %d|" % [th.kind, int(ceil(th.charge))]
-	_hands.want = 0.0 if tag == "" else 1.0
-	if tag != "" and _hands.says(tag):
-		_hands.items.clear()
-		for tid: String in p.hands:
-			var th: Thing = w.things[tid]
-			_hands.items.append({"kind": th.kind, "left": int(ceil(th.charge))})
+	_carried(w)
 	_hands.fade(dt)
-	_hands.put(12, foot - 28)
+	_hands.put(12, foot - 30)
+	var y := foot - 9 - (52 if _hands.shown > 0.02 else 0)
+	# hunger and learning
+	_xp_t += dt
+	_need.want = 1.0 if Items.open(w) and p.hp > 0 else 0.0
+	var plus := _xp if _xp_t < 1.6 else 0
+	var next := float(Items.next_level(p.level))
+	if _need.want > 0.0 and _need.says("%d %d %d %d %d" % [int(p.food * 0.4), p.level, int(30.0 * p.xp / next), p.points, plus]):
+		_need.food = p.food / Tune.FOOD
+		_need.low = p.food <= Tune.FOOD_LOW
+		_need.level = p.level
+		_need.k = p.xp / next
+		_need.points = p.points
+		_need.plus = plus
+	_need.fade(dt)
+	_need.put(12, y)
+	if _need.shown > 0.02:
+		y -= 17
 	# condition
 	_hp_t += dt
 	_air_t += dt
+	var guard := Items.worn(w, "body")
+	var shields := int(ceil(guard.hp)) if guard != null else 0
 	if p.hp != _hp:
 		_hp = p.hp
 		_hp_t = 0.0
@@ -115,16 +175,46 @@ func frame(w: World, dt: float) -> void:
 		_air_t = 0.0
 	if p.stamina < p.stamina_max - 1.0:
 		_air_t = 0.0
-	var hp_on := p.hp < 3 or _hp_t < 2.5
-	var air_on := _air_t < 1.6
+	var danger := w.phase != "day" and p.hp > 0
+	var hp_on := danger or p.hp < 3 or _hp_t < 2.5
+	var air_on := danger or _air_t < 1.6
 	_state.want = 0.0
 	if hp_on or air_on:
-		_state.want = 1.0 if air_on or _hp_t < 5.0 else 0.62      # hurt for a while: still there, only quieter
-	if _state.want > 0.0 and _state.says("%d %d %d %s %s" % [p.hp, int(round(p.stamina * 0.72)), int(round(p.stamina_max * 0.72)), hp_on, air_on]):
+		_state.want = 1.0 if _air_t < 1.6 or _hp_t < 5.0 or p.hp < 3 else 0.7      # all is well: still there, only quieter
+	if _state.want > 0.0 and _state.says("%d %d %d %d %s %s" % [p.hp, shields, int(round(p.stamina * 0.72)), int(round(p.stamina_max * 0.72)), hp_on, air_on]):
 		_state.hp = p.hp
-		_state.air = p.stamina / Tune.STAMINA
-		_state.top = p.stamina_max / Tune.STAMINA
+		_state.guard = shields
+		_state.air = p.stamina / p.air_max()
+		_state.top = p.stamina_max / p.air_max()
 		_state.show_hp = hp_on
 		_state.show_air = air_on
 	_state.fade(dt)
-	_state.put(12, foot - 9 - (37 if _hands.shown > 0.02 else 0))
+	_state.put(12, y)
+
+
+func _carried(w: World) -> void:
+	## Weapon, next throw, dressing, and how full the bag is; the crate and the battery too,
+	## because somebody is waiting for them.
+	var p := w.player
+	var list: Array = []
+	var arm := Items.worn(w, "weapon")
+	if arm != null:
+		list.append({"icon": "item_" + arm.kind, "key": "strike", "n": "", "bar": arm.hp / Items.full(arm.kind), "tone": ""})
+	var fly := Act.to_throw(w)
+	if fly != null:
+		list.append({"icon": "item_" + fly.kind, "key": "throw", "n": str(Items.have(w, "can") + Items.have(w, "ring")), "bar": -1.0, "tone": ""})
+	var heal := w.held("bandage")
+	if heal == null:
+		heal = w.held("kit")
+	if heal != null:
+		list.append({"icon": "item_" + heal.kind, "key": "heal", "n": str(Items.have(w, "bandage") + Items.have(w, "kit")), "bar": -1.0, "tone": ""})
+	var bat := w.held("battery")
+	if bat != null:
+		list.append({"icon": "item_battery", "key": "", "n": str(int(ceil(bat.charge))), "bar": -1.0, "tone": "charge"})
+	if w.held("crate") != null:
+		list.append({"icon": "item_crate", "key": "drop", "n": "", "bar": -1.0, "tone": ""})
+	if not p.bag.is_empty() or arm != null or w.phase != "day":
+		list.append({"icon": "item_pack", "key": "bag", "n": "%d/%d" % [Items.used(w), Items.slots(w)], "bar": -1.0, "tone": "charge" if Items.used(w) >= Items.slots(w) else ""})
+	_hands.want = 0.0 if list.is_empty() or p.hp <= 0 else 1.0
+	if not list.is_empty() and _hands.says(str(list)):
+		_hands.items = list

@@ -15,6 +15,8 @@ var _from := 0.0
 var _wait := {}
 var _near_sick := 1e9
 var _closing := 0.0        ## how long the stalls have been packing up
+var _night := false
+var _mute := 0.0           ## seconds of the night the speaker stood ready and silent
 
 
 func clear() -> void:
@@ -30,7 +32,7 @@ func clear() -> void:
 
 func done(id: String) -> void:
 	learned[id] = true
-	if _now == id:
+	if _now.trim_suffix("_hold") == id:
 		_now = ""
 		_quiet = 0.7
 
@@ -42,9 +44,11 @@ func box_of(list: Array[Rect2]) -> void:
 
 func event(e: Dictionary) -> void:
 	match String(e.e):
-		"song_start":
+		"song_start":        # trying it out in the afternoon does not teach what it is for
 			done("test")
-			done("song")
+			_mute = -40.0
+			if _night:
+				done("song")
 		"on_cart":
 			done("cart")
 		"put":
@@ -55,6 +59,13 @@ func event(e: Dictionary) -> void:
 		"full":
 			if not learned.has("drop"):
 				_wait["drop"] = 6.0
+		"swing":
+			done("strike")
+			done("shove")
+		"ate", "munch":
+			done("meal")
+		"mate_up":
+			done("revive")
 		"volume", "shove", "throw", "call", "turn", "plug":
 			done(e.e)
 
@@ -69,6 +80,8 @@ func frame(w: World, dt: float) -> void:
 		done("run")
 	if p.sneak and p.vel.length() > 5.0:
 		done("sneak")
+	_night = w.phase == "night"
+	_mute = _mute + dt if _night and not w.speaker().playing and Gear.can_play(w) == "" and not w.campus.in_zone(p.pos, "base") else minf(_mute, 0.0)
 	_closing = _closing + dt if w.phase == "day" and w.is_set("closing") else 0.0
 	for k: String in _wait.keys():
 		_wait[k] -= dt
@@ -96,6 +109,11 @@ func frame(w: World, dt: float) -> void:
 
 
 func _wants(w: World) -> String:
+	var s := _pick(w)
+	return s + "_hold" if s in ["push", "plug"] and not Settings.on("toggle_grab") else s
+
+
+func _pick(w: World) -> String:
 	var p := w.player
 	if p.hp <= 0 or w.is_set("resting"):
 		return ""
@@ -126,8 +144,20 @@ func _wants(w: World) -> String:
 					if d < 180.0 and w.sees(p.pos, s.pos, false):
 						_near_sick = minf(_near_sick, d)
 						hunted = hunted or (s.tgt == "player" and s.mode in ["chase", "windup", "lunge"])
-			if p.grab == "" and (_near_sick < 44.0 or (hunted and _near_sick < 80.0)) and not learned.has("shove"):
-				return "shove"
+			if _near_sick < 44.0 or (hunted and _near_sick < 80.0):
+				var fight := "strike" if Act.armed(w) != null else "shove"
+				if p.grab == "" and not learned.has(fight):
+					return fight
+			for m: Mate in w.mates.values():
+				if m.mode == "down" and not learned.has("revive"):
+					return "revive"
+			if p.hp < Tune.HP_MAX and not hunted and (w.held("bandage") != null or w.held("kit") != null):
+				return "heal"         # not a lesson but a reminder, so it comes back every time
+			if Items.open(w) and not hunted:
+				if not learned.has("settled"):
+					return "settled"
+				if p.food <= Tune.FOOD_LOW and w.campus.in_zone(p.pos, "base") and not learned.has("meal"):
+					return "meal"
 			if _near_sick < 175.0 and not hunted:
 				if not learned.has("sneak") and p.grab == "":
 					return "sneak"
@@ -141,8 +171,10 @@ func _wants(w: World) -> String:
 			for m: Mate in w.mates.values():
 				if m.mode in ["work", "wait", "stay", "hide"] and m.id != "man" and m.pos.distance_to(p.pos) < 90.0 and not learned.has("call"):
 					return "call"
-			if w.phase_t > 20.0 and Gear.can_play(w) == "" and not sp.playing and not learned.has("song"):
+			if w.phase_t > 14.0 and Gear.can_play(w) == "" and not sp.playing and (not learned.has("song") or (_mute > 45.0 and Story.missing(w) > 0)):
 				return "song"
+			if w.phase_t > 20.0 and p.bag.size() > 1 and not learned.has("bag"):
+				return "bag"
 			if w.phase_t > 34.0 and not learned.has("book"):
 				return "book"
 			if w.phase_t > 8.0 and p.vel.length() > 40.0 and not learned.has("run"):

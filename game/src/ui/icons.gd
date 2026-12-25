@@ -52,6 +52,12 @@ const MAPS := {
 	"ui_wheel": [
 		"...KKKKK...", ".KKWWKWWKK.", ".KWWKRKWWK.", "KWWWKRKWWWK", "KWWWKRKWWWK", "KWWWKRKWWWK", "KWWWWKWWWWK",
 		"KWWWWWWWWPK", "KWWWWWWWWPK", "KWWWWWWWWPK", ".KWWWWWWPK.", ".KKPPPPPKK.", "...KKKKK..."],
+	"ui_wheel_up": [
+		"...KKKKK...........", ".KKWWKWWKK.........", ".KWWKRKWWK.....K...", "KWWWKRKWWWK...KOK..", "KWWWKRKWWWK..KOOOK.", "KWWWKRKWWWK.KOOOOOK", "KWWWWKWWWWK.KKKOKKK",
+		"KWWWWWWWWPK...KOK..", "KWWWWWWWWPK...KOK..", "KWWWWWWWWPK...KKK..", ".KWWWWWWPK.........", ".KKPPPPPKK.........", "...KKKKK..........."],
+	"ui_wheel_down": [
+		"...KKKKK...........", ".KKWWKWWKK.........", ".KWWKRKWWK....KKK..", "KWWWKRKWWWK...KOK..", "KWWWKRKWWWK...KOK..", "KWWWKRKWWWK.KKKOKKK", "KWWWWKWWWWK.KOOOOOK",
+		"KWWWWWWWWPK..KOOOK.", "KWWWWWWWWPK...KOK..", "KWWWWWWWWPK....K...", ".KWWWWWWPK.........", ".KKPPPPPKK.........", "...KKKKK..........."],
 	"ui_tick": [
 		"..........RR", ".........RR.", "........RR..", ".......RR...", "RR....RR....", ".RR..RR.....", "..RRRR......",
 		"...RR......."],

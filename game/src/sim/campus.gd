@@ -128,6 +128,16 @@ func _clear_static(p: Vector2, r: float) -> bool:
 	return true
 
 
+func open_near(p: Vector2, r := 6.0) -> Vector2:
+	## The closest free spot to p, for things that lie about.
+	for ring in 9:
+		for k in maxi(1, ring * 8):
+			var q := p + Vector2.from_angle(TAU * k / maxi(1, ring * 8)) * ring * 6.0
+			if open_person[cell_index(q)] and _clear_static(q, r):
+				return q
+	return p
+
+
 # --- lookups ---------------------------------------------------------------
 func cell_of(p: Vector2) -> Vector2i:
 	return Vector2i(clampi(int(p.x) / T, 0, w - 1), clampi(int(p.y) / T, 0, h - 1))

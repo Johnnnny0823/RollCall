@@ -11,6 +11,7 @@ const KIND := {
 	"cart": ["ui_snd_cart", 2, 1.4, false], "table": ["ui_snd_cart", 2, 1.4, false], "run": ["ui_snd_step", 2, 1.3, false],
 	"step": ["ui_snd_step", 1, 1.3, false], "song": ["ui_snd_song", 4, 1.6, false], "siren": ["ui_snd_horn", 8, 3.2, true],
 	"phone": ["phone1", 3, 2.4, true], "growl": ["snd_growl", 6, 1.8, true], "cook": ["snd_cook", 3, 1.6, true],
+	"hit": ["ui_snd_bang", 4, 1.3, false], "fall": ["ui_snd_bang", 4, 1.4, true], "ring": ["ui_snd_can", 7, 1.7, true],
 }
 
 var marks: Array[Mark] = []
@@ -76,7 +77,7 @@ func clear() -> void:
 func hear(w: World, view: Node, kind: String, at: Vector2, level: float, src: String) -> void:
 	if level < 0.7 or not KIND.has(kind):
 		return
-	if src == "player" and kind != "can":
+	if src == "player" and not kind in ["can", "ring"]:
 		return          # their own hands and feet are no news
 	if not Settings.on("captions") and not Settings.on("sound_icons"):
 		return

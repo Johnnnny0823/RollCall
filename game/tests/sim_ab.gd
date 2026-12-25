@@ -22,10 +22,10 @@ func _init() -> void:
 	var w := World.fresh(int(a[1]))
 	var b := Drive.run(w, _play)
 	print("place %s seed %s song at +%.0f s stop after %.0f s   %s" % [place, a[1], song_at, stop_at, b.failed])
-	print("  t+  song  door%  cen          " + " ".join(ZONES.map(func(z: String) -> String: return z.left(8).rpad(9))) + " corridor-route  court-route  track-route")
+	print("  t+  song charge  door%  cen          " + " ".join(ZONES.map(func(z: String) -> String: return z.left(8).rpad(9))) + " corridor-route  court-route  track-route  at-speaker")
 	for r: Dictionary in rows:
-		print("%4d %5.1f %5.0f  %-12s " % [r.t, r.song, r.door, r.cen] + " ".join(ZONES.map(func(z: String) -> String: return str(r.zones.get(z, 0)).rpad(9))) + " %5d %13d %12d" % [r.routes[0], r.routes[1], r.routes[2]])
-	var f := FileAccess.open("D:/AI-Workspace/test-output/RollCall/sim/ab_%s_%s.json" % [place, a[1]], FileAccess.WRITE)
+		print("%4d %5.1f %6.1f %6.0f  %-12s " % [r.t, r.song, r.charge, r.door, r.cen] + " ".join(ZONES.map(func(z: String) -> String: return str(r.zones.get(z, 0)).rpad(9))) + " %5d %13d %12d %11d" % [r.routes[0], r.routes[1], r.routes[2], r.listening])
+	var f := FileAccess.open("D:/AI-Workspace/test-output/RollCall/sim/ab_%s_%s%s.json" % [place, a[1], "" if stop_at > 60.0 else "_stop%d" % int(stop_at)], FileAccess.WRITE)
 	f.store_string(JSON.stringify({"rows": rows, "sick": shots}))
 	quit()
 
@@ -59,9 +59,20 @@ func _play(b: Bot) -> void:
 				if s.delay <= 0.0 and s.group != "street":
 					var z := w.campus.zone_id(s.pos)
 					zones[z] = int(zones.get(z, 0)) + 1
-			rows.append({"t": int(t), "song": w.speaker().song if w.speaker().playing else -1.0, "door": 100.0 * w.doors.clinic_w.hp / w.doors.clinic_w._hp_max, "zones": zones,
+			rows.append({"t": int(t), "song": w.speaker().song if w.speaker().playing else -1.0, "charge": _charge(w), "listening": _listening(w), "door": 100.0 * w.doors.clinic_w.hp / w.doors.clinic_w._hp_max, "zones": zones,
 				"cen": "%s@%s" % [w.mates.cen.mode, w.campus.zone_id(w.mates.cen.pos)], "routes": routes.map(func(r: PackedVector2Array) -> int: return _near(w, r))})
 		await b.ticked
+
+
+func _charge(w: World) -> float:
+	var bat := w.battery_at("speaker")
+	return bat.charge if bat != null else 0.0
+
+
+func _listening(w: World) -> int:
+	## Infected on their way to where the speaker stands, or already beside it.
+	var sp := w.speaker().pos
+	return w.sick.filter(func(s: Sick) -> bool: return s.delay <= 0.0 and s.group != "street" and (s.pos.distance_to(sp) < 120.0 or (s.mode in ["seek", "gather"] and s.goal.distance_to(sp) < 60.0))).size()
 
 
 func _near(w: World, route: PackedVector2Array) -> int:

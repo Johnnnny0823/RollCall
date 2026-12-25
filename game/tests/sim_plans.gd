@@ -77,7 +77,9 @@ static func fetch_cart_to_clinic(b: Bot, side: String) -> bool:
 static func board(b: Bot) -> bool:
 	var w := b.w
 	for _i in 5:
-		if not await b.travel((w.mates.man as Mate).pos, 24.0):
+		var man: Mate = w.mates.man
+		var leaning := man.mode == "lean"        # the cart stands too far off: walk him over to it
+		if not await b.travel(w.cart().pos if leaning else man.pos, 24.0):
 			return false
 		await b.tap("man")
 		if w.cart().rider == "man":
@@ -124,6 +126,10 @@ static func night_rest(b: Bot) -> bool:
 	while Story.can_sleep(w) != "":
 		if w.time > end:
 			return b.fail("never quiet enough to sleep: %s, doors e %s s %s, %s" % [Story.can_sleep(w), w.doors.base_e.open, w.doors.base_s.open, b.state()])
+		if Story.can_sleep(w) == "door" and b.threats(200.0).is_empty():      # somebody ran out and left it open
+			await seal(b)
+			b.failed = ""
+			await b.travel(w.anchor("bedroll"), 14.0)
 		await b.wait(1.0)
 	b.say("lying down, %s in the corridor" % [_count_in(w, "corridor")])
 	for _i in 30:
@@ -208,7 +214,7 @@ static func a_all_home(b: Bot) -> void:
 	var w := b.w
 	if not await afternoon(b, "a", ["clear", "power"]):
 		return
-	if not await until_night(b, w.anchor("cart_start") + Vector2(-4, 14)):
+	if not await b.fetch("bat_1") or not await until_night(b, w.anchor("cart_start") + Vector2(-4, 14)):
 		return
 	await b.wait(17.0)
 	b.say("song on, near clinic_w: %d" % b.near_door("clinic_w", 120.0))
@@ -251,7 +257,7 @@ static func b_cen_early(b: Bot) -> void:
 	var w := b.w
 	if not await afternoon(b, "b", ["cen", "clear"]):
 		return
-	if not await until_night(b, w.anchor("cart_start") + Vector2(-4, 14)):
+	if not await b.fetch("bat_1") or not await until_night(b, w.anchor("cart_start") + Vector2(-4, 14)):
 		return
 	await b.wait(17.0)
 	await b.press("remote")
@@ -266,7 +272,7 @@ static func b_short_way(b: Bot) -> void:
 	## The same start, but home through the corridor in full view of the courtyard crowd.
 	if not await afternoon(b, "b", ["cen", "clear"]):
 		return
-	if not await until_night(b, b.w.anchor("cart_start") + Vector2(-4, 14)):
+	if not await b.fetch("bat_1") or not await until_night(b, b.w.anchor("cart_start") + Vector2(-4, 14)):
 		return
 	await b.wait(17.0)
 	await b.press("remote")
@@ -287,6 +293,14 @@ static func alone(b: Bot) -> void:
 	if not await b.travel(w.anchor("base_center"), 14.0) or not await seal(b) or not await night_rest(b):
 		return
 	await morning(b, "cen")
+
+
+static func alone_far(b: Bot) -> void:
+	## The same, and then the long way to the co-op with bare hands.
+	if not await afternoon(b, "b", []) or not await until_night(b, b.w.anchor("base_center")):
+		return
+	if await seal(b) and await night_rest(b):
+		await morning(b, "supplies")
 
 
 static func chased(b: Bot) -> void:
@@ -331,7 +345,7 @@ static func hold_door(b: Bot, id: String, seconds: float) -> void:
 			b.say("%s shut: %s" % [id, d.blocks()])
 		elif w.player.brace != id:
 			await b.hold(id)
-		b.o.use = true
+		b.o.use = true       # a door is always held shut with the key held down
 		if w.player.brace == id and b.near_door(id, 60.0) == 0:
 			break
 		worst = minf(worst, d.hp / d._hp_max)
@@ -347,12 +361,11 @@ static func on_foot(b: Bot) -> void:
 	var man: Mate = w.mates.man
 	if not await afternoon(b, "a", ["power", "cen"]):
 		return
-	if not await until_night(b, Vector2(63.0, 19.6) * 16.0):
-		return
-	await b.wait(24.0)
+	if not await b.fetch("bat_1") or not await until_night(b, w.anchor("cart_start") + Vector2(-4, 14)):
+		return         # not under the canopy: that is the way they come in
+	await b.wait(17.0)
 	b.say("ankle %.0f%%" % (man.ankle * 100.0))
 	await b.press("remote")
-	await b.wait(17.0)
 	if not await b.travel(Vector2(71.5, 17.4) * 16.0, 5.0):
 		return
 	for _i in 5:
@@ -387,13 +400,13 @@ static func ayou_pushes(b: Bot) -> void:
 	var w := b.w
 	if not await afternoon(b, "a", ["clear", "power"]):
 		return
-	if not await until_night(b, w.anchor("cart_start") + Vector2(-4, 14)):
+	if not await b.fetch("bat_1") or not await until_night(b, w.anchor("cart_start") + Vector2(-4, 14)):
 		return
 	await b.wait(17.0)
 	await b.press("remote")
 	if not await fetch_cart_to_clinic(b, "canopy") or not await board(b):
 		return
-	if not await b.travel((w.mates.you as Mate).pos, 24.0) or not await b.tap("you"):
+	if not await b.travel((w.mates.you as Mate).pos, 24.0) or not await b.press_long("you"):
 		b.fail("could not ask You to push")
 		return
 	b.say("You: " + (w.mates.you as Mate).mode)
@@ -448,7 +461,7 @@ static func _cart_run(b: Bot, place: String, tasks: Array, song: bool, stops: Ar
 	var w := b.w
 	if not await afternoon(b, place, tasks):
 		return false
-	if not await until_night(b, w.anchor("cart_start") + Vector2(-4, 14)):
+	if not await b.fetch("bat_1") or not await until_night(b, w.anchor("cart_start") + Vector2(-4, 14)):
 		return false
 	await b.wait(wait_for)
 	if song:

@@ -90,6 +90,6 @@ func _people(pen: UiPen, x: int, y: int) -> void:
 		var say: String = Words.RECAP.here
 		if not here:
 			var m: Mate = w.mates[id]
-			say = Words.fill(Words.RECAP.away, UiFacts.zone(w, m.last_place), Lines.clock(m.last_clock))
+			say = Words.RECAP.gone if m.known_dead else Words.fill(Words.RECAP.away, UiFacts.zone(w, m.last_place), Lines.clock(m.last_clock))
 		pen.hand(say, x + 66, cy + 4, UiLook.INK4 if here else UiLook.RED0, 13)
 		i += 1

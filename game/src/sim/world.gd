@@ -3,7 +3,8 @@ extends RefCounted
 ## The whole game state and its 60 Hz clock. No nodes, no rendering: the view reads this,
 ## saves write this, and the headless tests run exactly this.
 
-const VERSION := 2
+const VERSION := 3
+const READS := [2, 3]          ## versions from_dict still understands
 
 var seed_value := 1
 var tick_n := 0
@@ -20,6 +21,8 @@ var pending: Array = []     ## lines waiting to be spoken: [at, who, key]
 var player := Player.new()
 var mates := {}
 var sick: Array[Sick] = []
+var fallen: Array[Sick] = []    ## infected that will not get up again
+var born := 0                   ## numbers things that come into being along the way
 var crowd: Array[Passer] = []
 var things := {}
 var doors := {}
@@ -146,6 +149,10 @@ func _look_around() -> void:
 	for m: Mate in mates.values():
 		if m.pos.distance_squared_to(player.pos) < 260.0 * 260.0 and (m.pos.distance_to(player.pos) < 40.0 or sees(player.pos, m.pos, false)):
 			saw(m, "")
+			if m.mode == "dead" and not m.known_dead and m.pos.distance_to(player.pos) < 130.0:
+				m.known_dead = true
+				cue("mate_dead", m.pos, {"who": m.id})
+				note("dead_" + m.id, {"place": campus.zone_id(m.pos)})
 
 
 func saw(m: Mate, note: String) -> void:
@@ -209,7 +216,7 @@ func fits(p: Vector2, r: float, skip := "") -> bool:
 func _separate() -> void:
 	var list: Array[Body] = [player]
 	for m: Mate in mates.values():
-		if m.mode != "ride" and m.mode != "hide":
+		if m.mode != "ride" and m.mode != "hide" and m.up():
 			list.append(m)
 	for s in sick:
 		if s.delay <= 0.0:
@@ -423,8 +430,9 @@ func battery_at(place: String) -> Thing:
 
 
 func held(kind: String) -> Thing:
-	for tid: String in player.hands:
-		var th: Thing = things[tid]
+	## Something in the bag; what is worn or in the fist does not count.
+	for i in range(player.bag.size() - 1, -1, -1):
+		var th: Thing = things[player.bag[i]]
 		if th.kind == kind:
 			return th
 	return null
@@ -437,9 +445,15 @@ func anchor(k: String) -> Vector2:
 func home_mates() -> Array[Mate]:
 	var out: Array[Mate] = []
 	for m: Mate in mates.values():
-		if campus.in_zone(m.pos, "base"):
+		if campus.in_zone(m.pos, "base") and m.up():
 			out.append(m)
 	return out
+
+
+func home(id: String) -> bool:
+	## Is this companion back in the classroom and on their feet?
+	var m: Mate = mates[id]
+	return m.up() and campus.in_zone(m.pos, "base")
 
 
 func danger_near(p: Vector2, dist: float) -> bool:
@@ -456,13 +470,15 @@ func to_dict() -> Dictionary:
 	var d := {
 		"version": VERSION, "seed": seed_value, "rng": str(rng.state), "tick": tick_n, "time": time, "phase": phase, "phase_t": phase_t,
 		"clock": clock, "rain": rain, "mains": mains, "flags": Pack.enc(flags), "log": Pack.enc(log_book), "pending": Pack.enc(pending),
-		"player": Pack.save(player), "mates": {}, "sick": [], "crowd": [], "things": {}, "doors": {},
+		"player": Pack.save(player), "mates": {}, "sick": [], "fallen": [], "crowd": [], "things": {}, "doors": {}, "born": born,
 		"slow_t": _slow_t, "spots": Pack.enc(_seen_spots), "waves": _waves.map(func(v: Wave) -> Dictionary: return v.save()),
 	}
 	for k: String in mates:
 		d.mates[k] = Pack.save(mates[k])
 	for s in sick:
 		d.sick.append(Pack.save(s))
+	for s in fallen:
+		d.fallen.append(Pack.save(s))
 	for q in crowd:
 		d.crowd.append(Pack.save(q))
 	for k: String in things:
@@ -477,7 +493,7 @@ static func from_dict(d: Dictionary) -> World:
 	for k: String in ["version", "seed", "rng", "phase", "player", "mates", "sick", "things", "doors", "flags"]:
 		if not d.has(k):
 			return null
-	if int(d.version) != VERSION:
+	if not int(d.version) in READS:
 		return null
 	var w := World.new()
 	w._bind()
@@ -494,6 +510,9 @@ static func from_dict(d: Dictionary) -> World:
 	w.flags = d.flags
 	w.log_book = d.log
 	w.pending = d.pending
+	w.born = int(d.get("born", 0))
+	if int(d.version) == 2:       # before there was a bag, two hands held everything
+		d.player["bag"] = d.player.get("hands", [])
 	Pack.load_into(w.player, d.player)
 	for k: String in d.mates:
 		var m := Mate.new()
@@ -503,6 +522,10 @@ static func from_dict(d: Dictionary) -> World:
 		var s := Sick.new()
 		Pack.load_into(s, e)
 		w.sick.append(s)
+	for e: Dictionary in d.get("fallen", []):
+		var s := Sick.new()
+		Pack.load_into(s, e)
+		w.fallen.append(s)
 	for e: Dictionary in d.get("crowd", []):
 		var q := Passer.new()
 		Pack.load_into(q, e)
@@ -518,6 +541,8 @@ static func from_dict(d: Dictionary) -> World:
 		Pack.load_into(door, d.doors[def.id])
 		door.bind(def)
 		w.doors[def.id] = door
+	if int(d.version) == 2:
+		Setup.extras(w)
 	w._after_load()
 	w._slow_t = float(d.get("slow_t", 0.0))
 	w._seen_spots.assign(Array(Pack.points(d.get("spots", []))))

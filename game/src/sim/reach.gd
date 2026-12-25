@@ -22,10 +22,19 @@ static func _add(w: World, out: Array[Dictionary], id: String, at: Vector2, dist
 	out.append({"id": id, "pos": at, "score": dist - facing * 7.0 + bias, "tap": tap, "text": text, "hold": hold, "text2": text2, "arg": arg})
 
 
+static func _movable(w: World, out: Array[Dictionary], th: Thing, dist: float, bias: float, tap: String, text: String, push: String, arg: Variant = "") -> void:
+	## Things on wheels and tables. With a tap that takes hold, the other use is a long press;
+	## for a player who prefers holding the key down it is the other way round.
+	if w.player.latch:
+		_add(w, out, th.id, th.pos, dist, bias, "push", push, tap, text, arg)
+	else:
+		_add(w, out, th.id, th.pos, dist, bias, tap, text, "push", push, arg)
+
+
 static func _things(w: World, out: Array[Dictionary]) -> void:
 	var p := w.player
 	for th: Thing in w.things.values():
-		if th.at != "" or th._fly_t >= 0.0:
+		if th.at != "" or th._fly_t >= 0.0 or th._ring > 0.0:
 			continue
 		var d := th.pos.distance_to(p.pos)
 		if d > 46.0:
@@ -46,7 +55,7 @@ static func _things(w: World, out: Array[Dictionary]) -> void:
 							tap = "load_battery"
 							text = "load_battery"
 							arg = int(ceil(w.held("battery").charge))
-					_add(w, out, th.id, th.pos, d - 9.0, 0.0, tap, text, "push", "push_speaker", arg)
+					_movable(w, out, th, d - 9.0, 0.0, tap, text, "push_speaker", arg)
 			"cart":
 				var h := Vector2.from_angle(th.head)
 				var near := minf(p.pos.distance_to(th.pos + h * 8.0), p.pos.distance_to(th.pos - h * 12.0))
@@ -63,15 +72,23 @@ static func _things(w: World, out: Array[Dictionary]) -> void:
 					elif load != null:
 						tap = "load_cargo"
 						text = "load_cargo_" + load.kind
-					_add(w, out, th.id, th.pos, near - 8.0, 0.0, tap, text, "push", "push_cart")
+					# somebody waiting to be helped on is why the empty cart is here
+					var man: Mate = w.mates.man
+					var wanted := man.pos.distance_to(p.pos) <= 30.0 and man.mode in ["stay", "lean", "follow", "wait", "home"] and w.phase != "day" and _can_board(w, man)
+					_movable(w, out, th, near - 8.0, 40.0 if wanted else 0.0, tap, text, "push_cart")
 			"table":
 				var q := th.rect()
 				var c := Vector2(clampf(p.pos.x, q.position.x, q.end.x), clampf(p.pos.y, q.position.y, q.end.y))
 				if c.distance_to(p.pos) < 13.0 and not p.sneak:
-					_add(w, out, th.id, th.pos, c.distance_to(p.pos), 5.0, "", "", "push", "push_table")
+					_movable(w, out, th, c.distance_to(p.pos), 5.0, "", "", "push_table")
 			_:
 				if d < 20.0:
-					_add(w, out, th.id, th.pos, d, -2.0, "pick", "pick_" + th.kind, "", "", int(ceil(th.charge)))
+					_add(w, out, th.id, th.pos, d, -2.0, "pick", "pick_" + th.kind, "", "", int(ceil(th.charge)) if th.kind == "battery" else th.n)
+
+
+static func _can_board(w: World, m: Mate) -> bool:
+	var ct := w.cart()
+	return m.id == "man" and m.lame and ct.rider == "" and ct.cargo == "" and ct.pos.distance_to(m.pos) < 48.0 and not w.campus.in_zone(m.pos, "base")
 
 
 static func _cart_load(w: World) -> Thing:
@@ -87,7 +104,14 @@ static func _mates(w: World, out: Array[Dictionary]) -> void:
 	var ct := w.cart()
 	for m: Mate in w.mates.values():
 		var d := m.pos.distance_to(p.pos)
-		if d > (36.0 if m.mode == "hide" else 30.0) or m.mode in ["ride", "push", "flee"]:
+		if d > (36.0 if m.mode == "hide" else 30.0) or m.mode in ["ride", "flee", "tend", "dead"]:
+			continue
+		if m.mode == "down":
+			_add(w, out, m.id, m.pos, d, -14.0, "revive", "revive", "", "", m.title)
+			continue
+		if m.mode == "push":       # he is at the handle already; only the way changes
+			var next := "you_push" if m.along else "you_along"
+			_add(w, out, m.id, m.pos, d, 2.0, next, next)
 			continue
 		if w.phase == "day":
 			if m.id == "cen" and Story.can_early(w):
@@ -102,21 +126,25 @@ static func _mates(w: World, out: Array[Dictionary]) -> void:
 		if m.mode == "hide":
 			_add(w, out, m.id, m.pos, d, -8.0, "fetch", "fetch_" + m.id)
 		elif m.id == "man" and m.lame and not w.campus.in_zone(m.pos, "base"):
-			var by_cart := ct.rider == "" and ct.cargo == "" and ct.pos.distance_to(m.pos) < 48.0
-			if by_cart:
+			if _can_board(w, m):
 				_add(w, out, m.id, m.pos, d, -10.0, "board", "board")
 			elif m.mode in ["lean", "follow"]:
 				_add(w, out, m.id, m.pos, d, 2.0, "wait", "wait_man")
 			else:
 				_add(w, out, m.id, m.pos, d, -6.0, "support", "support")
 		elif m.id == "you" and ct.rider != "" and ct.pos.distance_to(m.pos) < 70.0:
-			_add(w, out, m.id, m.pos, d, -5.0, "you_push", "you_push")
+			_add(w, out, m.id, m.pos, d, -5.0, "you_along", "you_along", "you_push", "you_push")
 		elif w.campus.in_zone(m.pos, "base") and m.mode == "seat":
 			_add(w, out, m.id, m.pos, d, 8.0, "talk", "talk_" + m.id)
 		elif m.mode in ["follow", "lean"]:
 			_add(w, out, m.id, m.pos, d, 6.0, "wait", "wait_" + m.id)
 		else:
 			_add(w, out, m.id, m.pos, d, -3.0, "follow", "follow_" + m.id)
+
+
+static func barred(w: World, d: Door) -> bool:
+	## Nobody gets through until the table is pulled away or the boards are off.
+	return d.plank > 0.0 or wedge_on(w, d.id)
 
 
 static func wedge_on(w: World, door_id: String) -> bool:
@@ -152,6 +180,11 @@ static func _doors(w: World, out: Array[Dictionary]) -> void:
 						_add(w, out, d.id, c, far, bias, "knock", "knock")
 				"key":
 					_add(w, out, d.id, c, far, bias, "unlock" if w.is_set("has_key") else "locked", "unlock" if w.is_set("has_key") else "locked")
+		elif d.plank > 0.0:
+			if w.campus.in_zone(p.pos, "base"):
+				_add(w, out, d.id, c, far, bias + 3.0, "pry", "pry", "brace", "brace")
+			else:
+				_add(w, out, d.id, c, far, bias, "boarded", "boarded")
 		elif wedge_on(w, d.id):
 			_add(w, out, d.id, c, far, bias + 6.0, "", "", "brace", "brace")
 		else:
@@ -167,8 +200,16 @@ static func _spot(w: World, out: Array[Dictionary], id: String, anchor: String, 
 
 static func _spots(w: World, out: Array[Dictionary]) -> void:
 	var bat := w.held("battery")
-	if w.player.hp < Tune.HP_MAX and w.held("kit") != null:
+	if w.player.hp < Tune.HP_MAX and (w.held("kit") != null or w.held("bandage") != null):
 		out.append({"id": "self", "pos": w.player.pos, "score": 24.0, "tap": "heal", "text": "heal", "hold": "", "text2": "", "arg": ""})
+	if Items.open(w):
+		for id: String in Items.SPOTS:
+			if w.is_set("searched_" + id):
+				continue
+			var at := Items.spot_at(id)
+			var d := at.distance_to(w.player.pos)
+			if d < 31.0 and Items.in_front(w, id):
+				_add(w, out, "s_" + id, at, d, 4.0, "search", "search")
 	match w.phase:
 		"day":
 			if w.is_set("tested"):
@@ -186,7 +227,7 @@ static func _spots(w: World, out: Array[Dictionary]) -> void:
 			var bed := w.anchor("bedroll")
 			if bed.distance_to(w.player.pos) < 24.0:
 				var why := Story.can_sleep(w)
-				var away := 3 - w.home_mates().size()
+				var away := Story.missing(w)
 				if why != "":
 					_add(w, out, "bed", bed, bed.distance_to(w.player.pos), 0.0, "sleep", "sleep_no", "", "", why)
 				else:      # a long press, because it ends the night for whoever is still outside
@@ -199,12 +240,12 @@ static func _spots(w: World, out: Array[Dictionary]) -> void:
 				_spot(w, out, "roll", "blackboard", "roll", "roll", "", -8.0, 34.0)
 				return
 			for m: Mate in w.mates.values():
-				if not w.campus.in_zone(m.pos, "base"):
+				if not w.home(m.id):
 					_spot(w, out, "seat_" + m.id, "seat_" + m.id, "clue", "clue_" + m.id, m.id)
 			if not w.is_set("ate"):
 				_spot(w, out, "breakfast", "seat_player", "breakfast", "breakfast", "", -5.0)
 			_spot(w, out, "board", "blackboard", "plan", "plan", "", 0.0, 34.0)
-			if w.campus.in_zone((w.mates.cen as Mate).pos, "base"):
+			if w.home("cen"):
 				_spot(w, out, "intercom", "intercom", "intercom", "intercom")
 			if not w.is_set("took_supplies"):
 				_spot(w, out, "supplies", "coop_supplies", "supplies", "supplies")

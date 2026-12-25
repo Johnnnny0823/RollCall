@@ -113,7 +113,7 @@ static func save_push(b: Bot) -> void:
 	if not await b.go(w.speaker().pos, 20.0) or not await b.hold("speaker"):
 		b.fail("could not take the speaker")
 		return
-	b.o.use = true
+	b.o.use = not b.o.toggle_grab
 	b.o.move = Vector2.LEFT
 	await ticks(b, 70)
 	var state := await quick_save(b)
@@ -137,12 +137,13 @@ static func save_cart(b: Bot) -> void:
 	if not await b.until(func() -> bool: return b.w.phase == "night", 20.0):
 		b.fail("no blackout")
 		return
+	await b.wait(17.0)         # the way in from the gate is no place to be in the first moments
 	await b.press("remote")
 	if not await P.fetch_cart_to_clinic(b, "canopy") or not await P.board(b):
 		return
 	if not await b.haul(Vector2(58.0, 11.6) * 16.0, 20.0):
 		return
-	b.o.use = true
+	b.o.use = not b.o.toggle_grab
 	b.o.move = Vector2.LEFT
 	await ticks(b, 20)
 	var state := await quick_save(b)
@@ -407,30 +408,38 @@ static func rebind(b: Bot) -> void:
 
 
 static func hold_toggle(b: Bot) -> void:
-	## The option to press once instead of holding.
+	## A tap takes hold as the game ships; the switch on the settings page brings holding back.
 	var w := b.w
 	var set_node: Node = b.main.get_node("/root/Settings")
 	await b.wait(0.6)
-	if not await menu(b, ["set", "toggle_grab", "back", "resume"]):
-		return
-	b.check(set_node.on("toggle_grab"), "the switch on the settings page is on")
-	await frames(b, 5)
+	b.check(set_node.on("toggle_grab"), "one tap is the way it ships")
 	if not await b.go(w.speaker().pos, 20.0) or not await b.target("speaker"):
 		b.fail("not at the speaker")
 		return
-	b.o.use_hit = true
-	b.o.use = false
-	await ticks(b, 30)
-	b.check(w.player.grab == "speaker", "one press takes hold", w.player.grab)
-	b.o.move = Vector2.LEFT
-	var from := w.speaker().pos
-	await ticks(b, 60)
-	b.check(w.speaker().pos.distance_to(from) > 12.0, "it moves without holding the key", "%.0f px" % w.speaker().pos.distance_to(from))
-	b.o.move = Vector2.ZERO
-	b.o.use_hit = true
-	await ticks(b, 30)
-	b.check(w.player.grab == "", "the next press lets go", w.player.grab)
-	set_node.put("toggle_grab", false)
+	for tap: bool in [true, false]:
+		if not tap:
+			if not await menu(b, ["set", "toggle_grab", "back", "resume"]):
+				return
+			b.check(not set_node.on("toggle_grab"), "the switch on the settings page is off")
+			await frames(b, 5)
+			if not await b.go(w.speaker().pos, 20.0) or not await b.target("speaker"):
+				b.fail("not at the speaker again")
+				return
+		b.o.use_hit = true
+		b.o.use = not tap
+		await ticks(b, 30)
+		b.check(w.player.grab == "speaker", "one press takes hold" if tap else "holding the key takes hold", w.player.grab)
+		b.o.move = Vector2.LEFT if tap else Vector2.RIGHT
+		var from := w.speaker().pos
+		await ticks(b, 60)
+		b.check(w.speaker().pos.distance_to(from) > 12.0, "it moves without holding the key" if tap else "it moves while the key is down", "%.0f px" % w.speaker().pos.distance_to(from))
+		b.o.move = Vector2.ZERO
+		if tap:
+			b.o.use_hit = true
+		b.o.use = false
+		await ticks(b, 30)
+		b.check(w.player.grab == "", "the next press lets go" if tap else "letting the key go lets go", w.player.grab)
+	set_node.put("toggle_grab", true)
 	set_node.flush()
 
 
@@ -448,7 +457,7 @@ static func cart_jam(b: Bot) -> void:
 	var ct := w.cart()
 	var jams := 0
 	for aim: Vector2 in [Vector2(-1, 1), Vector2(-1, -1), Vector2(-1, 0), Vector2(0, 1), Vector2(1, 1)]:
-		b.o.use = true
+		b.o.use = not b.o.toggle_grab
 		b.o.run = true
 		b.o.move = b.quant(aim)
 		await ticks(b, 110)
@@ -496,7 +505,7 @@ static func table_wall(b: Bot) -> void:
 			if not await b.go(b._beside(th), 4.0, false, false, 10.0):
 				return
 			await b.hold(id)
-		b.o.use = true
+		b.o.use = not b.o.toggle_grab
 		b.o.move = Vector2.RIGHT
 		await b.ticked
 	await b.let_go()
@@ -513,7 +522,7 @@ static func table_wall(b: Bot) -> void:
 		if not await b.go(b._beside(th), 4.0, false, false, 10.0):
 			return
 		await b.hold(id)
-	b.o.use = true
+	b.o.use = not b.o.toggle_grab
 	b.o.move = Vector2.LEFT
 	await ticks(b, 60)
 	await b.let_go()
@@ -530,7 +539,7 @@ static func table_wall(b: Bot) -> void:
 
 
 static func hands(b: Bot) -> void:
-	## Pick up, put down, fill both hands, find the things again.
+	## Pick up, put down, find the things again, and fill the bag until nothing more goes in.
 	var w := b.w
 	var cans: Array = w.things.values().filter(func(q: Thing) -> bool: return q.kind == "can")
 	var n := count(w)
@@ -538,29 +547,172 @@ static func hands(b: Bot) -> void:
 	await b.wait(0.5)
 	cans.sort_custom(func(x: Thing, y: Thing) -> bool: return x.pos.distance_to(w.player.pos) < y.pos.distance_to(w.player.pos))
 	for i in 3:
-		var can: Thing = cans[i]
-		if not await b.go(can.pos, 12.0):
+		if not await b.fetch(cans[i].id):
 			return
-		await b.tap(can.id)
-		b.say("hands: %s" % [w.player.hands])
-	b.check(w.player.hands.size() == 2, "two hands hold two things and no more", str(w.player.hands))
-	b.check((cans[2] as Thing).at == "", "the third can stays where it is")
-	await b.press("drop")
-	await b.wait(0.3)
-	await b.press("drop")
-	await b.wait(0.3)
-	b.check(w.player.hands.is_empty() and count(w) == n, "both are on the floor again, none lost", str(count(w)))
-	for i in 2:
+	b.check(w.player.bag.size() == 3, "three cans go into the bag", str(w.player.bag))
+	for i in 3:
+		await b.press("drop")
+		await b.wait(0.3)
+	b.check(w.player.bag.is_empty() and count(w) == n, "all are on the floor again, none lost", str(count(w)))
+	for i in 3:
 		var can: Thing = cans[i]
 		b.check(can.at == "" and not _in_wall(w, can.pos), "can %d lies on open floor" % i, "%s %s" % [can.at, can.pos / 16.0])
-		if not await b.go(can.pos, 12.0):
+		if not await b.fetch(can.id):
 			return
-		await b.tap(can.id)
-	b.check(w.player.hands.size() == 2, "and can be picked up again", str(w.player.hands))
+	b.check(w.player.bag.size() == 3, "and can be picked up again", str(w.player.bag))
 	b.aim_at(w.player.pos + Vector2(80, 0))
 	b.o.throw = true
 	await b.wait(1.5)
-	b.check(w.player.hands.size() == 1 and count(w) == n, "throwing uses up one and it still exists", str(w.player.hands))
+	b.check(w.player.bag.size() == 2 and count(w) == n, "throwing uses up one and it still exists", str(w.player.bag))
+	var left: Array = w.things.values().filter(func(q: Thing) -> bool: return q.at == "" and q.kind in ["can", "mop", "bat", "kit", "pad"])
+	left.sort_custom(func(x: Thing, y: Thing) -> bool: return x.pos.distance_to(w.player.pos) < y.pos.distance_to(w.player.pos))
+	var refused := false
+	for th: Thing in left:
+		if Items.used(w) < Items.BAG:
+			if not await b.fetch(th.id):
+				return
+		elif not Items.WEAR.has(th.kind) and not refused:
+			if not await b.go(th.pos, 14.0):
+				return
+			await b.tap(th.id)
+			refused = true
+			b.check(th.at == "" and Items.used(w) == Items.BAG, "a full bag leaves the next thing where it is", "%s, %d carried" % [th.id, Items.used(w)])
+	b.check(refused and count(w) == n, "the bag got full and nothing was lost", str(count(w)))
+
+
+static func _open_bag(b: Bot) -> bool:
+	b.tap_key("bag")
+	for _i in 60:
+		await b.framed
+		if b.main.hud.panel_name == "bag" and b.main.hud.panel.t > 0.3:
+			return true
+	return b.fail("the bag did not open")
+
+
+static func _shut_bag(b: Bot) -> void:
+	b.tap_key("bag")
+	for _i in 60:
+		await b.framed
+		if not b.main.hud.blocks_game():
+			return
+	b.fail("the bag did not close")
+
+
+static func bag_page(b: Bot) -> void:
+	## The bag is worked with the mouse: put a weapon away, take it up again, lay a can down.
+	var w := b.w
+	await b.wait(0.5)
+	if not await b.fetch("bat_1") or not await b.fetch("pad_1"):
+		return
+	b.check(w.player.gear.weapon == "bat_1" and w.player.gear.body == "pad_1", "the first weapon and the pads are put on when picked up", str(w.player.gear))
+	var cans: Array = w.things.values().filter(func(q: Thing) -> bool: return q.kind == "can" and q.at == "")
+	cans.sort_custom(func(x: Thing, y: Thing) -> bool: return x.pos.distance_to(w.player.pos) < y.pos.distance_to(w.player.pos))
+	if not await b.fetch(cans[0].id):
+		return
+	b._picking = true
+	if not await _open_bag(b):
+		return
+	var t0 := w.time
+	b.check(b.main.hud.panel.find("make:bandage").is_empty(), "making things is not offered before the classroom")
+	await b.click("unwear:weapon")
+	await frames(b, 5)
+	b.check(w.player.gear.weapon == "" and "bat_1" in w.player.bag, "a click puts the bat into the bag", str(w.player.bag))
+	b.check(b.main.hud.panel_name == "bag", "and the page stays open")
+	await b.click("item:bat_1")
+	await frames(b, 5)
+	b.check(w.player.gear.weapon == "bat_1" and not "bat_1" in w.player.bag, "another click takes it back into the hand", str(w.player.gear))
+	b.point(Vector2(Rect2(b.main.hud.panel.find("item:" + cans[0].id).r).get_center()) * UiLook.u)
+	await frames(b, 3)
+	b.tap_key("drop")
+	await frames(b, 5)
+	b.check((cans[0] as Thing).at == "", "the drop key lays the thing under the cursor on the floor")
+	b.check(w.time - t0 < 0.2, "the world stood still meanwhile", "%.2f s" % (w.time - t0))
+	await _shut_bag(b)
+	b._picking = false
+	var from := w.player.pos
+	b.o.move = Vector2.DOWN
+	await ticks(b, 30)
+	b.check(w.player.pos.distance_to(from) > 5.0, "and walking goes on afterwards")
+
+
+static func fight(b: Bot) -> void:
+	## One infected on its own can be put down with a bat, and stays down.
+	var w := b.w
+	if not await b.until(func() -> bool: return b.w.phase == "night", 20.0):
+		return
+	b.check(Items.worn(w, "weapon") != null, "a weapon in the hand", str(w.player.gear))
+	var limit := w.time + 90.0
+	while w.fallen.is_empty() and w.player.hp > 0 and w.time < limit:
+		var near: Sick = null
+		for s in w.sick:
+			if s.delay <= 0.0 and s.group != "street" and w.nav.reaches(w.nav.walk, w.player.pos, s.pos) and (near == null or s.pos.distance_to(w.player.pos) < near.pos.distance_to(w.player.pos)):
+				near = s
+		if near == null:
+			await b.ticked
+			continue
+		if near.pos.distance_to(w.player.pos) > 24.0:
+			b.o.move = b.quant(b._heading(w.player.pos, near.pos, w.nav.walk))
+			b.o.sneak = near.pos.distance_to(w.player.pos) < 110.0
+			await b._open_ahead()
+		else:
+			b.o.move = Vector2.ZERO
+			if w.player.swing_t <= 0.0 and w.player.stamina > 20.0:
+				b.aim_at(near.pos)
+				b.o.strike = true
+		await b.ticked
+	b.halt()
+	b.o.sneak = false
+	b.check(w.fallen.size() > 0, "one is down for good", "%.0f s, hp %d" % [w.time - limit + 90.0, w.player.hp])
+	if w.fallen.is_empty():
+		return
+	var at: Vector2 = w.fallen[0].pos
+	var n := w.fallen.size()
+	await b.travel(w.anchor("cart_start") + Vector2(-4, 14), 20.0, 40.0)
+	b.check(w.fallen.size() >= n and w.fallen[0].pos == at, "and lies where it fell")
+
+
+static func shelter(b: Bot) -> void:
+	## Hunger, searching, making and learning begin only when the classroom is shut.
+	var w := b.w
+	if not await b.until(func() -> bool: return b.w.phase == "night", 20.0):
+		return
+	b.check(not Items.open(w) and w.player.food == Tune.FOOD, "no hunger before the classroom", "%.1f" % w.player.food)
+	if not await b.travel(w.anchor("base_center"), 20.0, 60.0) or not await P.seal(b):
+		return
+	b.check(await b.until(func() -> bool: return Items.open(w), 12.0), "the stomach speaks up once both doors are shut")
+	b.check(w.player.food <= Tune.FOOD_FIRST, "and the hunger is there", "%.1f" % w.player.food)
+	for id: String in ["base_shelf", "base_cab"]:
+		if not await b.go(Items.spot_at(id) + Vector2(0, 20), 12.0) or not await b.tap("s_" + id):
+			b.fail("could not search " + id)
+			return
+	b.say("found %s" % [w.player.bag])
+	b.check(w.is_set("searched_base_shelf") and Items.used(w) > 0, "the cupboards hold something", str(w.player.bag))
+	b._picking = true
+	if not await _open_bag(b):
+		return
+	var what := ""
+	for r: Dictionary in Items.RECIPES:
+		if what == "" and r.id != "board" and Items.why_not(w, r.id) == "":
+			what = r.id
+	if what != "":
+		await b.click("make:" + what)
+		for _i in 60:
+			await b.framed
+			if not b.main.hud.blocks_game():
+				break
+		b._picking = false
+		b.check(await b.until(func() -> bool: return w.player.busy == "", 8.0) and w.player.xp > 0, "made one thing: " + what, "xp %d" % w.player.xp)
+	else:
+		await _shut_bag(b)
+		b._picking = false
+		b.say("nothing could be made from it")
+	var was := w.player.food
+	if not await b.go(w.anchor("cooker") + Vector2(0, 14), 14.0):
+		return
+	for id: String in ["cooker", "cold"]:
+		if await b.tap(id, 0.2):
+			break
+	b.check(w.player.food > was + 20.0, "a meal fills the stomach", "%.0f to %.0f" % [was, w.player.food])
 
 
 # --------------------------------------------------------------------------
@@ -593,7 +745,8 @@ static func with_nothing(b: Bot) -> void:
 	## still has something to do.
 	if not await P.afternoon(b, "b", []) or not await P.until_night(b, b.w.anchor("base_center")):
 		return
-	b.check(b.w.player.hands.is_empty(), "empty hands")
+	b.check(b.w.player.bag.is_empty(), "empty hands")
+	b.check(not Items.open(b.w), "nothing new to learn before the doors are shut")
 	if not await P.seal(b) or not await P.night_rest(b):
 		return
 	b.check(b.w.flags.home_ids.size() < 3, "someone is missing", str(b.w.flags.home_ids))
@@ -649,3 +802,17 @@ static func hurry(b: Bot) -> void:
 	await frames(b, 60)
 	b.check(w.time - t1 < 1.2, "and at normal speed from the siren on", "%.2f s in 1 s" % (w.time - t1))
 	b._hand("hurry", false)
+
+
+# --------------------------------------------------------------------------
+# For measuring, not for passing
+# --------------------------------------------------------------------------
+static func night_walk(b: Bot) -> void:
+	## The busiest part of the game from start to end: everybody inside, song, cart, rain.
+	if not await b.until(func() -> bool: return b.w.phase == "night", 20.0):
+		return
+	await b.wait(17.0)
+	await b.press("remote")
+	if await P.fetch_cart_to_clinic(b, "canopy") and await P.board(b):
+		await P.home_with_cart(b)
+	b.check(b.w.phase == "night", "the night was walked through")

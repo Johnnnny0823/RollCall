@@ -9,6 +9,8 @@ const GLOW := 70
 const RINGS := 22
 const PAPER := Color(0.98, 0.94, 0.82)
 const ALARM := Color(1.0, 0.42, 0.26)
+const PADDING := Color(0.50, 0.64, 0.92)      ## what flies off a vest or a sleeve
+const IRON := Color(0.72, 0.76, 0.84)
 const DUST := {"t": Color(0.90, 0.84, 0.74), "y": Color(0.92, 0.86, 0.72), "c": Color(0.78, 0.74, 0.76), "b": Color(0.80, 0.77, 0.80), "r": Color(0.90, 0.56, 0.46),
 	"g": Color(0.66, 0.70, 0.46), "w": Color(0.80, 0.66, 0.50), "k": Color(0.92, 0.84, 0.66), "n": Color(0.86, 0.94, 0.90), "p": Color(0.86, 0.90, 0.92), "e": Color(0.80, 0.76, 0.72), "d": Color(0.86, 0.80, 0.74)}
 
@@ -62,6 +64,8 @@ var _next_glow := 0
 var _next_ring := 0
 var _ring_mats: Array[ShaderMaterial] = []
 var _swoosh: Array[ImageTexture] = []
+var _slash: Array[ImageTexture] = []
+var _thrust: ImageTexture
 var _moths: Array[Sprite2D] = []
 var _t := 0.0
 var _quota := 0
@@ -92,6 +96,8 @@ func _init(a: StageArt, l: StageLight, s: StageSet, c: StageCast, campus: Campus
 		_rings.append(r)
 	for i in 3:
 		_swoosh.append(_crescent(i))
+		_slash.append(_arc(i))
+	_thrust = _streak()
 	for i in 6:
 		var m := Sprite2D.new()
 		m.visible = false
@@ -121,6 +127,30 @@ static func _crescent(k: int) -> ImageTexture:
 			var a := absf(d.angle())
 			if a < 0.95 and d.length() < r1 and d.length() > r1 - thick * cos(a * 1.5):
 				im.set_pixel(x, y, Color(1.0, 0.97, 0.86, 0.9 if a < 0.6 else 0.55))
+	return ImageTexture.create_from_image(im)
+
+
+static func _arc(k: int) -> ImageTexture:
+	## The way of a swung stick, opening to the right: thin where it started, at the bottom,
+	## and brightest at the top, where it has just been.
+	var im := Image.create(84, 84, false, Image.FORMAT_RGBA8)
+	var r := 35.0 - k * 1.5
+	for y in 84:
+		for x in 84:
+			var d := Vector2(x - 41.5, y - 41.5)
+			var along := (1.45 - d.angle()) / 2.65            # 0 at the bottom end .. 1 at the top end
+			if along < 0.0 or along > 1.0 or d.length() > r or d.length() < r - 5.5 * along * (1.0 - 0.28 * k):
+				continue
+			im.set_pixel(x, y, Color(1.0, 0.97, 0.86, 0.20 + 0.60 * floorf(along * 4.0) / 4.0))
+	return ImageTexture.create_from_image(im)
+
+
+static func _streak() -> ImageTexture:
+	var im := Image.create(34, 5, false, Image.FORMAT_RGBA8)
+	for y in 5:
+		for x in 34:
+			if absf(y - 2.0) <= 2.4 * x / 34.0:
+				im.set_pixel(x, y, Color(1.0, 0.97, 0.86, 0.20 + 0.60 * floorf(x / 8.5) / 4.0))
 	return ImageTexture.create_from_image(im)
 
 
@@ -183,7 +213,7 @@ func _take(glow: bool, n: String, at: Vector2, cells := 1) -> Bit:
 	return b
 
 
-func dust(at: Vector2, n: int, size := 1.0, speed := 14.0) -> void:
+func dust(at: Vector2, n: int, size := 1.0, speed := 14.0, wait := 0.0) -> void:
 	var c: Color = DUST.get(_campus.ground(at), Color(0.85, 0.82, 0.78))
 	for i in n:
 		var b := _take(false, "fx_dust", at + Vector2(_rng.randf_range(-3, 3), _rng.randf_range(-1.5, 1.5)), 6)
@@ -192,6 +222,7 @@ func dust(at: Vector2, n: int, size := 1.0, speed := 14.0) -> void:
 		b.drag = 3.0
 		b.life = _rng.randf_range(0.34, 0.55)
 		b.alpha = 0.62 * size
+		b.t = -wait
 		b.node.modulate = c
 		b.node.flip_h = _rng.randf() < 0.5
 
@@ -211,7 +242,7 @@ func splash(at: Vector2, big := false) -> void:
 			d.node.modulate = Color(1.4, 1.6, 1.9)
 
 
-func chips(kind: String, at: Vector2, n: int, dir := Vector2.ZERO, force := 60.0) -> void:
+func chips(kind: String, at: Vector2, n: int, dir := Vector2.ZERO, force := 60.0, tint := Color.WHITE) -> void:
 	## splinter, glass, confetti, leaf: solid bits that fly, fall and lie still for a while
 	for i in n:
 		var b := _take(false, "%s%d" % [kind, _rng.randi() % 4], at + Vector2(_rng.randf_range(-9, 9), _rng.randf_range(-2, 2)))
@@ -224,6 +255,7 @@ func chips(kind: String, at: Vector2, n: int, dir := Vector2.ZERO, force := 60.0
 		b.spin = _rng.randf_range(-14.0, 14.0)
 		b.life = _rng.randf_range(1.1, 2.4)
 		b.fade = 0.2
+		b.node.modulate = tint
 
 
 func sparks(at: Vector2, n: int, height := 8.0, force := 46.0) -> void:
@@ -321,6 +353,9 @@ func frame(w: World, dt: float, seen: Rect2) -> void:
 
 func _move(b: Bit, dt: float) -> void:
 	b.t += dt
+	if b.t < 0.0:            # its turn has not come yet
+		b.node.visible = false
+		return
 	if b.t >= b.life:
 		b.on = false
 		b.who = null
@@ -408,6 +443,12 @@ func _air(w: World, dt: float) -> void:
 		_steam((_campus.anchors.cooker as Vector2) + Vector2(_rng.randf_range(-4, 4), 1), 19.0)
 	elif w.is_set("meal_ready") and _due("pot", 0.5, dt):
 		_steam((_campus.anchors.cooker as Vector2) + Vector2(_rng.randf_range(-3, 3), 1), 19.0)
+	var p := w.player
+	if p.busy in ["search", "make"] and _due("hands", 0.32, dt):
+		if p.busy_on == "board":
+			chips("splinter", p.pos + p.face * 12.0, 1, Vector2.ZERO, 22.0)
+		else:
+			dust(p.pos + p.face * 9.0, 1, 0.55, 8.0)
 	_flutter(w)
 
 
@@ -540,6 +581,20 @@ func event(e: Dictionary, w: World) -> void:
 			hit(at + (e.dir as Vector2) * 13.0, 16.0)
 			dust(at + (e.dir as Vector2) * 13.0, 2, 0.9, 18.0)
 			shake(0.18, at)
+		"swing":
+			dust(at - (e.dir as Vector2) * 5.0, 1, 0.7, 12.0)
+		"swing_miss":          # comes at the moment the blow would have landed
+			_cut(at - (e.dir as Vector2) * 16.0, e.dir, e.kind, 0.7)
+		"swing_hit":
+			_cut(at - (e.dir as Vector2) * 18.0, e.dir, e.kind, 1.0)
+			shake(0.18 if e.weak else 0.30 + 0.08 * int(e.n), at)
+		"sick_hit":
+			hit(at + Vector2(0, 2), 18.0)
+			sparks(at, 3, 18.0, 56.0)
+			dust(at, 2, 1.0, 24.0)
+		"sick_down":           # dust when the weight arrives, not before
+			dust(at, 7, 1.0, 26.0, 0.20)
+			shake(0.10, at)
 		"thud":
 			dust(at, 4, 1.0, 24.0)
 			hit(at, 14.0)
@@ -553,6 +608,12 @@ func event(e: Dictionary, w: World) -> void:
 				dust(at, 2, 0.8, 16.0)
 			sparks(at, 2, 3.0, 20.0)
 		"hurt":
+			if e.get("soaked", false):         # the padding took it: a knock, and no red
+				hit(at, 17.0, Color(0.74, 0.88, 1.0))
+				chips("splinter", at, 4, e.dir, 46.0, PADDING)
+				dust(at, 3, 1.0, 26.0)
+				shake(0.36)
+				return
 			hurt = 1.0
 			hit(at, 18.0, Color(1.0, 0.62, 0.52))
 			dust(at, 3, 1.0, 26.0)
@@ -563,6 +624,24 @@ func event(e: Dictionary, w: World) -> void:
 		"mate_hurt":
 			hit(at, 18.0, Color(1.0, 0.62, 0.52))
 			shake(0.24, at)
+		"mate_down":
+			dust(at, 6, 1.0, 22.0, 0.22)
+			shake(0.42, at)
+		"mate_up":
+			sparks(at, 6, 20.0, 18.0)
+			dust(at, 2, 0.8, 12.0)
+		"gear_broken":
+			if e.slot == "weapon":
+				chips("splinter", at + w.player.face * 10.0, 7, w.player.face, 60.0)
+				shake(0.16)
+			else:
+				chips("splinter", at, 8, Vector2.ZERO, 60.0, PADDING)
+		"made":
+			sparks(at, 5, 20.0, 18.0)
+		"level":
+			sparks(at, 8, 30.0, 22.0)
+		"rummage":
+			dust(at + Vector2(0, 2), 2, 0.7, 10.0)
 		"stumble":
 			dust(at, 5, 1.0, 20.0)
 		"door", "door_shut", "door_blocked":
@@ -571,7 +650,8 @@ func event(e: Dictionary, w: World) -> void:
 		"bang":
 			if near:
 				dust(at + Vector2(_rng.randf_range(-12, 12), -2), 2 if e.angry else 1, 0.7, 12.0)
-				if e.angry and float(e.hp) < 0.7 and e.kind != "gate":
+				var d: Door = w.doors.get(e.id)
+				if e.angry and (d != null and d.plank > 0.0 or float(e.hp) < 0.7 and e.kind != "gate"):
 					chips("splinter", at, 1, Vector2.ZERO, 26.0)
 			if e.angry:
 				shake(0.13, at)
@@ -579,6 +659,17 @@ func event(e: Dictionary, w: World) -> void:
 			chips("splinter", at, 5, Vector2.ZERO, 44.0)
 			chips("glass", at, 5, Vector2.ZERO, 44.0)
 			shake(0.24, at)
+		"plank_broken":
+			chips("splinter", at, 14, Vector2.ZERO, 84.0)
+			dust(at, 7, 1.0, 34.0)
+			shake(0.42, at)
+		"door_broken" when e.get("kind", "") == "gate":
+			# everybody on the campus feels this one
+			sparks(at, 22, 20.0, 88.0)
+			chips("splinter", at, 14, Vector2.LEFT, 90.0, IRON)
+			for k in 4:
+				dust(at + Vector2(-6.0 * k, -14.0 + 10.0 * k), 8, 1.25, 44.0, 0.12 * k)
+			shake(0.85)
 		"door_broken":
 			chips("splinter", at, 13, Vector2.ZERO, 92.0)
 			chips("glass", at, 9, Vector2.ZERO, 80.0)
@@ -637,6 +728,24 @@ func _sweep(at: Vector2, dir: Vector2, size: float) -> void:
 		b.fade = 0.5
 		b.alpha = (0.95 - i * 0.22) * size
 		s.rotation = dir.angle()
+
+
+func _cut(at: Vector2, dir: Vector2, kind: String, size: float) -> void:
+	## What the eye keeps of a blow that has just gone through.
+	var thrust := kind == "spear"
+	for i in 2 if thrust else 3:
+		var b := _take(true, "spark3", at + (dir * (22.0 + i * 8.0) if thrust else Vector2.ZERO))
+		var s := b.node
+		s.texture = _thrust if thrust else _slash[i]
+		s.region_enabled = false
+		b.pivot = s.texture.get_size() * 0.5
+		s.offset = -b.pivot.floor()
+		b.z = 12.0
+		b.life = 0.08 + i * 0.06
+		b.fade = 0.6
+		b.alpha = (0.62 - i * 0.19) * size
+		s.rotation = dir.angle()
+		s.flip_v = StageCast.turned(dir) < 0.0
 
 
 func _noise(e: Dictionary, w: World) -> void:

@@ -31,8 +31,8 @@ func start(clock: String) -> void:
 	speed = 3.0
 
 
-func call_name(who: String, here: bool) -> void:
-	_names.append({"who": who, "here": here, "t": 0.0, "out": 0.0})
+func call_name(who: String, here: bool, gone := false) -> void:
+	_names.append({"who": who, "here": here, "gone": gone, "t": 0.0, "out": 0.0})
 
 
 func finish(n: int) -> void:
@@ -55,7 +55,7 @@ func frame(dt: float) -> void:
 	for i in _names.size():
 		var q: Dictionary = _names[i]
 		q.t += dt
-		if not q.here:         # the phone beside the page, until the next name is read
+		if not q.here and not q.gone:         # the phone beside the page, until the next name is read
 			q.out = move_toward(q.out, 1.0 if i == _names.size() - 1 and _end < 0 and q.t > 1.1 else 0.0, dt * 4.0)
 	_buzz += dt
 	if _end >= 0:
@@ -75,7 +75,7 @@ static func sheet() -> Texture2D:
 func _draw() -> void:
 	var pen := UiPen.new(self)
 	for i in _names.size():
-		if not _names[i].here:
+		if not _names[i].here and not _names[i].gone:
 			_phone(pen, _names[i], TOP + i * STEP)
 	pen.box(4, 6, W, H - 2, Color(UiLook.INK, 0.35))
 	pen.tex(sheet(), 0, 0)
@@ -109,6 +109,8 @@ func _row(pen: UiPen, q: Dictionary, y: int) -> void:
 		if a > 0.0:
 			pen.hand(Words.ROLL.here, x + 13, y + 11 - (1.0 - a) * 3.0, Color(UiLook.BLUE, a), 18)
 		_tick(W - 47, y + 5, clampf((t - 1.3) / 0.28, 0.0, 1.0))
+	elif q.gone:           # everybody in the room knows; the box stays empty and no phone rings
+		pen.hand(Words.ROLL.gone, x + 13, y + 11, Color(UiLook.INK4, clampf((t - 1.2) * 1.5, 0.0, 1.0)), 18)
 
 
 func _phone(pen: UiPen, q: Dictionary, y: int) -> void:

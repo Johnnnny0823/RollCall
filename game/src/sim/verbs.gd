@@ -13,10 +13,16 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 		# --- things ---
 		"pick":
 			Act.take(w, w.things[id])
+		"push":
+			Act.take_hold(w, p, w.things[id], true)
+		"search":
+			w.cue("rummage", Items.spot_at(id.trim_prefix("s_")))
+			w.noise(p.pos, 3.0, "put", "player")
+			Act.start_work(w, "search", 1.5 - 0.25 * int(p.skill.hand), id.trim_prefix("s_"))
 		"take_battery":
 			var b := w.battery_at("speaker")
-			if not p.free_hand():
-				w.cue("full", p.pos)
+			if Items.used(w) >= Items.slots(w) or w.held("crate") != null:
+				w.cue("full", p.pos, {"why": "bag"})
 				return
 			var sp := w.speaker()
 			if sp.playing:
@@ -35,7 +41,7 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 		"load_cargo":
 			var th := Reach._cart_load(w)
 			if th != null:
-				p.hands.erase(th.id)
+				p.bag.erase(th.id)
 				th.at = "cart"
 				w.cart().cargo = th.id
 				w.cue("load", w.cart().pos, {"kind": th.kind})
@@ -44,6 +50,11 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 			Gear.swing(w, w.doors[id], verb == "open", p.sneak, "player")
 		"unlatch":
 			Act.start_work(w, "unlatch", 0.45, id)
+		"pry":
+			Act.start_work(w, "pry", 1.6, id)
+		"boarded":
+			w.cue("locked", (w.doors[id] as Door)._mid)
+			w.say("player", "boarded")
 		"unlock":
 			Act.start_work(w, "unlock", 0.7, id)
 		"locked":
@@ -66,11 +77,16 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 		"board":
 			Act.start_work(w, "board", 0.75, id)
 		"you_push":
-			Mates.start_push(w, w.mates.you)
+			Mates.start_push(w, w.mates.you, false)
+		"you_along":
+			Mates.start_push(w, w.mates.you, true)
+		"revive":
+			var quick := w.held("bandage") != null or w.held("kit") != null
+			Act.start_work(w, "revive", (Tune.REVIVE if quick else Tune.REVIVE_BARE) * (1.0 - 0.15 * int(p.skill.calm)), id)
 		"bandage":
 			Act.start_work(w, "bandage", 1.6, id)
 		"heal":
-			Act.start_work(w, "heal", 1.8)
+			Act._patch(w, p)
 		# --- places ---
 		"duty":
 			w.cue("panel", p.pos, {"name": "duty"})
@@ -131,7 +147,7 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 static func _plug(w: World, b: Thing, where: String) -> void:
 	if b == null:
 		return
-	w.player.hands.erase(b.id)
+	w.player.bag.erase(b.id)
 	b.at = where
 	w.cue("battery_in", w.player.pos, {"where": where, "left": b.charge})
 
@@ -146,6 +162,13 @@ static func finish(w: World, kind: String, on: String) -> void:
 			w.cue("unlatch", d._mid, {"id": on})
 			w.note("side_door")
 			Gear.swing(w, d, true, p.sneak, "player")
+		"pry":
+			var d: Door = w.doors[on]
+			d.plank = 0.0
+			w._dirty = true
+			w.cue("pried", d._mid, {"id": on})
+			w.noise(d._mid, 5.0, "table", "player")
+			Items.give(w, "wood", 1)
 		"unlock":
 			var d: Door = w.doors[on]
 			d.latched = false
@@ -177,14 +200,16 @@ static func finish(w: World, kind: String, on: String) -> void:
 		"eat":
 			w.flags.meal_ready = false
 			w.flags.meal_done = true
-			p.stamina_max = Tune.STAMINA
-			p.stamina = Tune.STAMINA
+			p.stamina_max = p.air_max()
+			p.stamina = p.air_max()
+			Items.feed(w, Tune.FOOD)
 			w.cue("ate", p.pos, {"hot": true})
 			w.note("hot_meal", {"with": w.home_mates().size()})
 			Story.share_meal(w)
 		"cold":
 			w.flags.cold_done = true
-			p.stamina_max = minf(Tune.STAMINA, p.stamina_max + 14.0)
+			p.stamina_max = minf(p.air_max(), p.stamina_max + 14.0)
+			Items.feed(w, Tune.COLD_FOOD)
 			w.cue("ate", p.pos, {"hot": false})
 			w.note("cold_meal")
 		"sleep":
@@ -198,14 +223,35 @@ static func finish(w: World, kind: String, on: String) -> void:
 			w.say("you", "you_bandaged")
 			w.note("bandaged")
 		"heal":
-			var kit := w.held("kit")
-			if kit != null:
-				p.hands.erase(kit.id)
-				w.things.erase(kit.id)
-				p.hp = Tune.HP_MAX
-				p.bandaged = true
-				w.cue("bandaged", p.pos)
-				w.note("used_kit")
+			var th: Thing = w.things.get(on)
+			if th == null or not on in p.bag:
+				return
+			p.hp = Tune.HP_MAX if th.kind == "kit" else mini(Tune.HP_MAX, p.hp + 1)
+			p.bandaged = true
+			w.cue("bandaged", p.pos)
+			w.note("used_" + th.kind)
+			Items.spend(w, th.kind, 1)
+		"bread":
+			if on in p.bag:
+				w.things.erase(on)
+				p.bag.erase(on)
+				Items.feed(w, Tune.BREAD)
+				w.cue("munch", p.pos)
+		"make":
+			Items.made(w, on)
+		"search":
+			Items.search(w, on)
+		"revive":
+			var m: Mate = w.mates[on]
+			if m.mode != "down":
+				return
+			var hp := 1
+			for k: String in ["bandage", "kit"]:
+				if hp == 1 and w.held(k) != null:
+					hp = 2 if k == "bandage" else 3
+					Items.spend(w, k, 1)
+			Mates.revive(w, m, hp)
+			Items.gain(w, 12, "revive")
 		"supplies":
 			var th := Thing.new()
 			th.id = "crate"

@@ -24,7 +24,7 @@ func _rows() -> Array:
 	var out := []
 	for id: String in ["cen", "you", "man"]:
 		var m: Mate = w.mates[id]
-		if not UiFacts.home(w, m):
+		if not w.home(id) and not m.known_dead:
 			out.append(["plan:" + id, Words.fill(p.find, Words.name_of(id)), UiFacts.where(w, id).text, true, m.last_place])
 	var crate: Thing = w.things.get("crate")
 	var note: String = p.supplies_key if w.is_set("has_key") else p.supplies_far

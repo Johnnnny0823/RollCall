@@ -72,6 +72,10 @@ static func load_into(o: Object, d: Dictionary) -> void:
 				o.set(f, bool(v))
 			TYPE_ARRAY:
 				(now as Array).assign(v)
+			TYPE_DICTIONARY:       # known entries only, each in the type it has now
+				for k: Variant in now:
+					if (v as Dictionary).has(k):
+						now[k] = type_convert(v[k], typeof(now[k]))
 			TYPE_PACKED_VECTOR2_ARRAY:
 				o.set(f, points(v))
 			_:

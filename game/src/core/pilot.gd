@@ -76,7 +76,9 @@ func _held(o: Orders) -> void:
 
 func _edges(o: Orders) -> void:
 	o.use_hit = _tapped("use") or o.use_hit
+	o.strike = _tapped("strike") or o.strike
 	o.shove = _tapped("shove") or o.shove
+	o.heal = _tapped("heal") or o.heal
 	o.throw = _tapped("throw") or o.throw
 	o.remote = _tapped("remote") or o.remote
 	o.rotate = _tapped("rotate") or o.rotate

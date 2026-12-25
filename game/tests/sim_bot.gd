@@ -29,6 +29,7 @@ var _dodge_n := 0
 
 func _init(world: World) -> void:
 	w = world
+	o.toggle_grab = true       # the way the game ships: a tap takes hold, a tap lets go
 
 
 func after_tick() -> void:
@@ -154,6 +155,13 @@ func hold(id: String) -> bool:
 	halt()
 	if not await target(id):
 		return false
+	if o.toggle_grab and Act.focus_info(w).tap == "push":
+		await press("use")
+		for _i in 24:
+			if w.player.grab == id:
+				return true
+			await ticked
+		return false
 	o.use_hit = true
 	o.use = true
 	for _i in 24:
@@ -179,8 +187,17 @@ func press_long(id: String) -> bool:
 	return true
 
 
+func other(id: String) -> bool:
+	## The second use of something that can also be pushed: its battery, its cargo.
+	if o.toggle_grab:
+		return await press_long(id)
+	return await tap(id)
+
+
 func let_go() -> void:
 	halt()
+	if w.player.grab_latched:
+		await press("use")
 	o.use = false
 	await ticked
 	await ticked
@@ -286,7 +303,7 @@ func push_speaker(goal: Vector2, limit := 90.0) -> bool:
 				return false
 			if not await hold("speaker"):
 				return fail("could not grab the speaker")
-		o.use = true
+		o.use = not o.toggle_grab
 		o.move = quant(_heading(sp.pos, goal, w.nav.roll))
 		await ticked
 	await let_go()
@@ -308,7 +325,7 @@ func push_table(id: String, goal: Vector2, limit := 60.0, near := 12.0) -> bool:
 			await ticked
 			if not await hold(id):
 				return fail("could not grab " + id)
-		o.use = true
+		o.use = not o.toggle_grab
 		o.move = quant(goal - th.pos)
 		await ticked
 	await let_go()
@@ -348,7 +365,7 @@ func drive(goal: Vector2, near := 16.0, limit := 120.0, run := false) -> bool:
 				return false
 			if not await hold("cart"):
 				return fail("could not take the cart")
-		o.use = true
+		o.use = not o.toggle_grab
 		o.run = run
 		o.move = quant(_cart_heading(ct, goal))
 		await ticked
@@ -384,14 +401,31 @@ func near_door(id: String, dist: float) -> int:
 	return n
 
 
+func hit(at: Vector2) -> void:
+	## With whatever is in the fist, or with both hands.
+	aim_at(at)
+	var th := Act.armed(w)
+	if th != null and w.player.stamina > float(Items.WEAPON[th.kind].cost) + 4.0:
+		o.strike = true
+	else:
+		o.shove = true
+
+
+func fetch(id: String) -> bool:
+	## Pick up something that lies around, if it still does.
+	var th: Thing = w.things.get(id)
+	if th == null or th.at != "":
+		return true
+	return await go(th.pos, 14.0) and await tap(id)
+
+
 func fend() -> void:
-	## Shove whatever is about to reach the player.
+	## Fight off whatever is about to reach the player.
 	if w.phase == "day" or w.player.busy != "" or w.player.brace != "" or w.player.grab != "" or w.is_set("resting"):
 		return
 	for s in threats(30.0):
-		if w.player.shove_t <= 0.0:
-			aim_at(s.pos)
-			o.shove = true
+		if w.player.shove_t <= 0.0 and w.player.swing_t <= 0.0:
+			hit(s.pos)
 			return
 
 
@@ -414,11 +448,10 @@ func escort_step(fast_ok := true) -> void:
 			hunted = true
 	o.run = fast_ok and hunted and w.player.stamina > 14.0
 	o.sneak = not hunted and close < 120.0
-	if w.player.shove_t <= 0.0 and w.player.stamina > 22.0:
+	if w.player.shove_t <= 0.0 and w.player.swing_t <= 0.0 and w.player.stamina > 22.0:
 		for s in threats(27.0):
 			if s.mode in ["windup", "chase", "lunge"] or s.pos.distance_to(w.player.pos) < 15.0:
-				aim_at(s.pos)
-				o.shove = true
+				hit(s.pos)
 				break
 
 
@@ -466,10 +499,9 @@ func haul(goal: Vector2, near := 18.0, limit := 150.0) -> bool:
 			if s.mode in ["windup", "chase", "lunge", "recover"]:
 				foe = s
 		if foe != null and w.player.stamina > 22.0 and w.player.shove_t <= 0.0:
-			aim_at(foe.pos)
+			hit(foe.pos)
 			o.use = false
-			o.shove = true
-			await wait(0.36)
+			await wait(0.5)
 			continue
 		if w.player.grab != "cart":
 			if not await go(ct.pos - Vector2.from_angle(ct.head) * 20.0, 13.0, false, false, 12.0):
@@ -477,7 +509,7 @@ func haul(goal: Vector2, near := 18.0, limit := 150.0) -> bool:
 			if not await hold("cart"):
 				await wait(0.3)
 				continue
-		o.use = true
+		o.use = not o.toggle_grab
 		var chased := false
 		for s in threats(140.0):
 			if s.mode == "chase":

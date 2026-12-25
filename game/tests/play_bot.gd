@@ -5,7 +5,7 @@ extends Bot
 
 signal framed
 
-const TAPS := {"shove": "shove", "throw": "throw", "remote": "remote", "rotate": "rotate", "next": "next_target", "drop": "drop"}
+const TAPS := {"strike": "strike", "heal": "heal", "shove": "shove", "throw": "throw", "remote": "remote", "rotate": "rotate", "next": "next_target", "drop": "drop"}
 
 var main: Node
 var binds: Dictionary
@@ -25,6 +25,7 @@ func _init(program: Node, settings: Node) -> void:
 	super(program.world)
 	main = program
 	binds = settings.binds
+	o.toggle_grab = settings.on("toggle_grab")
 
 
 func feed(dt: float) -> void:

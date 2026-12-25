@@ -15,6 +15,9 @@ const RULE := {
 	"sick_alert": [0.35, 2, 6], "sick_chase": [0.22, 3, 6], "sick_idle": [0.8, 3, 2], "shuffle": [0.09, 4, 2], "tired": [0.4, 2, 5],
 	"rattle": [0.22, 2, 2], "scrape": [0.28, 2, 3], "cart_bump": [0.18, 2, 5], "can_land": [0.1, 2, 6], "cloth": [0.12, 2, 1],
 	"dull": [0.12, 1, 3], "ui_move": [0.03, 2, 5], "ui_ok": [0.05, 1, 6], "ui_back": [0.05, 1, 6], "pen": [0.05, 2, 4], "phone": [1.2, 2, 5],
+	"swing": [0.1, 2, 6], "swing_heavy": [0.1, 2, 6], "club": [0.06, 2, 8], "club_metal": [0.06, 2, 8], "drop_body": [0.12, 2, 7], "snap": [0.12, 2, 7],
+	"gate_fall": [1.0, 1, 9], "mate_down": [0.4, 2, 9], "ring": [0.03, 4, 7], "hammer": [0.12, 2, 5], "craft": [0.3, 1, 4], "wear": [0.15, 2, 4],
+	"level": [0.6, 1, 6], "stomach": [1.0, 1, 4], "munch": [0.4, 1, 4], "made": [0.2, 1, 5],
 	"breath_in": [0.3, 1, 3], "breath_out": [0.3, 1, 3], "knock": [0.4, 2, 6], "crate": [0.12, 2, 4], "radio_in": [0.1, 1, 6], "radio_out": [0.1, 1, 6],
 }
 const PLAIN := [0.045, 3, 4]

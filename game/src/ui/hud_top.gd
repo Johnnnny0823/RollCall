@@ -133,10 +133,12 @@ func clear() -> void:
 	quiet = false
 
 
-func title(phase: String) -> void:
-	var q: Array = Words.TITLE.get(phase, [])
+func title(phase: String, time := "") -> void:
+	var q: Array = Words.TITLE.get(phase, []).duplicate()
 	if q.is_empty():
 		return
+	if time != "":
+		q[0] = time
 	_card.time = q[0]
 	_card.text = q[1]
 	_card.w = UiLook.width(q[0]) + UiLook.width(q[1], 2) + 28

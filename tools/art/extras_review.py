@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 
 import mapdef as M
-from px import ART, DATA
+from px import ART, DATA, RAMPS, rgb
 
 T = 16
 GROUND = os.path.join(ART, "ground.png")
@@ -59,6 +59,16 @@ def contact(sprites: dict, names, out: str, scale: int = 4, width: int = 300, ga
     sheet = Image.new("RGBA", (width, h * len(strips)))
     for i, bg in enumerate(strips):
         sheet.paste(bg, (0, i * h))
+    big(sheet, scale).save(out)
+
+
+def paper(sprites: dict, names, out: str, scale: int = 6, width: int = 150, gap: int = 5) -> None:
+    """Bag icons in rows on the cream paper they are shown on."""
+    cw, ch = max(sprites[n][0].w for n in names) + gap, max(sprites[n][0].h for n in names) + gap
+    cols = (width - gap) // cw
+    sheet = Image.new("RGBA", (width, -(-len(names) // cols) * ch + gap), rgb(RAMPS["plaster"][4]) + (255,))
+    for i, n in enumerate(names):
+        sheet.alpha_composite(sprites[n][0].pil(), (gap + i % cols * cw, gap + i // cols * ch))
     big(sheet, scale).save(out)
 
 
@@ -134,4 +144,22 @@ def doors_mock(sprites: dict, out: str, scale: int = 3, states=("closed", "half"
             g = ground(ox, oy, cw, ch)
             place(g, d, sprites, st, ox, oy, lintel_v)
             sheet.paste(light(g, k), (c * (cw + 4), r * (ch + 4)))
+    big(sheet, scale).save(out)
+
+
+def boarded(sprites: dict, out: str, scale: int = 4) -> None:
+    """Both classroom doors with planks over them, whole and about to give way, by day and by lamplight."""
+    size = 80
+    sheet = Image.new("RGBA", (4 * (size + 4), 2 * (size + 4)), (24, 20, 32, 255))
+    for r, d in enumerate(d for d in M.DOORS if d["id"] in ("base_s", "base_e")):
+        flat = d["axis"] == "h"
+        cx = d["x"] * T + (d["size"] * T if flat else T) // 2
+        by = (d["y"] + 3) * T if flat else (d["y"] + d["size"]) * T
+        ox, oy = max(0, cx - size // 2), by - size + 16
+        im, px, py = sprites["plank_h" if flat else "plank_v"]
+        for c, (st, k) in enumerate((("closed", DAY), ("crack2", DAY), ("closed", NIGHT * 1.9), ("crack2", NIGHT * 1.9))):
+            g = ground(ox, oy, size, size)
+            place(g, d, sprites, st, ox, oy)
+            g.alpha_composite(im.pil(), (cx - px - ox, by - py - oy))
+            sheet.paste(light(g, k), (c * (size + 4), r * (size + 4)))
     big(sheet, scale).save(out)

@@ -25,6 +25,7 @@ import ambience
 import files
 import objects
 import people                                               # registers its sounds in objects.BOOK
+import belongings                                           # so does this one, last: older sounds keep their place in the banks
 import song
 import tunes
 from dsp import SR, db, loudness, punch, rng, to_db

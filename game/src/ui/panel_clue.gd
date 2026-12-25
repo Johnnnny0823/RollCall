@@ -11,7 +11,7 @@ func _init() -> void:
 
 
 func layout() -> void:
-	var ready: bool = w.is_set("rolled") and w.flags.get("plan", "") != who
+	var ready: bool = w.is_set("rolled") and w.flags.get("plan", "") != who and not (w.mates[who] as Mate).known_dead
 	if ready:
 		spot("plan:" + who, 26, 244, 148, 21)
 	spot("close", 188, 244, 90, 21)

@@ -9,7 +9,12 @@ var job := ""                ## what keeps them here: "coil", "care", "tickets"
 var ankle := 0.0             ## 小滿 only: 0 untreated .. 1 wrapped
 var lame := false
 var pack := 0.0              ## 阿岑 only: how much of the cable is coiled
-var hits := 0
+var hits := 0                ## bites since they last had a moment's rest
+var hp := Tune.MATE_HP
+var bleed := 0.0             ## seconds left while down
+var known_dead := false      ## the player has seen it; until then they are only missing
+var along := false           ## pushing the cart after the player instead of straight home
+var via := ""                ## door they mean to leave by, when the short way is full
 var crouch := false
 var last_place := ""         ## zone id where the player last saw them
 var last_clock := 0.0
@@ -25,6 +30,7 @@ var _threat_d := 9999.0
 var _shut := ""            ## door they opened and mean to close behind them
 var _on_cart := false
 var _arm_t := 0.0          ## seconds until they can shove again
+var _safe_t := 0.0
 var _stuck_cart := 0.0
 var _scene_speed := 68.0
 
@@ -34,3 +40,7 @@ func once(key: String) -> bool:
 		return false
 	said.append(key)
 	return true
+
+
+func up() -> bool:
+	return mode != "down" and mode != "dead"

@@ -7,7 +7,7 @@ signal changed
 const SAVE_DELAY := 0.5
 const FLAGS := ["toggle_grab", "toggle_run", "toggle_sneak", "captions", "sound_icons", "fullscreen"]
 const DEFAULTS := {
-	"toggle_grab": false, "toggle_run": false, "toggle_sneak": false, "shake": 1.0, "flash": 1.0,
+	"toggle_grab": true, "toggle_run": false, "toggle_sneak": false, "shake": 1.0, "flash": 1.0,
 	"captions": true, "sound_icons": true, "fullscreen": false,
 	"vol_master": 0.8, "vol_music": 0.9, "vol_sfx": 0.9, "vol_ambient": 0.8, "vol_voice": 0.9,
 }
@@ -15,7 +15,8 @@ const DEFAULTS := {
 const BINDS := {
 	"move_up": {"key": KEY_W}, "move_down": {"key": KEY_S}, "move_left": {"key": KEY_A}, "move_right": {"key": KEY_D},
 	"run": {"key": KEY_SHIFT}, "sneak": {"key": KEY_CTRL}, "use": {"key": KEY_E},
-	"shove": {"mouse": MOUSE_BUTTON_LEFT}, "throw": {"mouse": MOUSE_BUTTON_RIGHT},
+	"strike": {"mouse": MOUSE_BUTTON_LEFT}, "throw": {"mouse": MOUSE_BUTTON_RIGHT}, "shove": {"key": KEY_V},
+	"bag": {"key": KEY_B}, "heal": {"key": KEY_H},
 	"call": {"key": KEY_Q}, "remote": {"key": KEY_SPACE},
 	"volume_up": {"mouse": MOUSE_BUTTON_WHEEL_UP}, "volume_down": {"mouse": MOUSE_BUTTON_WHEEL_DOWN},
 	"rotate": {"key": KEY_R}, "next_target": {"key": KEY_F}, "drop": {"key": KEY_G}, "book": {"key": KEY_TAB}, "hurry": {"key": KEY_T},
@@ -174,6 +175,8 @@ func reload() -> void:
 	_dirty = false
 	data = DEFAULTS.duplicate()
 	var root := _read_file()
+	if not root.is_empty() and int(root.get("version", 1)) < 2:
+		_from_first(root)
 	var values: Variant = root.get("values")
 	if values is Dictionary:
 		for k: String in DEFAULTS:
@@ -186,6 +189,15 @@ func reload() -> void:
 	changed.emit()
 
 
+static func _from_first(root: Dictionary) -> void:
+	## The first test version pushed things with the key held down and had one button for
+	## shoving. Whoever left those as they were gets the new way of doing it.
+	if root.get("values") is Dictionary:
+		root.values.erase("toggle_grab")
+	if root.get("keys") is Dictionary and root.keys.get("shove") is Dictionary and int(root.keys.shove.get("mouse", 0)) == MOUSE_BUTTON_LEFT:
+		root.keys.erase("shove")
+
+
 func flush() -> void:
 	if not _dirty:
 		return
@@ -196,7 +208,7 @@ func flush() -> void:
 	if f == null:
 		push_warning("settings not saved: %s" % error_string(FileAccess.get_open_error()))
 		return
-	f.store_string(JSON.stringify({"version": 1, "values": data, "keys": binds}, "\t"))
+	f.store_string(JSON.stringify({"version": 2, "values": data, "keys": binds}, "\t"))
 	f.close()
 	var err := DirAccess.rename_absolute(tmp, path)
 	if err != OK:

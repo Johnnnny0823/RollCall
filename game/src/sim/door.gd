@@ -7,6 +7,7 @@ var slide := 0.0         ## 0 shut .. 1 fully open
 var latched := false
 var broken := false
 var hp := 100.0
+var plank := 0.0         ## what boards nailed across it can still take
 
 var _name := ""
 var _axis := "h"

@@ -16,7 +16,7 @@ static func zone(w: World, id: Variant) -> String:
 
 
 static func home(w: World, m: Mate) -> bool:
-	return w.campus.in_zone(m.pos, "base")
+	return w.home(m.id)
 
 
 # --------------------------------------------------------------------------
@@ -28,6 +28,12 @@ static func where(w: World, id: String) -> Dictionary:
 	if id == "player":
 		return {"text": b.you, "sure": true}
 	var m: Mate = w.mates[id]
+	if m.known_dead:
+		return {"text": Words.fill(b.dead, zone(w, m.last_place)), "sure": false}
+	if m.mode == "dead":           # nobody has seen it, so the book only says what the radio did
+		return {"text": Words.fill(b.silent, Lines.clock(entry(w, "silent_" + id).get("clock", m.last_clock)), zone(w, m.last_place)), "sure": false}
+	if m.mode == "down":
+		return {"text": Words.fill(b.down, zone(w, m.last_place)), "sure": false}
 	var near := m.pos.distance_to(w.player.pos) < 330.0
 	if m.mode in ["follow", "lean", "push", "ride"] and near:
 		return {"text": b[m.mode], "sure": true}
@@ -49,7 +55,7 @@ static func known(w: World, id: String) -> PackedStringArray:
 	## What the note on an empty seat can honestly say.
 	var out := PackedStringArray()
 	var k := Words.KNOWN
-	for key: String in ["evacuated", "fled_" + id, "fetched_" + id, "carried_" + id, "sent_home_" + id, id + "_hid"]:
+	for key: String in ["dead_" + id, "silent_" + id, "evacuated", "fled_" + id, "fetched_" + id, "carried_" + id, "sent_home_" + id, id + "_hid"]:
 		if key == "evacuated" and id == "cen":
 			continue
 		var e := entry(w, key)
@@ -89,6 +95,8 @@ static func line(w: World, e: Dictionary) -> String:
 			return t.plan_supplies if e.get("what", "") == "supplies" else Words.fill(t.plan_find, Words.name_of(e.get("what", "")))
 		"done":
 			var how := String(e.get("how", "end"))
+			if how.begins_with("lost_"):
+				return Words.fill(t.done_lost, Words.name_of(how.trim_prefix("lost_")))
 			return t["done_" + how] if t.has("done_" + how) else Words.fill(t.done_find, Words.name_of(how))
 		"took_battery", "battery_home":
 			return Words.fill(t[key], int(ceil(float(e.get("left", 0.0)))))
@@ -98,6 +106,9 @@ static func line(w: World, e: Dictionary) -> String:
 			return t.wrapped_lamp if e.get("lamp", false) else t.wrapped
 		"cen_hid":
 			return t.cen_hid_song if e.get("song", false) else t.cen_hid
+	for lead: String in ["down_", "silent_", "dead_", "saved_"]:
+		if key.begins_with(lead) and Lines.NAMES.has(who):
+			return Words.fill(t[lead.trim_suffix("_")], Words.name_of(who), zone(w, e.get("place", "")))
 	for lead: String in ["fetched_", "fled_"]:
 		if key.begins_with(lead):
 			var spot := zone(w, e.get("place", ""))
@@ -129,6 +140,10 @@ static func pairs(w: World) -> Array:
 		var now := ""
 		if home(w, cen):
 			now = p.cen_fetched if w.noted("fetched_cen") else (p.cen_sent if w.noted("sent_home_cen") else p.cen_self)
+		elif cen.known_dead:
+			now = p.cen_lost
+		elif cen.mode == "dead":
+			now = Words.fill(p.cen_silent, zone(w, cen.last_place))
 		elif w.noted("fled_cen"):
 			now = Words.fill(p.cen_fled, zone(w, entry(w, "fled_cen").get("place", "")))
 		elif w.noted("cen_hid"):
@@ -155,6 +170,13 @@ static func rest(w: World, most: int) -> PackedStringArray:
 	var out := PackedStringArray()
 	if w.noted("home_man"):
 		out.append(p.man_ride if w.noted("carried_man") else (p.man_self if w.noted("sent_home_man") else p.man_walk))
+	for m: Mate in w.mates.values():
+		if m.known_dead:
+			out.append(Words.fill(p.down_lost, Words.name_of(m.id), zone(w, m.last_place)))
+		elif m.mode == "dead" and m.id != "cen":
+			out.append(Words.fill(p.down_silent, Words.name_of(m.id), zone(w, m.last_place)))
+		elif w.noted("saved_" + m.id):
+			out.append(Words.fill(p.saved, Words.name_of(m.id)))
 	if w.noted("evacuated"):
 		out.append(p.evacuated)
 	if w.noted("hot_meal"):

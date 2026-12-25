@@ -2,7 +2,7 @@ extends UiPage
 ## Key bindings. Choose an action, press the new key. A key that was in use changes places
 ## with the old one, and the page says so.
 
-const ROW := 21
+const ROW := 18
 const WIDE := 250
 
 var _wait := ""            ## action waiting for a key
@@ -120,10 +120,10 @@ func _key(pen: UiPen, s: Dictionary) -> void:
 		pen.box(r.position.x, r.position.y, r.size.x, r.size.y, Color(UiLook.YELLOW, 0.6))
 		pen.box(r.position.x, r.position.y, 3, r.size.y, UiLook.RED)
 	pen.box(r.position.x + 6, r.end.y, r.size.x - 12, 1, Color(UiLook.PAPER2, 0.7))
-	pen.text(s.label, r.position.x + 10, r.position.y + 5, UiLook.INK1)
+	pen.text(s.label, r.position.x + 10, r.position.y + 3, UiLook.INK1)
 	if _wait == s.id:
 		if fmod(t, 0.7) < 0.45:
-			pen.right("？", r.end.x - 12, r.position.y + 5, UiLook.RED)
+			pen.right("？", r.end.x - 12, r.position.y + 3, UiLook.RED)
 		return
 	var label := UiLook.key(s.id)
-	pen.cap(label, r.end.x - 8 - UiLook.cap_width(label), r.position.y + 2)
+	pen.cap(label, r.end.x - 8 - UiLook.cap_width(label), r.position.y + 1)

@@ -14,9 +14,9 @@ const PICK := "選擇"
 const BRACING := "頂住門了，放開 {use} 離開"
 
 const BUSY := {
-	"unlatch": "拉開門閂", "unlock": "開鎖", "board": "扶小滿上車", "bandage": "包紮", "clinic_plug": "接上電池",
+	"unlatch": "拉開門閂", "pry": "拆木板", "unlock": "開鎖", "board": "扶小滿上車", "bandage": "包紮", "clinic_plug": "接上電池",
 	"eat": "吃熱食", "cold": "吃冷罐頭", "sleep": "按住 {use} 躺下來", "breakfast": "吃早餐", "supplies": "把箱子搬出來",
-	"heal": "包紮",
+	"heal": "包紮", "search": "翻找", "revive": "扶人起來", "make": "動手做", "bread": "吃麵包",
 }
 
 ## What a choice costs or gives, shown under the prompt before anything is spent.
@@ -24,18 +24,26 @@ const PREVIEW := {
 	"early": "用掉一個時段，音箱交給你顧", "cook": "吃了體力上限全部恢復", "cold": "體力上限恢復一點",
 	"lamp_on": "一分鐘大約用掉 {0} 秒電", "clinic_plug": "大約能亮 {0} 秒", "clinic_charge": "插著會慢慢充飽，停電後能點燈",
 	"strip_plug": "能煮一鍋熱食，或點一盞燈", "sleep": "夜晚會過得很快，有動靜就醒", "sleep_away": "夜晚會過得很快，有動靜就醒",
-	"bandage": "傷口全部恢復", "heal": "傷口全部恢復，護理包用掉", "support": "走得慢，推車比較快", "supplies": "要用兩隻手搬",
+	"bandage": "傷口全部恢復", "heal": "先用繃帶，沒有才用護理包", "revive": "身上有繃帶會快很多", "you_along": "他推車，你空出手來", "support": "走得慢，推車比較快", "supplies": "要用兩隻手搬",
 }
 
 # --- learning by doing ------------------------------------------------------------
 const HINT := {
 	"move": "{move} 走動",
-	"push": "按住 {use} 不放，推著音箱走",
-	"plug": "推進黃色虛線框，放開 {use} 就接上電",
+	"push": "按 {use} 抓住音箱，用 {move} 推著走",
+	"push_hold": "按住 {use} 不放，推著音箱走",
+	"plug": "推進黃色虛線框，按 {use} 放開就接上電",
+	"plug_hold": "推進黃色虛線框，放開 {use} 就接上電",
 	"test": "按 {remote} 試音，再按一次就停",
 	"run": "按住 {run} 跑，腳步聲會傳很遠",
 	"sneak": "按住 {sneak} 蹲低走，比較不會被發現",
-	"shove": "{shove} 推開靠近的感染者，會花體力",
+	"shove": "{strike} 推開靠近的感染者，會花體力",
+	"strike": "{strike} 揮武器，{shove} 只推開。蹲著從背後打最痛",
+	"heal": "受傷了，按 {heal} 包紮",
+	"bag": "{bag} 打開背包",
+	"settled": "{bag} 打開背包：肚子、經驗、製作都在裡面",
+	"meal": "到電鍋旁邊按 {use} 吃點東西",
+	"revive": "同伴倒下還救得回來，跑到旁邊按 {use}",
 	"throw": "{throw} 丟空罐，聲音會把他們引過去",
 	"song": "{remote} 遙控音箱，他們會往有聲音的地方走",
 	"volume": "{volume} 調音量，小聲比較省電",
@@ -51,7 +59,7 @@ const HINT := {
 const HEARD := {
 	"bang": "撞門聲", "scratch": "抓門聲", "crash": "門破了", "door": "開關門", "knock": "敲門聲", "can": "罐子落地",
 	"growl": "低吼聲", "cook": "鍋子滾了", "step": "腳步聲", "run": "奔跑聲", "voice": "說話聲", "cart": "推車聲", "roll": "輪子聲", "table": "拖桌聲",
-	"bump": "碰撞聲", "shove": "推撞聲", "put": "放東西", "horn": "分區廣播", "song": "音樂", "siren": "警報聲", "phone": "手機震動",
+	"bump": "碰撞聲", "shove": "推撞聲", "hit": "打鬥聲", "fall": "有東西倒下", "ring": "鬧鐘響了", "put": "放東西", "horn": "分區廣播", "song": "音樂", "siren": "警報聲", "phone": "手機震動",
 }
 const SECTION := ["前奏", "安靜段", "副歌", "尾奏"]
 
@@ -62,6 +70,8 @@ const NOTICE := {
 	"bandaged": "包紮好了", "wedge": "桌子擋住門了", "rain_up": "雨變大了，聲音傳不遠", "storm": "風雨蓋過了大部分聲音",
 	"supplies": "補給箱要用兩隻手搬", "unlatch": "門閂拉開了", "unlock": "門鎖開了", "battery_in": "音箱有電了，{0} 秒",
 	"song_dead": "電池沒電，歌停了", "song_blackout": "停電，歌斷了", "song_no_socket": "插頭鬆脫，歌停了",
+	"plank_broken": "釘的木板被撞斷了", "pried": "木板拆下來了", "hungry": "肚子餓了，體力回得比較慢", "starving": "餓過頭了，跑不久", "soaked": "護具擋下來了", "you_down": "",
+	"mate_down": "{0}倒下了，快過去扶", "mate_silent": "無線電裡聽不到{0}了", "mate_up": "{0}站起來了", "mate_dead": "{0}沒有再醒來",
 }
 const SLOT := {"clear": "中庭的路通了", "cen": "阿岑提早交班", "power": "保健室有備電了"}
 const SLOT_LEFT := "還能做 {0} 件事"
@@ -80,7 +90,7 @@ const HORN_ON := "{0}的喇叭響了"
 const LATER := "+{0} 分鐘"
 
 const TITLE := {
-	"day": ["16:06", "校慶下午"], "siren": ["17:59", "校外警報"], "night": ["18:00", "停電"], "dawn": ["06:40", "清晨"],
+	"settled": ["", "先活下來了"], "day": ["16:06", "校慶下午"], "siren": ["17:59", "校外警報"], "night": ["18:00", "停電"], "dawn": ["06:40", "清晨"],
 }
 
 # --- speaker remote -----------------------------------------------------------------
@@ -90,11 +100,26 @@ const REMOTE := {
 }
 const VOLUME := ["小", "中", "大"]
 
+# --- the bag ------------------------------------------------------------------------
+const BAG := {
+	"title": "背包", "first": "先回到教室，把兩扇門關好。|其他的等一下再說。", "empty": "背包是空的。|走近東西就能撿起來。", "making": "動手做", "learning": "學到的事", "points": "可學 {0} 項",
+	"can_learn": "可以學了", "weapon": "武器", "body": "身上", "back": "背後", "no_weapon": "空手", "no_body": "沒有護具", "no_back": "沒有背包",
+	"no_guard": "沒有護具", "air": "體力上限", "tired": "累了", "food": "肚子", "hungry": "餓了", "level": "{0} 級", "dmg": "力道", "reach": "長度", "loud": "聲響",
+	"ready": "材料夠了", "toss": "{throw} 丟出去", "rank": "學了 {0}／{1}", "wear": "裝備", "shoulder": "揹上", "unwear": "收起來", "drop": "放下", "eat": "吃", "dress": "包紮", "make": "動手做", "learn": "學起來", "close": "闔上",
+}
+const GOT := "找到{0}"
+const MADE := "做好了：{0}"
+const BROKE := "{0}壞了"
+const PUT_ON := "裝備了{0}"
+const LEVEL_UP := "升到 {0} 級，打開背包學一樣本事"
+const LEARNED := "{0}進步了"
+
 # --- the roll book --------------------------------------------------------------------
 const BOOK := {
 	"title": "點名簿", "today": "今天", "nothing": "還沒有什麼好記的。", "now": "現在", "page": "{0}／{1}",
 	"last": "最後看到：{0} {1}", "radio": "無線電說在{0} {1}", "day": "剛才在{0}", "home": "在教室", "home_at": "{0} 回到教室",
 	"follow": "跟在你旁邊", "lean": "扶著你走", "ride": "坐在推車上", "push": "在幫你推車", "wait": "在{0}等你", "near": "就在{0}",
+	"down": "倒在{0}，快過去", "silent": "{0} 之後就沒有回應，最後在{1}", "dead": "留在{0}了",
 	"you": "拿著這本點名簿", "close": "闔上", "turn": "翻頁",
 }
 const ABOUT := {
@@ -103,7 +128,7 @@ const ABOUT := {
 
 # --- roll call --------------------------------------------------------------------------
 const ROLL := {
-	"title": "清晨點名", "here": "有", "all": "全員到齊", "end": "到 {0} 個人", "buzz": "桌上的手機在震",
+	"title": "清晨點名", "here": "有", "all": "全員到齊", "end": "到 {0} 個人", "buzz": "桌上的手機在震", "gone": "……",
 }
 
 # --- duty board ---------------------------------------------------------------------------
@@ -124,6 +149,8 @@ const CLUE := {
 	"alarm": "{0}　鬧鐘", "label": "「點名，不要遲到」", "phone": "手機留在桌上。",
 }
 const KNOWN := {
+	"dead_cen": "你在{0}看到她了。", "dead_you": "你在{0}看到他了。", "dead_man": "你在{0}看到她了。",
+	"silent_cen": "她在{0}倒下，後來無線電就沒有聲音。", "silent_you": "他在{0}倒下，後來無線電就沒有聲音。", "silent_man": "她在{0}倒下，後來無線電就沒有聲音。",
 	"cen_hid": "他們靠近的時候，她說要先躲起來。", "fled_cen": "有人撲過來，她往{0}跑了。", "sent_home_cen": "你請她先回教室，她沒有走到。",
 	"fetched_cen": "你在{0}接過她一次，後來走散了。", "cen": "她那時候還在收麥克風線。",
 	"evacuated": "保健室的門撐不住，他們從側門去了器材庫。", "fled_you": "有人撲過來，他往{0}躲了。", "sent_home_you": "你請他先回教室，他沒有走到。",
@@ -163,7 +190,7 @@ const INTERCOM := {
 
 # --- end of the test version ------------------------------------------------------------------------------
 const RECAP := {
-	"title": "昨天到今天", "did": "下午", "led": "晚上", "here": "有答到", "away": "還在外面，{0} {1}", "over": "目前的測試版到這裡結束，接下來的日子還沒做好。",
+	"title": "昨天到今天", "did": "下午", "led": "晚上", "here": "有答到", "away": "還在外面，{0} {1}", "gone": "沒有回來", "over": "目前的測試版到這裡結束，接下來的日子還沒做好。",
 	"all": "四個名字都有人答。",
 }
 const RECAP_GO := [
@@ -181,6 +208,8 @@ const LOG := {
 	"breakfast_none": "吃了一份口糧。", "plan_find": "決定去找{0}。", "plan_supplies": "決定去搬合作社的補給箱。",
 	"horn": "{0}的喇叭響了一次。", "found": "{0}回到教室，補點了名。", "done_end": "今天先到這裡。",
 	"done_supplies": "補給箱搬進教室了。", "done_find": "{0}回來了。", "took_battery": "拿走音箱裡的電池，剩 {0} 秒。",
+	"settled": "門關好了，肚子叫了。", "boarded": "在教室門上釘了木板。", "used_bandage": "用繃帶包好傷口。",
+	"down": "{0}在{1}倒下。", "silent": "無線電裡聽不到{0}了。", "dead": "在{1}看到{0}，沒有呼吸了。", "saved": "把{0}扶了起來。", "done_lost": "沒能等到{0}。",
 	"fetched": "在{0}接到{1}。", "battery_home": "電池帶回教室，剩 {0} 秒。", "cooked": "用一點電煮了一鍋熱食。",
 	"side_door": "拉開雨棚側門的門閂。", "used_key": "用鑰匙開了合作社側門。", "carried_man": "小滿坐上推車。",
 	"hot_meal": "和 {0} 個人分了一鍋熱食。", "hot_meal_alone": "自己吃完一鍋熱食。", "cold_meal": "吃了一罐冷的。",
@@ -196,6 +225,7 @@ const PAIR := {
 	"cen": "請阿岑提早交班", "cen_early": "停電時她已經在教室等門", "cen_road": "停電時她還在回教室的路上",
 	"cen_stay": "阿岑留下來收線", "cen_fetched": "你回頭接她，她跟著回來了", "cen_sent": "你請她先走，她自己回到教室",
 	"cen_self": "她後來回到教室", "cen_fled": "她被追，躲到{0}", "cen_hid": "他們靠近，她躲了起來", "cen_out": "最後看到她在{0}",
+	"cen_lost": "她沒有回來", "cen_silent": "無線電停在{0}，還不知道她怎麼了", "saved": "{0}倒下過，被你扶了起來", "down_lost": "{0}在{1}倒下，沒有回來", "down_silent": "{0}在{1}倒下，之後就沒有消息",
 	"power": "備電送到保健室", "power_lamp": "燈亮著，小滿的腳很快固定好", "power_on": "停電後那裡還有一盞燈",
 	"no_power": "保健室沒有備電", "dark_done": "阿佑摸黑包紮，花了比較久", "dark": "停電後一片黑，腳還沒固定好",
 	"clear": "中庭的折桌搬開", "clear_on": "推車多了一條直的路", "no_clear": "折桌留在中庭", "no_clear_on": "中庭中間擋著兩張桌子",
@@ -242,7 +272,8 @@ const KEYSET := {
 }
 const ACTION := [
 	["move_up", "往上走"], ["move_down", "往下走"], ["move_left", "往左走"], ["move_right", "往右走"], ["run", "跑"], ["sneak", "潛行"],
-	["use", "互動、推拉"], ["next_target", "換目標"], ["shove", "推開"], ["throw", "投擲"], ["drop", "放下"], ["rotate", "桌子轉向"],
+	["use", "互動、推拉"], ["next_target", "換目標"], ["strike", "攻擊"], ["shove", "推開"], ["throw", "投擲"], ["bag", "背包"], ["heal", "包紮"],
+	["drop", "放下"], ["rotate", "桌子轉向"],
 	["call", "呼叫同伴"], ["remote", "遙控音箱"], ["volume_up", "音量調大"], ["volume_down", "音量調小"], ["book", "點名簿"], ["pause", "暫停"],
 	["quick_save", "快速存檔"], ["hurry", "快轉空檔"],
 ]

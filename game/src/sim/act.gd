@@ -18,10 +18,14 @@ static func step(w: World, o: Orders) -> void:
 		return
 	if w.is_set("resting") and (o.move.length() > 0.4 or o.use_hit or o.shove or o.throw or p.hurt_t > 0.0):
 		Story.stop_rest(w, "self")
+	p.latch = o.toggle_grab
 	_focus(w, p, o)
 	_use(w, p, o)
+	_strike(w, p, o)
 	_shove(w, p, o)
 	_throw(w, p, o)
+	if o.heal:
+		_patch(w, p)
 	if o.remote:
 		Gear.toggle_song(w)
 	if o.volume != 0:
@@ -30,14 +34,17 @@ static func step(w: World, o: Orders) -> void:
 		call_mates(w, false)
 	if o.call_hold:
 		call_mates(w, true)
-	if o.drop and not p.hands.is_empty() and p.busy == "":
-		put_down(w, p.hands.back())
+	if o.drop and not p.bag.is_empty() and p.busy == "":
+		put_down(w, p.bag.back())
 	if o.rotate and p.grab != "" and w.things[p.grab].kind == "table":
 		Gear.turn_table(w, p, w.things[p.grab])
 	_work(w, p, o)
 	_move(w, p, o)
-	for tid: String in p.hands:
+	for tid: String in p.bag:
 		w.things[tid].pos = p.pos
+	for slot: String in p.gear:
+		if p.gear[slot] != "":
+			w.things[p.gear[slot]].pos = p.pos
 
 
 # --------------------------------------------------------------------------
@@ -75,6 +82,8 @@ static func _move(w: World, p: Player, o: Orders) -> void:
 				p.running = false
 		if p.shove_t > 0.0:
 			top *= 0.3
+		elif p.swing_t > 0.0:
+			top *= 0.55
 		if p.hurt_t > 0.0:
 			p.vel = p.vel.move_toward(want * top * 0.5, 420.0 * dt)
 		else:
@@ -85,7 +94,7 @@ static func _move(w: World, p: Player, o: Orders) -> void:
 		if moved.length() < p.vel.length() * dt * 0.6:
 			p.vel = moved / dt
 		p.walked += moved.length()
-		if pushing and p.shove_t <= 0.0 and want != Vector2.ZERO:
+		if pushing and p.shove_t <= 0.0 and p.swing_t <= 0.0 and want != Vector2.ZERO:
 			p.turn_to(want, 0.36)
 		p._step += moved.length()
 		_footstep(w, p)
@@ -123,13 +132,92 @@ static func _breathe(p: Player, want: Vector2) -> void:
 	elif p.stamina_wait > 0.0:
 		p.stamina_wait -= dt
 	else:
-		p.stamina = minf(p.stamina_max, p.stamina + Tune.STAMINA_REGEN * dt * (1.0 if want == Vector2.ZERO else 0.75))
-	p.stamina = minf(p.stamina, p.stamina_max)
+		var rate := Tune.STAMINA_REGEN * (1.0 if want == Vector2.ZERO else 0.75) * (0.6 if p.food < Tune.FOOD_LOW else 1.0)
+		p.stamina = minf(p.stamina_max, p.stamina + rate * dt)
+	p.stamina = minf(p.stamina, p.stamina_max if p.food > 0.0 else minf(p.stamina_max, Tune.FOOD_EMPTY_AIR))
 
 
 # --------------------------------------------------------------------------
-# Shove and throw
+# Strike, shove and throw
 # --------------------------------------------------------------------------
+static func armed(w: World) -> Thing:
+	## The weapon in the fist, if there is one and an arm free to use it.
+	return Items.worn(w, "weapon") if w.held("crate") == null else null
+
+
+static func _strike(w: World, p: Player, o: Orders) -> void:
+	var th := armed(w)
+	if p.swing_t > 0.0:
+		var m: Dictionary = Items.WEAPON.get(th.kind if th != null else "mop")
+		p.swing_t -= Tune.DT
+		if not p._swing_done and p.swing_t <= m.time - m.land:
+			p._swing_done = true
+			if th != null:
+				_land_swing(w, p, th, m)
+		return
+	if not o.strike or p.hurt_t > 0.0 or p.shove_t > 0.0:
+		return
+	if th == null:
+		o.shove = true
+		return
+	if p.grab != "":
+		Gear.release(w, p)
+	_stop_work(w, p)
+	p.brace = ""
+	var d := (o.aim - p.pos) if o.has_aim else p.face
+	p._shove_dir = d.normalized() if d.length() > 1.0 else p.face
+	p.face = p._shove_dir
+	p.swing_t = Items.WEAPON[th.kind].time
+	p._swing_done = false
+	w.cue("swing", p.pos, {"dir": p._shove_dir, "kind": th.kind})
+
+
+static func _land_swing(w: World, p: Player, th: Thing, m: Dictionary) -> void:
+	## Hits the nearest one hard and a second one beside it half as hard.
+	var weak: bool = p.stamina < m.cost * 0.6
+	var order: Array[Sick] = []
+	for s in w.sick:
+		var d := s.pos - p.pos
+		if s.delay > 0.0 or s.hp <= 0.0 or d.length() > m.reach:
+			continue
+		if (d.length() > 9.0 and d.normalized().dot(p._shove_dir) < m.arc) or not w.sees(p.pos, s.pos, false):
+			continue
+		order.append(s)
+	order.sort_custom(func(a: Sick, b: Sick) -> bool: return a.pos.distance_squared_to(p.pos) < b.pos.distance_squared_to(p.pos))
+	var arm := 1.0 + 0.2 * int(p.skill.arm)
+	for i in mini(2, order.size()):
+		var s := order[i]
+		var dmg: float = m.dmg * arm * (0.5 if weak else 1.0) * (1.0 if i == 0 else 0.5)
+		var sly := p.sneak and s.tgt == "" and s.notice < 0.5
+		if sly:
+			dmg *= Tune.AMBUSH
+		var dir := ((s.pos - p.pos).normalized() + p._shove_dir).normalized()
+		Infected.wound(w, s, dmg, dir, m.knock * (0.6 if weak else 1.0), p)
+	p.stamina = maxf(0.0, p.stamina - m.cost * (1.0 - 0.1 * int(p.skill.arm)))
+	p.stamina_wait = 0.8
+	if order.is_empty():
+		w.cue("swing_miss", p.pos + p._shove_dir * 16.0, {"dir": p._shove_dir, "kind": th.kind})
+		return
+	w.cue("swing_hit", p.pos + p._shove_dir * 18.0, {"dir": p._shove_dir, "kind": th.kind, "n": mini(2, order.size()), "weak": weak})
+	w.noise(p.pos, m.loud, "hit", "player")
+	Items.wear_down(w, "weapon", 1.0)
+
+
+static func _patch(w: World, p: Player) -> void:
+	## The quick way to a dressing: whatever is in the bag, the small one first.
+	if p.busy != "" or p.grab != "" or p.brace != "":
+		return
+	var th := w.held("bandage")
+	if th == null:
+		th = w.held("kit")
+	if p.hp >= Tune.HP_MAX:
+		w.cue("heal_no", p.pos, {"why": "well"})
+	elif th == null:
+		w.cue("heal_no", p.pos, {"why": "no_dressing"})
+	else:
+		start_work(w, "heal", 1.8, th.id)
+
+
 static func _shove(w: World, p: Player, o: Orders) -> void:
 	if p.shove_t > 0.0:
 		p.shove_t -= Tune.DT
@@ -137,7 +225,7 @@ static func _shove(w: World, p: Player, o: Orders) -> void:
 			p._shove_done = true
 			_land_shove(w, p)
 		return
-	if not o.shove or p.hurt_t > 0.0:
+	if not o.shove or p.hurt_t > 0.0 or p.swing_t > 0.0:
 		return
 	if p.grab != "":
 		Gear.release(w, p)
@@ -157,7 +245,7 @@ static func _land_shove(w: World, p: Player) -> void:
 	var hit := 0
 	var order: Array[Sick] = []
 	for s in w.sick:
-		if s.delay <= 0.0 and s.pos.distance_to(p.pos) < Tune.SHOVE_REACH:
+		if s.delay <= 0.0 and s.hp > 0.0 and s.pos.distance_to(p.pos) < Tune.SHOVE_REACH:
 			order.append(s)
 	order.sort_custom(func(a: Sick, b: Sick) -> bool: return a.pos.distance_squared_to(p.pos) < b.pos.distance_squared_to(p.pos))
 	for s in order:
@@ -181,15 +269,15 @@ static func _land_shove(w: World, p: Player) -> void:
 
 
 static func _throw(w: World, p: Player, o: Orders) -> void:
-	if not o.throw or p.throw_t > 0.0 or p.hurt_t > 0.0 or p.grab != "":
+	if not o.throw or p.throw_t > 0.0 or p.hurt_t > 0.0 or not p.grab in ["", "cart"] or w.held("crate") != null:
 		return
-	var can := w.held("can")
+	var can := to_throw(w)
 	if can == null:
 		w.cue("empty_hand", p.pos)
 		return
 	var d := (o.aim - p.pos) if o.has_aim else p.face * 120.0
 	var land := landing(w, p.pos, p.pos + d.limit_length(Tune.THROW_MAX))
-	p.hands.erase(can.id)
+	p.bag.erase(can.id)
 	p.throw_t = 0.36
 	p.face = d.normalized()
 	can.at = ""
@@ -199,6 +287,15 @@ static func _throw(w: World, p: Player, o: Orders) -> void:
 	can._fly_t = 0.0
 	can._fly_len = maxf(0.22, p.pos.distance_to(land) / Tune.THROW_SPEED)
 	w.cue("throw", p.pos, {"to": land})
+
+
+static func to_throw(w: World) -> Thing:
+	## What the next throw uses: the can or alarm that went into the bag last.
+	for i in range(w.player.bag.size() - 1, -1, -1):
+		var th: Thing = w.things[w.player.bag[i]]
+		if th.kind == "can" or th.kind == "ring":
+			return th
+	return null
 
 
 static func landing(w: World, a: Vector2, b: Vector2) -> Vector2:
@@ -230,13 +327,18 @@ static func hurt(w: World, from: Vector2) -> void:
 		Gear.release(w, p)
 	_stop_work(w, p)
 	p.brace = ""
-	p.hp -= 1
+	var guard := Items.worn(w, "body")
+	if guard != null:
+		Items.wear_down(w, "body", 1.0)
+	else:
+		p.hp -= 1
 	p.iframe = Tune.IFRAMES
 	p.hurt_t = 0.26
 	p.shove_t = 0.0
+	p.swing_t = 0.0
 	var d := (p.pos - from).normalized()
 	p.vel = d * 150.0
-	w.cue("hurt", p.pos, {"hp": p.hp, "dir": d})
+	w.cue("hurt", p.pos, {"hp": p.hp, "dir": d, "soaked": guard != null})
 	for s in w.sick:   # the crowd reels too, which opens a way out
 		if s.delay <= 0.0 and s.pos.distance_to(p.pos) < 44.0:
 			Infected.knock(w, s, (s.pos - p.pos).normalized(), 0.6, p)
@@ -326,8 +428,7 @@ static func _begin_hold(w: World, p: Player, o: Orders, f: Dictionary) -> void:
 	p._press_t = -1.0
 	match f.hold:
 		"push":
-			Gear.grab(w, p, w.things[f.id])
-			p.grab_latched = o.toggle_grab
+			take_hold(w, p, w.things[f.id], o.toggle_grab)
 		"brace":
 			p.brace = f.id
 			var d: Door = w.doors[f.id]
@@ -335,6 +436,11 @@ static func _begin_hold(w: World, p: Player, o: Orders, f: Dictionary) -> void:
 			w.cue("brace", p.pos)
 		_:
 			Verbs.run(w, f.hold, f)
+
+
+static func take_hold(w: World, p: Player, th: Thing, latched: bool) -> void:
+	Gear.grab(w, p, th)
+	p.grab_latched = latched
 
 
 static func start_work(w: World, kind: String, need: float, on := "") -> void:
@@ -367,24 +473,48 @@ static func _stop_work(w: World, p: Player) -> void:
 
 
 # --------------------------------------------------------------------------
-# Hands
+# The bag
 # --------------------------------------------------------------------------
 static func take(w: World, th: Thing) -> bool:
 	var p := w.player
-	if not p.free_hand() or w.held("crate") != null or (th.kind == "crate" and not p.hands.is_empty()):
-		w.cue("full", p.pos)
+	if w.held("crate") != null:
+		w.cue("full", p.pos, {"why": "crate"})
+		return false
+	if th.kind in Items.MATS:       # onto the pile that is already there
+		for tid: String in p.bag:
+			var pile: Thing = w.things[tid]
+			if pile.kind == th.kind and pile.n < Items.STACK:
+				var cut := mini(th.n, Items.STACK - pile.n)
+				pile.n += cut
+				th.n -= cut
+				if th.n <= 0:
+					w.things.erase(th.id)
+					w.cue("take", p.pos, {"kind": th.kind, "n": cut})
+					return true
+	if th.kind != "crate" and Items.used(w) >= Items.slots(w) and not _to_wear(w, th):
+		w.cue("full", p.pos, {"why": "bag"})
 		return false
 	th.at = "hand"
-	p.hands.append(th.id)
+	p.bag.append(th.id)
 	th.pos = p.pos
-	w.cue("take", p.pos, {"kind": th.kind})
+	w.cue("take", p.pos, {"kind": th.kind, "n": th.n})
+	if _to_wear(w, th):
+		Items.wear(w, th)
 	return true
 
 
+static func _to_wear(w: World, th: Thing) -> bool:
+	return Items.WEAR.has(th.kind) and Items.worn(w, Items.WEAR[th.kind]) == null
+
+
 static func put_down(w: World, tid: String) -> void:
+	w.player.bag.erase(tid)
+	lay(w, w.things[tid])
+
+
+static func lay(w: World, th: Thing) -> void:
+	## Onto the floor beside the player.
 	var p := w.player
-	var th: Thing = w.things[tid]
-	p.hands.erase(tid)
 	th.at = ""
 	var best := p.pos
 	for k in 9:
@@ -405,7 +535,7 @@ static func call_mates(w: World, home: bool) -> void:
 	var near: Array[Mate] = []
 	for m: Mate in w.mates.values():
 		var d := m.pos.distance_to(p.pos)
-		if d < 128.0 and (d < 44.0 or w.sees(p.pos, m.pos, false)):
+		if m.up() and d < 128.0 and (d < 44.0 or w.sees(p.pos, m.pos, false)):
 			near.append(m)
 	near.sort_custom(func(a: Mate, b: Mate) -> bool: return a.pos.distance_squared_to(p.pos) < b.pos.distance_squared_to(p.pos))
 	w.cue("call", p.pos, {"home": home, "n": near.size()})

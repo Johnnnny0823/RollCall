@@ -198,7 +198,7 @@ static func _load(file: String) -> Dictionary:
 	var body: Variant = _parse(text)
 	if not body is Dictionary or not body.get("version") is float:
 		return _bad("damaged")
-	if int(body.version) != World.VERSION:
+	if not int(body.version) in World.READS:
 		return _bad("newer" if body.version > World.VERSION else "older")
 	var fix: Variant = outer.get("fix")
 	if not _shaped(body) or not fix is String or str(outer.get("fix_sum")) != (fix as String).sha256_text():

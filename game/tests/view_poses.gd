@@ -17,7 +17,9 @@ func _init() -> void:
 func all() -> Dictionary:
 	return {"day_stage": day_stage, "night_stage": night_stage, "dawn_base": dawn_base, "corridor": corridor, "clinic": clinic, "cart": cart, "barricade": barricade,
 		"home": home, "yard": yard, "stalls": stalls, "push": push, "shove": shove, "tell": tell, "hurt": hurt, "throw": throw_can, "flicker": flicker,
-		"blackout": blackout, "bolt": bolt, "rest": rest, "roll": roll, "glass": glass, "base_day": base_day, "down": down, "dev": dev, "hidden": hidden, "doors": doors, "lock_day": lock_day, "lock_night": lock_night, "lock_dawn": lock_dawn}
+		"blackout": blackout, "bolt": bolt, "rest": rest, "roll": roll, "glass": glass, "base_day": base_day, "down": down, "dev": dev, "hidden": hidden, "doors": doors, "lock_day": lock_day, "lock_night": lock_night, "lock_dawn": lock_dawn,
+		"armed_down": armed.bind("mop", Vector2.DOWN), "armed_up": armed.bind("bat", Vector2.UP), "armed_left": armed.bind("spike", Vector2.LEFT), "armed_right": armed.bind("spear", Vector2.RIGHT),
+		"swing": swing, "swing_mop": swing.bind("mop"), "thrust": swing.bind("spear"), "windup": windup, "fallen": fallen, "mate_down": mate_down, "boarded": boarded, "floor_items": floor_items, "gate_down": gate_down, "search": search, "soaked": soaked, "ringing": ringing}
 
 
 func pose(n: String) -> void:
@@ -31,6 +33,8 @@ func pose(n: String) -> void:
 func bind(world: World) -> void:
 	w = world
 	w.events.clear()
+	w.player.hp = Tune.HP_MAX              # standing about while a scene is set up is enough to be bitten
+	w.player.hurt_t = 0.0
 	view.bind(w)
 
 
@@ -137,6 +141,7 @@ func _yard_fight() -> void:
 	ring_of_sick(w.player.pos, [Vector2(21, 2), Vector2(19, 14), Vector2(-60, -26), Vector2(-92, 20)], "chase")
 	for s in w.sick:
 		s.seen = w.player.pos
+	view.bind(w)
 
 
 func shove() -> void:
@@ -168,13 +173,181 @@ func throw_can() -> void:
 	_yard_fight()
 	place(w.player, Vector2(560, 610), Vector2.RIGHT)
 	for t: Thing in w.things.values():
-		if t.kind == "can" and w.player.hands.is_empty():
+		if t.kind == "can" and w.player.bag.is_empty():
 			Act.take(w, t)
 	var o := Orders.new()
 	o.throw = true
 	o.aim = w.player.pos + Vector2(150, -20)
 	o.has_aim = true
 	play(0.36, o)
+
+
+# --------------------------------------------------------------------------
+# What came with the bag
+# --------------------------------------------------------------------------
+func give(kind: String) -> Thing:
+	## Into the fist, onto the body, or into the bag.
+	var th := Items.spawn(w, kind, w.player.pos)
+	Act.take(w, th)
+	return th
+
+
+func _brawl() -> void:
+	## The same fight on the running track, where no chair stands in front of anybody.
+	_yard_fight()
+	var by := Vector2(700, 604) - w.player.pos
+	for b: Body in [w.player as Body] + w.sick.filter(func(s: Sick) -> bool: return s.pos.distance_to(w.player.pos) < 120.0):
+		place(b, b.pos + by, b.face)
+	w.player.iframe = 9.0
+	view.bind(w)
+
+
+func _calm() -> void:
+	## Without the blinking of somebody who was just bitten.
+	w.player.iframe = 0.0
+	w.player.hurt_t = 0.0
+	view._cast.actors.player.flash = 0.0
+	view.frame(w, 1.0, 0.001)
+
+
+func armed(kind: String, dir: Vector2) -> void:
+	## Walking through the lamplight with something in the hand.
+	bind(Scenes.night(5, "a", false, 12.0))
+	w.phase_t = 200.0
+	for s in w.sick:
+		s.delay = 9999.0
+	place(w.player, Vector2(700, 590) - dir * 22.0, dir)
+	give(kind)
+	var o := Orders.new()
+	o.move = dir
+	play(0.62, o)
+
+
+func swing(kind := "spike") -> void:
+	## The blow has just landed.
+	_brawl()
+	give(kind)
+	play(0.2)
+	var o := Orders.new()
+	o.strike = true
+	o.aim = w.player.pos + Vector2(40, 8)
+	o.has_aim = true
+	play(float(Items.WEAPON[kind].land) + 0.05, o)
+	_calm()
+
+
+func windup() -> void:
+	## Drawn back, just before it comes round.
+	_brawl()
+	give("bat")
+	play(0.2)
+	var o := Orders.new()
+	o.strike = true
+	o.aim = w.player.pos + Vector2(40, 8)
+	o.has_aim = true
+	play(float(Items.WEAPON.bat.land) * 0.6, o)
+	_calm()
+
+
+func fallen() -> void:
+	## Two of them will not get up again; one more is still coming.
+	_brawl()
+	give("bat")
+	play(0.1)
+	var i := 0
+	for s in w.sick.duplicate():
+		if i < 2 and s.pos.distance_to(w.player.pos) < 40.0:
+			Infected.wound(w, s, 99.0, (s.pos - w.player.pos).normalized(), 1.0, w.player)
+			i += 1
+	play(0.9)
+	_calm()
+
+
+func mate_down() -> void:
+	## 阿佑 is down between two of the fallen, 小滿 did not make it, 阿岑 is on her feet.
+	fallen()
+	place(w.mates.you, w.player.pos + Vector2(-34, 18), Vector2.RIGHT)
+	place(w.mates.man, w.player.pos + Vector2(-70, -12), Vector2.LEFT)
+	place(w.mates.cen, w.player.pos + Vector2(-14, -26), Vector2.DOWN)
+	w.mates.cen.enter("wait")
+	Mates.fall(w, w.mates.you)
+	Mates.fall(w, w.mates.man)
+	Mates.lose(w, w.mates.man)
+	for s in w.sick:
+		s.delay = 9999.0
+	w.player.iframe = 9.0
+	play(1.4)
+	_calm()
+
+
+func boarded() -> void:
+	## Both doors of the classroom nailed shut, the front one already missing two boards.
+	barricade()
+	w.things.table_3.pos = Vector2(250, 120)
+	w.things.table_3.wedge = ""
+	for id: String in ["base_e", "base_s"]:
+		var d: Door = w.doors[id]
+		d.open = false
+		d.slide = 0.0
+		d.plank = Items.BOARD if id == "base_s" else Items.BOARD * 0.48
+	w.settle()
+	place(w.player, Vector2(250, 214), Vector2.DOWN)
+	give("spear")
+	play(1.0)
+
+
+func floor_items() -> void:
+	bind(Scenes.night(5, "a", true, 70.0))
+	w.phase_t = 200.0
+	w.flags.base_lamp = true
+	w.things.battery_spare.at = "strip"
+	w.things.battery_spare.charge = 20.0
+	var i := 0
+	for k: String in ["mop", "bat", "spike", "spear", "sleeve", "pad", "pack", "cloth", "tape", "wood", "scrap", "bandage", "ring", "bread", "can", "kit"]:
+		Items.spawn(w, k, Vector2(120 + (i % 6) * 30, 180 + (i / 6) * 22))
+		i += 1
+	place(w.player, Vector2(200, 160), Vector2.DOWN)
+	play(1.0)
+
+
+func gate_down() -> void:
+	## The moment after the blackout, seen from beside the gate.
+	flicker()
+	place(w.player, Vector2(1210, 330), Vector2.RIGHT)
+	view.bind(w)
+	for i in 240:
+		if (w.doors.gate as Door).broken:
+			break
+		play(0.034)
+	play(0.24)
+
+
+func search() -> void:
+	bind(Scenes.night(5, "a", false, 12.0))
+	var b: Thing = w.things.battery_spare
+	b.at = "clinic"
+	b.charge = 20.0
+	w.flags.clinic_lamp = true
+	w.flags.settled = true
+	place(w.player, Vector2(1216, 112), Vector2.UP)
+	play(1.6)
+
+
+func soaked() -> void:
+	_brawl()
+	give("pad")
+	play(0.12)
+	w.player.iframe = 0.0
+	Act.hurt(w, w.player.pos + Vector2(20, 4))
+	play(0.08)
+
+
+func ringing() -> void:
+	_brawl()
+	var th := Items.spawn(w, "ring", w.player.pos + Vector2(46, 26))
+	th._ring = 8.0
+	play(0.5)
+	_calm()
 
 
 func flicker() -> void:
@@ -288,10 +461,40 @@ func lock_day() -> void:
 	play(2.2)
 
 
+func _behind_doors(seconds: float) -> World:
+	## The crowd walks in from the gate while everybody who could be bitten is shut in at the base,
+	## which is also outside the locked picture. Whoever is wanted elsewhere is put there later.
+	var q := Scenes.night(3, "a", false, 0.0)
+	for id: String in ["base_e", "base_s"]:
+		q.doors[id].open = false
+		q.doors[id].slide = 0.0
+	place(q.player, q.anchor("bedroll"))
+	for m: Mate in q.mates.values():
+		m.post = q.anchor("seat_" + m.id)     # they go back to it on their own
+		place(m, m.post)
+		m.enter("seat")
+	q._after_load()
+	Scenes.run(q, seconds)
+	q.player.hp = Tune.HP_MAX
+	return q
+
+
+func _whole() -> void:
+	## Says so when a picture that is meant to be calm is not.
+	var hurt: Array = w.mates.values().filter(func(m: Mate) -> bool: return not m.up())
+	print("     player hp %d in %s, %s companions down, %d fallen, speaker %s" % [w.player.hp, w.campus.zone_id(w.player.pos), hurt.map(func(m: Mate) -> String: return m.id), w.fallen.size(), w.speaker().playing])
+
+
 func night_stage() -> void:
-	bind(Scenes.night(3, "a", false, 60.0))
+	bind(_behind_doors(60.0))
+	place(w.mates.cen, w.anchor("cen_hide_a"))
+	w.mates.cen.enter("hide")
+	_gathered(Vector2(600, 672))
+
+
+func _gathered(at: Vector2) -> void:
 	w.phase_t = 250.0
-	place(w.player, Vector2(600, 672), Vector2.UP)
+	place(w.player, at, Vector2.UP)
 	ring_of_sick(w.speaker().pos, [Vector2(-52, 26), Vector2(-26, 44), Vector2(6, 38), Vector2(36, 50), Vector2(62, 22), Vector2(-88, 50), Vector2(94, 48), Vector2(18, 72), Vector2(-120, 24), Vector2(128, 14)])
 	w.speaker().song = 14.0
 	w.battery_at("speaker").charge = 30.0
@@ -302,18 +505,25 @@ func night_stage() -> void:
 
 
 func lock_night() -> void:
-	night_stage()
+	bind(_behind_doors(60.0))
 	view.camera_lock = LOCK
+	w.player.iframe = 99.0
+	_gathered(Vector2(600, 672))           # just below the picture: infected nobody can see are not drawn
 	play(0.5, null, "gather")
+	_whole()
 
 
 func lock_dawn() -> void:
-	bind(Scenes.dawn(3, ["you", "man"], "a"))
+	## 阿岑 did not come home: her chair, her phone and a warm bag are by the microphone.
+	var q := _behind_doors(30.0)
+	place(q.mates.cen, q.anchor("cen_hide_b"))
+	Story.sleep(q)
+	Scenes.run(q, 0.5)
+	bind(q)
 	view.camera_lock = LOCK
-	place(w.mates.cen, w.anchor("cen_hide_a"))
-	place(w.player, Vector2(560, 588), Vector2.RIGHT)
 	w.phase_t = 90.0
 	play(3.0)
+	_whole()
 
 
 func dawn_base() -> void:

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Checks the stage: rebinding, every event, frame times, whole-number pixels, steady scrolling.
-##   sbx.py view -- --resolution 1920x1080 --audio-driver Dummy -s res://tests/view_check.gd ++ [rebind events perf pixels scroll]
+##   sbx.py view -- --resolution 1920x1080 --audio-driver Dummy -s res://tests/view_check.gd ++ [rebind events things people perf pixels scroll]
 ## The work is in view_check_body.gd: this file is compiled before the autoload names exist.
 
 var _on := false

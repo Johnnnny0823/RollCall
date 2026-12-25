@@ -191,7 +191,7 @@ func shot_heal() -> void:
 	for th: Thing in w.things.values():
 		if th.kind == "kit":
 			th.at = "hand"
-			w.player.hands.append(th.id)
+			w.player.bag.append(th.id)
 			break
 	look(w.player.pos)
 	await play(0.8)
@@ -249,13 +249,102 @@ func shot_hands() -> void:
 	w.player.hp = 3
 	var th := w.battery_at("speaker")
 	th.at = "hand"
-	w.player.hands = [th.id]
+	w.player.bag = [th.id]
 	for t: Thing in w.things.values():
-		if t.kind == "can" and w.player.hands.size() < 2:
+		if t.kind == "can" and w.player.bag.size() < 2:
 			t.at = "hand"
-			w.player.hands.append(t.id)
+			w.player.bag.append(t.id)
 	await play(0.5)
 	await snap("hands")
+
+
+func _fill(kinds: Array) -> void:
+	for k: String in kinds:
+		Act.take(w, Items.spawn(w, k, w.player.pos, 3 if k in Items.MATS else 1))
+	w.events.clear()
+
+
+func shot_bag() -> void:
+	teach()
+	use(Scenes.night(5, "b", false, 20.0))
+	w.sick.clear()
+	hud.toggle_bag()
+	await still(0.6)
+	await snap("bag_empty")
+	hud._drop_panel()
+	_fill(["bat", "pad", "can", "can", "bandage"])
+	await play(0.5)
+	hud.toggle_bag()
+	await still(0.6)
+	await snap("bag_first")
+	hud._drop_panel()
+	w.player.pos = w.anchor("base_center")
+	Items.settle(w)
+	w.player.xp = 34
+	Items.gain(w, 22, "make")
+	_fill(["pack", "cloth", "tape", "wood", "scrap", "bread", "mop", "spike", "ring", "sleeve"])
+	w.player.hp = 2
+	w.player.stamina_max = 74.0
+	w.things[w.player.gear.weapon].hp = 9.0
+	await play(0.5)
+	hud.toggle_bag()
+	await still(0.6)
+	await snap("bag_open")
+	hud.panel.focus("make:spear")
+	await still(0.2)
+	await snap("bag_make")
+	hud.panel.focus("learn:hand")
+	await still(0.2)
+	await snap("bag_learn")
+	hud.panel.focus("make:board")
+	hud.panel.press(hud.panel.find("make:board"))
+	await still(0.2)
+	await snap("bag_refuse")
+	hud._drop_panel()
+
+
+func shot_body() -> void:
+	teach()
+	use(Scenes.night(5, "b", false, 20.0))
+	w.sick.clear()
+	_fill(["bat", "pad", "can", "can", "bandage"])
+	w.player.stamina = 40.0
+	w.player.stamina_max = 78.0
+	await play(0.8)
+	await snap("body_night")
+	Items.settle(w)
+	w.player.xp = 20
+	Items.gain(w, 10, "sick")
+	await play(0.8)
+	await snap("body_open")
+	Items.gain(w, 40, "sick")
+	await play(3.5)
+	await snap("body_level")
+
+
+func shot_down() -> void:
+	teach()
+	use(Scenes.night(5, "b", false, 20.0))
+	w.sick.clear()
+	w.player.pos = w.mates.you.pos + Vector2(40, 10)
+	Mates.fall(w, w.mates.you)
+	await play(1.2)
+	await snap("down_near")
+	w.player.pos = w.anchor("cart_start") + Vector2(-4, 14)
+	w.mates.you.bleed = 22.0
+	await play(4.0)
+	await snap("down_far")
+
+
+func shot_keys() -> void:
+	teach()
+	use(World.fresh(4), Vector2(1024, 520))
+	await play(0.3)
+	menu.open_pause()
+	menu._show("keys")
+	await wait(20)
+	await snap("keys")
+	menu.close()
 
 
 func shot_hint() -> void:

@@ -1,4 +1,4 @@
-"""Plays the acceptance cases of game/tests/play_cases.gd through the real program, two at a time.
+"""Plays the acceptance cases of game/tests/play_cases.gd through the real program, four at a time.
 
   python tools/dev/cases.py [--fresh] [CASE ...]
 
@@ -17,6 +17,7 @@ START = {
     "save_push": "day", "save_cart": "crisis", "save_song": "crisis", "save_dawn": "dawn", "replay_keeps": "dawn", "down_retry": "crisis",
     "pause_focus": "day", "rebind": "day", "hold_toggle": "day", "cart_jam": "crisis", "table_wall": "crisis", "hands": "day",
     "flat_battery": "crisis", "with_nothing": "day", "left_alone": "crisis", "hurry": "day",
+    "bag_page": "day", "fight": "crisis", "shelter": "crisis",
 }
 
 
@@ -31,8 +32,8 @@ def main() -> int:
     args = [a for a in sys.argv[1:] if a != "--fresh"]
     played = os.path.join(OUT, "_played")
     os.makedirs(OUT, exist_ok=True)
-    boxes = ("main", "main2")
-    with ThreadPoolExecutor(2) as pool:
+    boxes = ("main", "main2", "main3", "main4")
+    with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda b: subprocess.run([sys.executable, "tools/dev/sbx.py", b], capture_output=True), boxes))
     if "--fresh" in sys.argv or not os.path.exists(os.path.join(played, "dawn.json")):
         shutil.rmtree(played, ignore_errors=True)
@@ -57,7 +58,7 @@ def main() -> int:
             bad += 0 if " OK " in head[0] else 1
             print("\n".join(head + ["    " + t for t in rows if "FAIL" in t or "SCRIPT ERROR" in t][:12]), flush=True)
 
-    with ThreadPoolExecutor(2) as pool:
+    with ThreadPoolExecutor(4) as pool:
         list(pool.map(lane, boxes))
     print("cases not OK:", bad)
     return bad

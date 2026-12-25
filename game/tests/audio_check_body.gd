@@ -2,7 +2,6 @@ extends Node
 ## Started by audio_check.gd. Drives the director the way main.gd does, in real time where time
 ## matters. Prints one line per check, "ok" or "FAIL".
 
-const SR := 44100.0
 const TOLERANCE := 0.040
 
 var audio: AudioDirector
@@ -12,6 +11,10 @@ var out := ""                  ## folder for recordings, "" = none
 
 var _acc := 0.0
 var _then := 0
+var SR := AudioServer.get_mix_rate()
+var _real := AudioServer.get_driver_name() != "Dummy" or "--as-real" in OS.get_cmdline_user_args()
+var _loudest := 0.0
+var _out := AudioEffectCapture.new()          # what is left for the loudspeakers
 var _master := AudioEffectCapture.new()
 var _song := AudioEffectCapture.new()
 var _tape := PackedVector2Array()      ## the master bus since the last `roll_tape`
@@ -32,6 +35,11 @@ func _all() -> void:
 	_master.buffer_length = 1.0
 	_song.buffer_length = 1.0
 	AudioServer.add_bus_effect(0, _master)
+	if _real:                  # record everything, let nothing out
+		var hush := AudioEffectAmplify.new()
+		hush.volume_db = -80.0
+		AudioServer.add_bus_effect(0, hush)
+		AudioServer.add_bus_effect(0, _out)
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Song"), _song)
 	await get_tree().process_frame
 	var args := OS.get_cmdline_user_args()
@@ -41,8 +49,12 @@ func _all() -> void:
 		args.remove_at(i + 1)
 		args.remove_at(i)
 	for n: String in ["events", "follow", "scenes", "menus"]:
+		if _real and n != "follow":
+			continue           # the others rebuild the buses, and with them the silence
 		if args.is_empty() or n in args:
 			await call(n)
+	if _real:
+		print("loudest sample let out: %.6f of 1" % _loudest)
 	var gone := AudioBank.shared().missing.keys()
 	say(gone.is_empty(), "every sound asked for exists %s" % [gone if gone else ""])
 	print("audio checks: %s   (nobody has listened to this)" % ("all ok" if bad == 0 else "%d FAILED" % bad))
@@ -91,6 +103,14 @@ func run(seconds: float, o: Orders = null, each := Callable()) -> void:
 
 
 func _listen() -> void:
+	if _real:
+		for v in _out.get_buffer(_out.get_frames_available()):
+			_loudest = maxf(_loudest, absf(v.x) + absf(v.y))
+			if _loudest > 0.002:
+				print("FAIL  sound got out of the loudspeakers, stopped")
+				get_tree().quit(1)
+				set_process(false)
+				return
 	var n := _master.get_frames_available()
 	if n > 0:
 		_tape.append_array(_master.get_buffer(n))
@@ -156,7 +176,15 @@ func cases() -> Dictionary:
 		"step": _steps(),
 		"shove": [{"dir": Vector2.RIGHT}], "shove_hit": [{"dir": Vector2.RIGHT, "n": 1}, {"dir": Vector2.RIGHT, "n": 3}], "shove_miss": [{"dir": Vector2.RIGHT}],
 		"thud": [{}], "throw": [{"to": Vector2(80, 0)}], "can_land": [{"g": "t"}, {"g": "g"}], "empty_hand": [{}],
-		"hurt": [{"hp": 1, "dir": Vector2.RIGHT}], "down": [{}],
+		"hurt": [{"hp": 1, "dir": Vector2.RIGHT}, {"hp": 3, "dir": Vector2.RIGHT, "soaked": true}, {"hp": 1, "dir": Vector2.RIGHT, "soaked": false}], "down": [{}],
+		"swing": _kinds(Items.WEAPON.keys(), {"dir": Vector2.RIGHT}), "swing_miss": [{"dir": Vector2.RIGHT, "kind": "mop"}],
+		"swing_hit": _kinds(Items.WEAPON.keys(), {"dir": Vector2.RIGHT, "n": 1, "weak": false}) + [{"dir": Vector2.RIGHT, "kind": "bat", "n": 2, "weak": true}],
+		"sick_hit": [{"n": 1, "dir": Vector2.RIGHT, "left": 0.5}, {"n": 1, "dir": Vector2.RIGHT, "left": 0.0}], "sick_down": [{"n": 1}],
+		"wear": _kinds(Items.WEAR.keys(), {"slot": "body"}), "unwear": _kinds(Items.WEAR.keys(), {"slot": "body"}), "gear_broken": [{"kind": "mop", "slot": "weapon"}, {"kind": "pad", "slot": "body"}],
+		"make_no": [{"why": "mats"}], "made": [{"id": "bandage"}, {"id": "board"}], "found": [{"id": "desk", "items": {"cloth": 2}}], "rummage": [{}],
+		"xp": [{"n": 3, "why": "search"}], "level": [{"level": 2, "points": 1}], "learned": [{"id": "arm", "n": 1}], "settled": [{}], "hungry": [{"empty": false}, {"empty": true}], "munch": [{}],
+		"heal_no": [{"why": "well"}], "ring": [{}], "ring_out": [{}], "plank_broken": [{"id": "base_e"}], "pried": [{"id": "base_e"}],
+		"mate_down": [{"who": "cen"}, {"who": "man"}], "mate_silent": [{"who": "cen"}], "mate_up": [{"who": "cen"}, {"who": "you"}], "mate_dead": [{"who": "man"}],
 		"grab": [{"kind": "speaker"}, {"kind": "cart"}, {"kind": "table"}], "release": [{"kind": "speaker", "wedge": ""}, {"kind": "cart", "wedge": ""}, {"kind": "table", "wedge": ""}, {"kind": "table", "wedge": "base_e"}],
 		"plug": [{"socket": "socket_a"}], "wedge": [{"door": "base_e"}], "turn": [{}], "no_room": [{}],
 		"wheel": [{"kind": "speaker", "g": "t"}, {"kind": "cart", "g": "c", "run": true}, {"kind": "cart", "g": "g", "run": false}], "scrape": [{}], "bump": [{}],
@@ -166,10 +194,9 @@ func cases() -> Dictionary:
 		"lamp_on": [{}], "lamp_off": [{}], "lamp_out": [{}], "cook": [{}], "meal_ready": [{}], "ate": [{"hot": true}, {"hot": false}],
 		"door": [{"id": "base_e", "open": true, "quiet": false, "kind": "slide"}], "door_shut": [{"id": "base_e", "quiet": false}, {"id": "base_e", "quiet": true}, {"id": "clinic_s", "quiet": false}, {"id": "coop_s", "quiet": false}],
 		"door_blocked": [{"id": "base_e"}], "locked": [{}], "knock": [{}], "unlatch": [{"id": "clinic_s"}], "unlock": [{"id": "coop_n"}],
-		"bang": [{"id": "base_e", "angry": true, "hp": 0.5, "kind": "slide"}], "door_crack": [{"id": "base_e", "left": 0.5}, {"id": "base_e", "left": 0.2}], "door_broken": [{"id": "base_e", "kind": "slide"}], "table_moved": [{"id": "table_1"}],
+		"bang": [{"id": "base_e", "angry": true, "hp": 0.5, "kind": "slide"}], "door_crack": [{"id": "base_e", "left": 0.5}, {"id": "base_e", "left": 0.2}], "door_broken": [{"id": "base_e", "kind": "slide"}, {"id": "gate", "kind": "gate"}], "table_moved": [{"id": "table_1"}],
 		"work": _works(), "work_stop": [{"kind": "eat"}],
-		"take": [{"kind": "battery"}, {"kind": "can"}, {"kind": "kit"}, {"kind": "crate"}], "put": [{"kind": "battery"}, {"kind": "can"}, {"kind": "kit"}, {"kind": "crate"}],
-		"load": [{"kind": "battery"}, {"kind": "crate"}], "full": [{}], "nothing": [{}], "pick_next": [{}], "brace": [{}],
+		"take": _kinds(things()), "put": _kinds(things()), "load": [{"kind": "battery"}, {"kind": "crate"}], "full": [{"why": "bag"}, {"why": "crate"}], "nothing": [{}], "pick_next": [{}], "brace": [{}],
 		"call": [{"home": false, "n": 1}, {"home": true, "n": 0}], "obey": [{"who": "cen", "what": "follow"}, {"who": "you", "what": "wait"}, {"who": "man", "what": "follow"}],
 		"arrive": [{"n": 1}], "turned": [{"n": 1, "to": Vector2.ZERO}], "spotted": [{"n": 1, "who": "player"}], "windup": [{"n": 1}], "lunge": [{"n": 1}], "tired": [{"n": 1}],
 		"mate_hurt": [{"who": "cen"}, {"who": "you"}, {"who": "man"}], "hidden": [{"who": "cen"}], "arrived": [{"who": "cen"}], "on_cart": [{"who": "man"}], "off_cart": [{"who": "man"}], "stumble": [{"who": "man"}],
@@ -181,10 +208,28 @@ func cases() -> Dictionary:
 	}
 
 
+static func things() -> Array:
+	## Everything a bag can hold, from the tables the simulation itself uses.
+	var all := {"battery": 1, "can": 1, "kit": 1, "crate": 1}
+	for k: String in Items.WEAR.keys() + Items.MATS + Items.FOOD.keys():
+		all[k] = 1
+	for id: String in Items.SPOTS:
+		for k: String in Items.SPOTS[id][2]:
+			all[k] = 1
+	for r: Dictionary in Items.RECIPES:
+		if not r.id in ["mend", "board"]:
+			all[r.id] = 1
+	return all.keys()
+
+
+static func _kinds(kinds: Array, more := {}) -> Array:
+	return kinds.map(func(k: String) -> Dictionary: return {"kind": k}.merged(more))
+
+
 func _heards() -> Array:
 	var all := []
 	for q: Array in [["step", "cen"], ["cart", "you"], ["shove", "cen"], ["put", "cen"], ["voice", "cen"], ["door", "you"], ["bang", "sick"], ["scratch", "sick"],
-			["crash", "base_e"], ["bump", "you"], ["song", "speaker"], ["horn", "horn"], ["knock", "you"], ["cook", "base"], ["growl", "sick"],
+			["crash", "base_e"], ["bump", "you"], ["song", "speaker"], ["horn", "horn"], ["knock", "you"], ["cook", "base"], ["growl", "sick"], ["fall", "sick"], ["crash", "gate"], ["hit", "player"], ["ring", "player"],
 			["step", "player"], ["run", "player"], ["roll", "player"], ["table", "player"], ["can", "player"]]:
 		all.append({"kind": q[0], "src": q[1], "loud": 10.0, "level": 6.0})
 	return all
@@ -199,7 +244,7 @@ func _steps() -> Array:
 
 
 func _works() -> Array:
-	return ["unlatch", "unlock", "board", "clinic_plug", "eat", "cold", "sleep", "breakfast", "bandage", "heal", "supplies"].map(func(k: String) -> Dictionary: return {"kind": k})
+	return ["unlatch", "unlock", "board", "clinic_plug", "eat", "cold", "sleep", "breakfast", "bandage", "heal", "supplies", "search", "make", "revive", "bread"].map(func(k: String) -> Dictionary: return {"kind": k})
 
 
 func _pairs() -> Dictionary:
@@ -215,6 +260,14 @@ func _pairs() -> Dictionary:
 		cue = {"e": "bang", "id": "x", "angry": false, "hp": 0.9, "kind": q[0]}
 		pairs["calm %s" % q[0]] = [0.0, [cue, {"e": "heard", "kind": "scratch", "loud": 2.5, "level": 1.0, "src": "sick"}], "gate_bang" if q[0] == "gate" else "scratch"]
 	pairs["seen in a storm, no wave left"] = [1.0, [{"e": "spotted", "n": 1, "who": "player"}, {"e": "heard", "kind": "growl", "loud": 8.5, "level": 0.0, "src": "sick"}], "growl"]
+	for q: Array in [["mop", "swing", "club"], ["bat", "swing_heavy", "club_metal"], ["spike", "swing_heavy", "club"], ["spear", "swing", "club"]]:
+		pairs["%s through the air" % q[0]] = [0.0, [{"e": "swing", "dir": Vector2.RIGHT, "kind": q[0]}], q[1]]
+		pairs["%s lands" % q[0]] = [0.0, [{"e": "swing_hit", "dir": Vector2.RIGHT, "kind": q[0], "n": 1, "weak": false}], q[2]]
+	pairs["a body on the floor"] = [0.0, [{"e": "sick_down", "n": 1}, {"e": "heard", "kind": "fall", "loud": 5.0, "level": 3.0, "src": "sick"}], "drop_body"]
+	pairs["the gate"] = [0.0, [{"e": "door_broken", "id": "gate", "kind": "gate"}, {"e": "heard", "kind": "crash", "loud": 15.0, "level": 4.0, "src": "gate"}], "gate_fall"]
+	pairs["another door"] = [0.0, [{"e": "door_broken", "id": "base_e", "kind": "slide"}, {"e": "heard", "kind": "crash", "loud": 15.0, "level": 4.0, "src": "base_e"}], "break_down"]
+	pairs["padding takes a bite"] = [0.0, [{"e": "hurt", "hp": 3, "dir": Vector2.RIGHT, "soaked": true}], "wear"]
+	pairs["one of ours"] = [0.0, [{"e": "mate_down", "who": "you"}], "mate_down"]
 	pairs["wet ground"] = [0.8, [{"e": "step", "who": "player", "g": "c", "run": false, "sneak": false}], "step_wet"]
 	pairs["wet ground, careful"] = [0.8, [{"e": "step", "who": "player", "g": "c", "run": false, "sneak": true}], "soft_wet"]
 	pairs["his steps in the rain"] = [0.8, [{"e": "step", "who": "you", "g": "c", "run": true, "sneak": false}, {"e": "heard", "kind": "step", "loud": 4.5, "level": 2.0, "src": "you"}], "step_wet"]
@@ -286,8 +339,64 @@ func events() -> void:
 		if not audio.voices.seen.has(q[2]):
 			wrong.append("%s: wanted %s, got %s" % [name, q[2], audio.voices.seen.keys()])
 	say(wrong.is_empty(), "%d cues followed by their wave each play the right sound %s" % [pairs.size(), wrong if wrong else ""])
+	var padded := {"e": "hurt", "pos": world.player.pos, "hp": 3, "dir": Vector2.RIGHT, "soaked": true}
+	audio.voices.seen.clear()
+	audio.consume([padded] as Array[Dictionary], world)
+	say(not audio.voices.seen.has("hurt"), "a bite the padding took is not heard as a wound: %s" % [audio.voices.seen.keys()])
+	_lasting(world, used)
+	var held := JSON.stringify(world.to_dict())
+	for kind: String in all:
+		for more: Dictionary in all[kind]:
+			audio.consume([{"e": kind, "pos": world.player.pos}.merged(more)] as Array[Dictionary], world)
+	var tick := world.tick_n
+	_ahead(world, 60)
+	world.tick_n = tick                    # that one is ours, see _ahead
+	say(JSON.stringify(world.to_dict()) == held, "the sound wrote nothing into the world (%d characters compared)" % held.length())
 	var never := AudioBank.shared().sounds.keys().filter(func(s: String) -> bool: return not used.has(s))
 	print("      sounds no event asks for (loops, breath, menus): ", ", ".join(never))
+
+
+func _lasting(world: World, used: Dictionary) -> void:
+	## What sounds for as long as the world says so: work in hand and an alarm can.
+	world.rain = 0.0
+	var wrong: Array[String] = []
+	for q: Array in [["search", "desk", "rummage"], ["make", "bandage", "craft"], ["make", "board", "hammer"], ["heal", "x", "bandage"], ["revive", "cen", "bandage"]]:
+		audio.bind(world)
+		world.events.clear()
+		Act.start_work(world, q[0], 9.0, q[1])
+		var n := 0
+		for i in 3:                    # each round is longer than one take of any of them
+			audio.voices._next.clear()
+			audio.voices.seen.clear()
+			audio.consume(world.events.duplicate(), world)
+			world.events.clear()
+			_ahead(world, 45)
+			n += 1 if audio.voices.seen.has(q[2]) else 0
+		used.merge(audio.voices.seen)
+		world.player.busy = ""
+		_ahead(world, 2)
+		if n < 3 or audio._busy != null or audio._toil != 0.0:
+			wrong.append("%s %s: %d of 3 rounds, %s" % [q[0], q[1], n, audio.voices.seen.keys()])
+	say(wrong.is_empty(), "work goes on sounding until it is done, and no longer %s" % [wrong if wrong else ""])
+	audio.bind(world)
+	var th := Items.spawn(world, "ring", world.player.pos + Vector2(40, 0))
+	th._ring = 8.0
+	audio.voices.seen.clear()
+	for i in 4:
+		audio.voices._next.clear()
+		_ahead(world, 30)              # 1.02 s
+	var rang: int = audio.voices.seen.get("ring", 0)
+	world.things.erase(th.id)
+	_ahead(world, 1)
+	var left := 0
+	for v in audio.voices._far:
+		left += 1 if v.sound == "ring" and v.p.playing and v.fall == 0.0 else 0
+	audio.voices.seen.clear()
+	audio.voices._next.clear()
+	_ahead(world, 60)
+	say(rang == 4 or rang == 5, "an alarm can rings %d times in four seconds" % rang)
+	say(left == 0 and not audio.voices.seen.has("ring") and audio._clock.is_empty(), "and stops when it has run down (%d voices left on)" % left)
+	used.ring = true
 
 
 func _ahead(world: World, frames: int) -> void:
@@ -307,10 +416,14 @@ func _elsewhere(kind: String, more: Dictionary) -> bool:
 	## Handled, but by something this quick pass cannot see: a wave of the player's own sound,
 	## a loop that follows the thing, or a cue that waits for its wave.
 	if kind == "heard":
-		return more.src == "player" or more.kind in ["song", "horn", "cook", "cart"]
+		return more.src in ["player", "gate"] or more.kind in ["song", "horn", "cook", "cart"]
 	if kind == "noise":
 		return more.kind == "step"
 	match kind:
+		"door_broken":
+			return more.kind != "gate"         # the crash wave is played
+		"sick_hit":
+			return more.left <= 0.0            # it falls, and that is heard
 		"door_shut":
 			return more.id == "coop_s"         # the shutter's own sound ends in the thump
 		"release":
@@ -398,7 +511,17 @@ func _stretch(name: String, o: Orders, seconds: float) -> void:
 	for v in _errors:
 		worst = maxf(worst, absf(v))
 		mean += v / _errors.size()
-	say(absf(mean) < TOLERANCE and worst < TOLERANCE + 0.02, "%-16s mean %+6.1f ms, worst single frame %5.1f ms, playhead %.2f s" % [name, mean * 1000.0, worst * 1000.0, w.speaker().song])
+	_judge(absf(mean) < TOLERANCE and worst < TOLERANCE + 0.02, "%-16s mean %+6.1f ms, worst single frame %5.1f ms, playhead %.2f s" % [name, mean * 1000.0, worst * 1000.0, w.speaker().song])
+
+
+func _judge(good: bool, what: String) -> void:
+	## The stand-in driver mixes 93 ms at a time and its clock runs slow, so its timing says
+	## nothing about a sound card. Judged only on a real one:
+	##   sbx.py main -- --display-driver headless --audio-driver WASAPI -s res://tests/audio_check.gd ++ follow
+	if _real:
+		say(good, what)
+	else:
+		print("--    %s  (not judged: stand-in driver)" % what)
 
 
 func _level(a: PackedFloat32Array, seconds: float) -> float:
@@ -424,7 +547,7 @@ func _correlate() -> void:
 		var c: int = m[1] - LEN * STEP / 2
 		var r0 := int(m[2] * SR) - LEN * STEP / 2
 		if c < 0 or c + LEN * STEP >= _song_tape.size() or r0 - FAR * STEP < 0:
-			say(false, "%s: not enough tape" % m[0])
+			_judge(false, "%s: not enough tape" % m[0])
 			continue
 		var x := PackedFloat32Array()
 		var ex := 0.0
@@ -446,7 +569,7 @@ func _correlate() -> void:
 				best = q
 				lag = l
 		var ms := lag * STEP / SR * 1000.0
-		say(best > 0.6 and absf(ms) < TOLERANCE * 1000.0, "%-16s found in the recording %+5.1f ms from the playhead (match %.2f)" % [m[0], ms, best])
+		_judge(best > 0.6 and absf(ms) < TOLERANCE * 1000.0, "%-16s found in the recording %+5.1f ms from the playhead (match %.2f)" % [m[0], ms, best])
 
 
 # --------------------------------------------------------------------------
@@ -471,10 +594,11 @@ func scenes() -> void:
 	await run(0.5)
 	Story._start_siren(w)
 	roll_tape()
-	await run(9.0)
+	await run(10.0)
 	report("siren", -50.0)
+	# the gate falls with the lights and somebody calls on the radio; the quiet comes after both
 	var before := rms(_tape, int(4.0 * SR), int(5.8 * SR))
-	var after := rms(_tape, int(7.3 * SR), int(8.3 * SR))
+	var after := rms(_tape, int(8.7 * SR), int(9.7 * SR))
 	say(after < before - 5.0, "after the blackout the mix falls from %.1f to %.1f dB" % [before, after])
 	# night near a crowd at the clinic, then the storm
 	bind(Scenes.night(3, "b", false, 25.0))

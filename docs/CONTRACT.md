@@ -53,6 +53,8 @@ view.consume(ev, world);      hud.consume(ev, world, view);  audio.consume(ev, w
 view.frame(world, acc / Tune.DT, dt);  hud.frame(world, view, dt);  audio.frame(world, view, dt)
 ```
 
+`main.gd` runs up to 6 times faster while `hurry` is held and `Story.calm(world)` says nothing can happen; `hud.hurried` is set meanwhile. `main.recent` keeps the last frame's events for tests.
+
 The simulation runs at 60 Hz, the display at up to 144 Hz: draw at `lerp(x._prev, x.pos, alpha)`.
 
 ### Interfaces to implement (exact names)
@@ -105,13 +107,18 @@ static var dir := "user://saves"
 static func write(slot: String, w: World) -> String            # "" or a reason
 static func read(slot: String) -> Dictionary                   # {ok, world, why, from_backup, info}
 static func list() -> Array[Dictionary]                        # {slot, ok, why, saved_at, phase, clock, seed, home}
+static func write_later(slot: String, w: World) -> void        # state is taken now, the disk work runs on a thread
+static func finished() -> Array[Dictionary]                    # {slot, why} of background saves that ended since the last call
+static func settle() -> void                                   # wait for all of them (quitting, loading)
+static func new_run() -> void                                  # crisis/dawn/quick move aside to last_*
 ```
 
 Autoload `Settings` (core): `num(key) -> float`, `on(key) -> bool`, `put(key, value)`, `signal changed`, `label(action) -> String`
 (short name of the current binding, e.g. `E`, `左鍵`, `空白鍵`), `rebind(action, event) -> String` (name of an action it took the key from, or ""),
 `reset_keys()`. Keys: `toggle_grab toggle_run toggle_sneak shake flash captions sound_icons fullscreen vol_master vol_music vol_sfx vol_ambient vol_voice`.
-Actions: `move_up move_down move_left move_right run sneak use shove throw call remote volume_up volume_down rotate next_target drop book pause dev_overlay quick_save`.
-Defaults: WASD, Shift, Ctrl, E, LMB, RMB, Q, Space, wheel, R, F, G, Tab, Esc, F3, F5.
+Actions: `move_up move_down move_left move_right run sneak use strike shove throw heal bag call remote volume_up volume_down rotate next_target drop book hurry pause dev_overlay quick_save`.
+Defaults: WASD, Shift, Ctrl, E, LMB (strike: swings the weapon, shoves with bare hands), V (always shove), RMB, H, B, Q, Space, wheel, R, F, G, Tab, T, Esc, F3, F5.
+`toggle_grab` is on as shipped: a tap on E takes hold of the speaker, cart or a table and another tap lets go.
 
 Autoload `Art` (lead): `Art.props` = `data/props.json`, `Art.anims` = `data/anims.json`, plus `Art.extras`, `Art.portraits` when those files exist.
 
@@ -128,17 +135,21 @@ Units are pixels of the 1408x800 campus painting, 16 px = 1 tile, y grows downwa
 `battery_at(place)`, `held(kind)`, `sees(a, b, crouched)` (sight line; glass is clear), `is_set(flag)`, `home_mates()`.
 
 Common body fields: `pos _prev vel face mode t walked`. `walked` = distance covered, use it to step walk cycles (about 5 px per frame walking, 7 running).
-- `player` (Player): `hp`/3, `stamina`, `stamina_max` (falls when tired; hot food restores it), `sneak running iframe shove_t throw_t hurt_t`, `hands` (thing ids, max 2),
+- `player` (Player): `hp`/3, `stamina`, `stamina_max` (falls when tired; hot food restores it), `sneak running iframe shove_t swing_t throw_t hurt_t`, `bag` (ids of what is carried, newest last; `Items.used(w)` of `Items.slots(w)` slots),
+  `gear {weapon, body, back}` (ids or ""), `food`, `xp level points skill{body, arm, hand, calm}` (these mean something only once `Items.open(w)`),
   `grab` (thing id being pushed), `brace` (door held shut), `busy busy_t busy_need` (timed action), `_shove_dir`.
-- `mates[id]` (Mate): modes `stay care work scene follow lean wait home seat flee hide ride push`; `lame`, `ankle` 0..1, `pack` 0..1, `crouch`, `last_place` (zone id), `last_clock`, `last_note`.
+- `mates[id]` (Mate): modes `stay care work scene follow lean wait home seat flee hide ride push down dead`; `hp`/3, `bleed` (seconds left while `down`), `known_dead` (the player has seen it; before that they are only missing), `lame`, `ankle` 0..1, `pack` 0..1, `crouch`, `last_place` (zone id), `last_clock`, `last_note`.
   `door` = walks to a base door, opens it for whoever is coming, shuts it again. `ride` = sitting on the cart (draw on it). `hide` = crouched out of the infected's reach. `flags.roll_who` = id answering the roll right now (raise a hand).
 - `sick[]` (Sick): `n`, `look` 0-5 (sheet `sick_c<look>.png`), `delay` > 0 = not in the scene yet, modes `enter idle drift shelter alert seek gather search chase windup lunge recover stagger bang` (`shelter` = walking under a roof out of the rain or, at dawn, the sun),
   `goal heat mem ear seen notice` (0..1 suspicion) for overlays. The view must hide infected the player cannot make out (fade, not pop): ask `w.shows(s)`, which also covers shadows on the glass while the base lamp is on.
+  `hp` out of `Tune.SICK_HP`. A dead one moves from `sick[]` to `fallen[]` and stays where it fell. `group` `service field lane corridor courtyard street` = where it comes in after the gate breaks.
 - `crowd[]` (Passer, afternoon only): `look` 0-5 (`crowd_c<look>.png`), `mode` `idle stand leave`, `gone`.
-- `things{}` (Thing): `kind` `speaker cart table battery can kit crate`, `at` ("" on the ground, else carried or installed: not drawn on the ground),
+- `things{}` (Thing): `kind` `speaker cart table battery can kit crate`, weapons `mop bat spike spear`, worn `sleeve pad pack`, `bandage ring bread`, materials `cloth tape wood scrap` (`n` = how many in the pile), `hp` = wear left, `at` ("" on the ground, else carried or installed: not drawn on the ground),
   cart: `head` (radians, sprites `cart0..15`, 0 = right), `rider`, `cargo`; table: `v` 0 wide / 1 deep; can in flight: `_fly_t >= 0`, `_fly_from`, `_fly_to`, `_fly_len`;
   speaker: `socket` (`socket_a`, `socket_b`, ""), `playing`, `song` (playhead s), `vol` 0-2; battery: `charge` (30 = full).
-- `doors{}` (Door): `slide` 0 shut..1 open, `open latched broken hp`, `_hp_max _rect _axis` (h = in a horizontal wall) `_kind` (slide metal shutter gate) `_shake` 0..1.
+- `doors{}` (Door): `slide` 0 shut..1 open, `open latched broken hp`, `_hp_max _rect _axis` (h = in a horizontal wall) `_kind` (slide metal shutter gate) `_shake` 0..1, `plank` > 0 = boarded up: `Reach.barred(w, d)` is true, `Gear.swing` refuses to open it and people do not plan a way through. Taken down from inside with `pry`.
+- `Reach.list` is sorted: the first entry is what E does. The order that matters: somebody on the ground, then 小滿 beside the empty cart (`board`), then the cart itself. `game/tests/sim_rules.gd` holds these rules.
+- `Items` holds weapons, armour, recipes, skills and search spots. Search spots appear in `Reach.list` as `s_<id>`, only from where somebody could stand and see them (`Items.in_front`). Hunger, experience and making open through `Items.settle(w)`, once both classroom doors are shut on the first night.
 - Useful flags: `place` ("a" stage / "b" courtyard), `tested`, `slots_used`, `did_clear did_cen did_power`, `closing`, `clinic_lamp base_lamp cooking cook_t meal_ready meal_done`,
   `rolling rolled roll_who ate breakfast_from has_key plan home_ids horn horn_t goal_done ending down_place down_clock`,
   `resting` = the player has lain down on the mat and main.gd runs up to 12 ticks per frame until dawn, danger, or a key press. Draw them lying or sitting.
@@ -183,6 +194,20 @@ Common body fields: `pos _prev vel face mode t walked`. `walked` = distance cove
 | `roll_start` `roll_name` `roll_end` `plan_set` `horn` `bandaged` `supplies` `sleep_no` | who, here / n / what / place / why | |
 | `panel` | name: duty clue breakfast plan intercom recap; who, delay | open this panel |
 | `save` | slot | main writes a save now |
+| `loaded` | slot, why | sent by main after loading; why "" = it worked |
+| `swing` `swing_miss` | dir, kind | a weapon starts its swing / met nothing |
+| `swing_hit` | dir, kind, n, weak | it connected; weak = out of breath |
+| `sick_hit` `sick_down` | n, dir, left 0..1 / n | one was wounded / fell for good |
+| `wear` `unwear` `gear_broken` | kind, slot | |
+| `mate_down` `mate_up` `mate_silent` `mate_dead` | who | fell / was helped up / stopped answering out of sight / the player has seen the body |
+| `found` `rummage` | id, items / | a cupboard was searched / hands going through it |
+| `made` `make_no` `heal_no` | id / why | |
+| `settled` | | hunger, searching and making begin |
+| `hungry` `munch` | empty / | |
+| `xp` `level` `learned` | n, why / level, points / id, n | |
+| `ring` `ring_out` | | the alarm can goes off / runs down |
+| `plank_broken` `pried` | id | boards on a door gave way / were taken down |
+| `visitor_left` | | one of the afternoon crowd has gone home |
 
 ## 6. Look
 

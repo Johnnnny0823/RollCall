@@ -7,6 +7,18 @@ const FRAME := Vector2(32, 42)
 const FEET := Vector2(16, 38)
 ## Pixels of ground covered by one frame of each cycle.
 const STRIDE := {"walk": 4.5, "run": 6.0, "sneak": 3.5, "push": 5.0, "limp": 4.5, "carry": 4.5}
+const LOW := 12                     ## px by which somebody on the ground sorts further back
+## Where the hand with the weapon is in each frame, from the feet: seen from the front (from
+## behind it is the same on the other side), and from the side.
+const FIST := {
+	"walk": [[[-7, -8], [-7, -8], [-7, -10], [-7, -10], [-7, -10], [-7, -10], [-7, -10], [-7, -9]], [[-5, -9], [-4, -9], [-1, -10], [1, -10], [2, -9], [1, -9], [0, -10], [-3, -10]]],
+	"run": [[[-7, -7], [-7, -8], [-7, -10], [-7, -10], [-7, -10], [-7, -10], [-7, -10], [-7, -8]], [[-7, -10], [-5, -10], [0, -11], [8, -11], [9, -10], [6, -10], [0, -11], [-5, -11]]],
+	"idle": [[[-7, -10], [-7, -9], [-7, -9], [-7, -10]], [[-1, -10], [-1, -9], [-1, -9], [-1, -10]]],
+	"sneak": [[[-5, -9]], [[3, -10]]],
+	"any": [[[-7, -9]], [[1, -10]]],
+}
+## How a weapon is carried: its angle from the front, where up is -PI / 2, and from the side.
+const SLOPE := {"mop": [-1.96, -0.60], "bat": [-2.05, -0.72], "spike": [-2.05, -0.72], "spear": [-1.86, -0.34]}
 
 
 class Actor:
@@ -17,6 +29,7 @@ class Actor:
 	var mirror: Sprite2D
 	var spot: Sprite2D
 	var hold: Sprite2D              ## what they carry
+	var fist: Sprite2D              ## the weapon in the player's hand
 	var casts: Array[Sprite2D] = []
 	var at := Vector2.ZERO          ## feet, as drawn
 	var anim := ""
@@ -40,6 +53,8 @@ class Actor:
 	var beat := 0.0
 	var hit_t := 9.0                ## since their fists last landed
 	var lie := 0.0
+	var low := 0                    ## LOW while on the ground
+	var shine := 0.0                ## extra light, for whoever has to be found in the dark
 	var veil := 0.0                 ## how far they are hidden by furniture
 	var tick := 0
 	var fx := Color(0, 0, 0, 0)
@@ -61,6 +76,7 @@ var _mat_sick: ShaderMaterial
 var _mat_mover: ShaderMaterial
 var _mat_friend: ShaderMaterial
 var _tells: Array[Sprite2D] = []
+var _calls: Array[Sprite2D] = []    ## outlines of companions who are down
 var _tick := 0
 var _t := 0.0
 var _dt := 0.0
@@ -79,14 +95,15 @@ func _init(a: StageArt, l: StageLight, s: StageSet, layers: Dictionary) -> void:
 	_mat_mover = l.feed(StageSet.material("body_mover", {"sun_mode": 1}), lit)
 	_mat_friend = l.feed(StageSet.material("body_mover", {"sun_mode": 1, "mark": 0.875}), lit)
 	var red := StageSet.material("edge", {"ink": Color(1.0, 0.36, 0.26)})
-	for i in 3:
+	var warm := StageSet.material("edge", {"ink": Color(1.0, 0.80, 0.46)})
+	for i in 6:
 		var e := Sprite2D.new()
 		e.centered = false
 		e.region_enabled = true
-		e.material = red
+		e.material = red if i < 3 else warm
 		e.visible = false
 		_stage.add_child(e)
-		_tells.append(e)
+		(_tells if i < 3 else _calls).append(e)
 
 
 func reset() -> void:
@@ -96,8 +113,9 @@ func reset() -> void:
 
 
 func _free(a: Actor) -> void:
-	for n: Node in [a.node, a.mirror, a.spot, a.hold]:
-		n.queue_free()
+	for n: Node in [a.node, a.mirror, a.spot, a.hold, a.fist]:
+		if n != null:
+			n.queue_free()
 	for c in a.casts:
 		c.queue_free()
 
@@ -117,6 +135,11 @@ func _actor(b: Body, kind: String, skin: String) -> Actor:
 		a.hold = Sprite2D.new()
 		a.hold.visible = false
 		_stage.add_child(a.hold)
+		if kind == "player":
+			a.fist = Sprite2D.new()
+			a.fist.visible = false
+			a.fist.material = _mat_mover
+			_stage.add_child(a.fist)
 		for i in 2:
 			a.casts.append(_set.shadow_sprite())
 		a.walked = b.walked
@@ -155,6 +178,8 @@ func frame(w: World, alpha: float, dt: float, seen: Rect2) -> void:
 	for s in w.sick:
 		if s.delay <= 0.0:
 			_sick(w, s, alpha)
+	for s in w.fallen:
+		_fallen(s, alpha)
 	for q in w.crowd:
 		if not q.gone:
 			_passer(w, q, alpha)
@@ -218,8 +243,9 @@ func _play(a: Actor, anim: String, frame_n: int, lift := 0.0, sort := 0.0) -> vo
 	var flip := a.left and (dir == 2 or int(def.dirs) == 1)
 	var foot := a.at.round()
 	var off := -FEET + a.jolt.round() - Vector2(0, roundf(lift))
-	var film: bool = _light.env.film > 0.0 and lift < 2.0
-	var now := [cell, flip, foot, off, sort, a.squash, a.clear, a.flash, a.flat, a.tell, film, _set.lamps]
+	off.y += a.low
+	var film: bool = _light.env.film > 0.0 and lift < 2.0 and a.low == 0
+	var now := [cell, flip, foot, off, sort, a.squash, a.clear, a.flash, a.flat, a.tell, film, _set.lamps, a.shine]
 	if now == a.drawn:
 		return                 # most people stand on the same texel for several frames
 	a.drawn = now
@@ -229,11 +255,11 @@ func _play(a: Actor, anim: String, frame_n: int, lift := 0.0, sort := 0.0) -> vo
 	a.mirror.visible = film
 	s.frame_coords = cell
 	s.flip_h = flip
-	s.position = foot + Vector2(0, sort)
+	s.position = foot + Vector2(0, sort - a.low)
 	s.offset = off
 	s.scale = Vector2(1.0 + a.squash * 0.10, 1.0 - a.squash * 0.16)
 	s.modulate.a = a.clear
-	var fx := Color(a.flash, a.flat, a.tell, 0.0)
+	var fx := Color(a.flash, a.flat, a.tell, a.shine)
 	if fx != a.fx:
 		a.fx = fx
 		s.set_instance_shader_parameter("fx", fx)
@@ -244,6 +270,8 @@ func _play(a: Actor, anim: String, frame_n: int, lift := 0.0, sort := 0.0) -> vo
 		a.way = way
 		s.set_instance_shader_parameter("lamp_way", Color(way.x, way.y, 0.0, 0.0))
 	a.spot.position = foot + Vector2(0, -1)
+	a.spot.texture = _art.oval(18, 7, 0.40) if a.low == 0 else _art.oval(30, 11, 0.40)
+	a.spot.offset = Vector2(-9, -3) if a.low == 0 else Vector2(-15, -11)
 	a.spot.modulate.a = a.clear
 	if a.mirror.visible:
 		a.mirror.frame_coords = cell
@@ -251,7 +279,7 @@ func _play(a: Actor, anim: String, frame_n: int, lift := 0.0, sort := 0.0) -> vo
 		a.mirror.position = foot
 		a.mirror.offset = off
 		a.mirror.modulate.a = a.clear
-	_set.throw_shadows(a.casts, s, foot, 34.0, false, a.clear * (1.0 - a.flat))
+	_set.throw_shadows(a.casts, s, foot, 34.0, false, a.clear * (1.0 - a.flat) if a.low == 0 else 0.0)
 
 
 func _lamp_side(foot: Vector2) -> Vector2:
@@ -297,6 +325,12 @@ func _player(w: World, alpha: float) -> void:
 		_play(a, "sit", 0)
 	elif p.hurt_t > 0.0:
 		_play(a, "hurt", 0 if p.hurt_t > 0.13 else 1)
+	elif p.swing_t > 0.0:
+		# both hands on it: back, through, and slowly home
+		_turn(a, p._shove_dir)
+		var e := _swung(w, 1.0)
+		var m := _weapon(w)
+		_play(a, "shove", 1 if e < m.land * 0.62 else (2 if e < m.land + 0.12 else (3 if e < m.time - 0.10 else 0)))
 	elif p.shove_t > 0.0:
 		var e := Tune.SHOVE_TIME - p.shove_t
 		_play(a, "shove", 1 if e < 0.05 else (2 if e < 0.18 else (3 if e < 0.27 else 0)))
@@ -308,7 +342,7 @@ func _player(w: World, alpha: float) -> void:
 	elif p.brace != "":
 		_play(a, "push", 0)
 	elif p.busy != "":
-		if p.busy in ["eat", "cold", "breakfast", "sleep"]:
+		if p.busy in ["eat", "cold", "breakfast", "sleep", "bread"]:
 			_play(a, "sit", _loop(a, 3.0))
 		else:
 			_play(a, "work", _loop(a, 7.0))
@@ -321,10 +355,17 @@ func _player(w: World, alpha: float) -> void:
 	else:
 		_play(a, "idle", _loop(a, 3.2))
 	_carry(a, load, _mat_mover)
+	_wield(w, a, alpha)
 
 
 func _load(w: World) -> String:
-	for k: String in ["crate", "battery", "kit", "can"]:
+	## The crate takes both arms. Anything else is only in the hands while no weapon is; then
+	## it stays in the bag.
+	if w.held("crate") != null:
+		return "crate"
+	if Act.armed(w) != null:
+		return ""
+	for k: String in ["battery", "kit", "ring", "can"]:
 		if w.held(k) != null:
 			return k
 	return ""
@@ -335,7 +376,7 @@ func _carry(a: Actor, what: String, m: Material) -> void:
 	s.visible = what != "" and a.node.visible and a.anim in ["idle", "walk", "run", "sneak", "carry", "work"]
 	if not s.visible:
 		return
-	_art.dress(s, "bread_crate" if what == "crate" else what)
+	_art.dress(s, {"crate": "bread_crate", "ring": "thing_ring"}.get(what, what))
 	s.material = m
 	var side := -1.0 if a.left else 1.0
 	var big := what in ["crate", "battery"]
@@ -346,6 +387,72 @@ func _carry(a: Actor, what: String, m: Material) -> void:
 	s.position = a.node.position + Vector2(0, -0.05 if behind else 0.05)
 	s.offset += at + Vector2(0, -(int(a.cycle) % 4) / 2)
 	s.scale = Vector2.ONE
+
+
+static func _weapon(w: World) -> Dictionary:
+	## A stick that broke on the last blow leaves the arms to finish the move without it.
+	var th := Act.armed(w)
+	return Items.WEAPON.get(th.kind if th != null else "mop")
+
+
+static func _swung(w: World, alpha: float) -> float:
+	## Seconds since the swing began.
+	return _weapon(w).time - w.player.swing_t + (alpha - 1.0) * Tune.DT
+
+
+static func turned(dir: Vector2) -> float:
+	## Which way round a swing goes: over the shoulder and down for the picture's right and
+	## left, from the right hand across for the other two.
+	return -1.0 if absf(dir.x) > absf(dir.y) and dir.x > 0.0 else 1.0
+
+
+func _wield(w: World, a: Actor, alpha: float) -> void:
+	## The weapon in the fist. Its node stands where the feet are, so that it is lit and sorted
+	## like the body; the offset brings the grip to the hand and undoes the turn.
+	var p := w.player
+	var th := Act.armed(w)
+	var s := a.fist
+	s.visible = th != null and a.node.visible and p.hp > 0 and p.grab == "" and p.brace == "" and p.busy == "" and a.lie <= 0.0 and not w.is_set("resting")
+	if not s.visible:
+		return
+	var side := a.dir == 2
+	var hands: Array = FIST.get(a.anim, FIST.any)[1 if side else 0]
+	var at: Array = hands[a.node.frame_coords.x % hands.size()]
+	var grip := Vector2(at[0], at[1])
+	var angle: float = SLOPE[th.kind][1 if side else 0]
+	if a.dir == 1 or side and a.left:       # seen from behind, or facing left: the mirror image
+		grip.x = -grip.x
+		angle = PI - angle
+	if p.swing_t > 0.0:
+		var e := _swung(w, alpha)
+		var m: Dictionary = Items.WEAPON[th.kind]
+		var d := p._shove_dir
+		var turn := 0.0
+		var arms := 0.0                 # how far they are stretched
+		var back: float = m.land * 0.62
+		var past: float = m.land + 0.05
+		if th.kind == "spear":
+			arms = lerpf(0.6, -0.4, clampf(e / back, 0.0, 1.0)) if e < back else lerpf(-0.4, 1.6, clampf((e - back) / (m.land - back), 0.0, 1.0))
+		elif e < back:
+			var k := sin(clampf(e / back, 0.0, 1.0) * PI * 0.5)
+			turn = lerpf(1.0, 2.15, k)
+			arms = lerpf(0.6, 0.2, k)
+		else:
+			var k := clampf((e - back) / (past - back), 0.0, 1.0)
+			turn = lerpf(2.15, -1.2, k)
+			arms = lerpf(0.2, 1.0, minf(1.0, k * 1.6))
+		var out := Vector2(0, -12 if side else (-13 if a.dir == 1 else -10)) + d * Vector2(9, 8 if th.kind == "spear" else 4) * arms
+		var home := maxf(1.0 - e / 0.06, smoothstep(m.time - 0.14, m.time, e))      # out of the way it is carried, and back
+		angle = lerp_angle(d.angle() + turn * turned(d), angle, home)
+		grip = out.lerp(grip, home)
+	grip = grip.round()
+	_art.dress(s, "held_" + th.kind)
+	var flip := -1.0 if cos(angle) < 0.0 else 1.0        # its bright side stays up
+	var un := grip.rotated(-angle)
+	s.offset += Vector2(un.x, un.y * flip)
+	s.rotation = angle
+	s.scale = Vector2(1.0, flip)
+	s.position = a.node.position + Vector2(0, -0.05 if a.dir == 1 else 0.05)
 
 
 # --------------------------------------------------------------------------
@@ -361,8 +468,16 @@ func _mate(w: World, m: Mate, alpha: float) -> void:
 	elif (_tick + m.id.hash()) % 7 == 0:
 		a.want = 1.0 if m.pos.distance_to(w.player.pos) < 40.0 or w.sees(w.player.pos, m.pos, false) else 0.0
 	a.clear = move_toward(a.clear, a.want, _dt * 4.0)
+	if not m.up():
+		_down(m, a)
+		return
+	a.low = 0
+	a.shine = 0.0
+	a.flat = 0.0
 	_turn(a, m.face)
-	if a.act == "shove" and a.act_t < 0.34:
+	if a.act == "rise" and a.act_t < 0.4 and not going:
+		_play(a, "sneak", 1)
+	elif a.act == "shove" and a.act_t < 0.34:
 		_turn(a, a.act_dir)
 		_play(a, "shove", 1 if a.act_t < 0.03 else (2 if a.act_t < 0.18 else 3))
 	elif m.mode == "ride":
@@ -381,7 +496,7 @@ func _mate(w: World, m: Mate, alpha: float) -> void:
 	elif m.mode == "seat":
 		_turn(a, Vector2.UP if w.phase == "dawn" and not w.is_set("rolled") else Vector2.DOWN)
 		_play(a, "sit", _loop(a, 1.2))
-	elif m.mode == "work" or m.mode == "care" and _needs_care(w, m):
+	elif m.mode in ["work", "tend"] or m.mode == "care" and _needs_care(w, m):
 		_play(a, "work", _loop(a, 6.0))
 	elif m.crouch or m.mode == "hide":
 		_play(a, "sneak", 1)
@@ -393,6 +508,22 @@ func _mate(w: World, m: Mate, alpha: float) -> void:
 	else:
 		_play(a, "idle", _loop(a, 3.0))
 	a.node.material = _mat_mover if with_player else (_mat_friend if a.clear > 0.99 else _mat_human)
+
+
+func _down(m: Mate, a: Actor) -> void:
+	## On the ground and breathing, shorter as it runs out; or not breathing any more.
+	var gone := m.mode == "dead"
+	a.left = m.face.x < 0.0
+	a.node.material = _mat_friend if a.clear > 0.99 else _mat_human
+	if a.act == "fall" and a.act_t < 0.14:
+		a.low = 0
+		_play(a, "hurt", 0)
+		return
+	a.low = LOW
+	a.flat = move_toward(a.flat, 0.20 if gone else 0.0, _dt * 0.4)
+	a.shine = move_toward(a.shine, 0.0 if gone else 0.16, _dt * 0.4)
+	var pace := 1.5 if m.bleed < 25.0 else 2.6
+	_play(a, "down", 1 if gone or fposmod(_t, pace) > pace * 0.42 else 0)
 
 
 static func _needs_care(w: World, m: Mate) -> bool:
@@ -410,7 +541,7 @@ func ghosts(w: World, m: ShaderMaterial, corner: Vector2) -> void:
 			at.append(Vector4.ZERO)
 			cell.append(Vector2.ZERO)
 			continue
-		var along: bool = id == "player" or (w.mates[id] as Mate).mode in ["follow", "lean", "push", "ride"]
+		var along: bool = id == "player" or (w.mates[id] as Mate).mode in ["follow", "lean", "push", "ride", "down"]
 		a.veil = move_toward(a.veil, 1.0 if along and a.node.visible and _set.hides(a.at) else 0.0, _dt * 7.0)
 		var p := a.node.position + a.node.offset - corner
 		at.append(Vector4(roundf(p.x), roundf(p.y), a.veil, 1.0 if a.node.flip_h else 0.0))
@@ -474,6 +605,23 @@ func _sick(w: World, s: Sick, alpha: float) -> void:
 				_play(a, "idle", _loop(a, 3.4) + s.n)
 
 
+func _fallen(s: Sick, alpha: float) -> void:
+	## Put down for good. They fall away from the blow, stay there, and sink into the dark.
+	var a := _actor(s, "sick", "sick_c%d" % (s.look % 6))
+	_step(a, s, alpha)
+	a.want = 1.0
+	a.clear = move_toward(a.clear, 1.0, _dt * 6.0)
+	a.tell = 0.0
+	if a.act == "fall" and a.act_t < 0.12:
+		_turn(a, s.face)
+		_play(a, "stagger", 1)
+		return
+	a.left = s.face.x < 0.0
+	a.low = LOW
+	a.flat = move_toward(a.flat, 0.26, _dt * 0.6)
+	_play(a, "down", 0 if a.act == "fall" and a.act_t < 0.22 else 1, 3.0 if a.act == "fall" and a.act_t < 0.17 else 0.0)
+
+
 func _look(w: World, s: Sick, a: Actor) -> void:
 	## Fades instead of popping. On the glass, with the lamp lit behind the player, only an
 	## outline shows. The street is seen through the bars of the gate.
@@ -496,19 +644,31 @@ func _show_tells(w: World) -> void:
 		if i < _tells.size() and s.mode == "windup" and actors.has(s.id):
 			var a: Actor = actors[s.id]
 			if a.node.visible and a.clear > 0.5:
-				var r := Rect2(Vector2(a.node.frame_coords) * FRAME, FRAME)
-				var e := _tells[i]
-				e.visible = true
-				e.texture = a.node.texture
-				e.region_rect = r.grow(1.0)
-				e.offset = a.node.offset - Vector2.ONE
-				e.flip_h = a.node.flip_h
-				e.position = a.node.position + Vector2(0, 0.2)
-				e.set_instance_shader_parameter("region", Color(r.position.x, r.position.y, r.size.x, r.size.y))
+				_ring(_tells[i], a)
 				i += 1
 	while i < _tells.size():
 		_tells[i].visible = false
 		i += 1
+	i = 0
+	for m: Mate in w.mates.values():       # whoever can still be helped up
+		var e := _calls[i]
+		i += 1
+		var a: Actor = actors.get(m.id)
+		e.visible = false
+		if m.mode == "down" and a != null and a.node.visible and a.low > 0:
+			_ring(e, a)
+			e.modulate.a = 0.42 + 0.34 * sin(_t * (6.4 if m.bleed < 25.0 else 3.2))
+
+
+func _ring(e: Sprite2D, a: Actor) -> void:
+	var r := Rect2(Vector2(a.node.frame_coords) * FRAME, FRAME)
+	e.visible = true
+	e.texture = a.node.texture
+	e.region_rect = r.grow(1.0)
+	e.offset = a.node.offset - Vector2.ONE
+	e.flip_h = a.node.flip_h
+	e.position = a.node.position + Vector2(0, 0.2)
+	e.set_instance_shader_parameter("region", Color(r.position.x, r.position.y, r.size.x, r.size.y))
 
 
 # --------------------------------------------------------------------------
@@ -563,8 +723,20 @@ func event(e: Dictionary, w: World) -> void:
 		"hurt":
 			var a: Actor = actors.get("player")
 			if a != null:
-				a.flash = 1.0
+				a.flash = 0.4 if e.get("soaked", false) else 1.0
 				a.squash = 0.8
+		"sick_hit":
+			var a: Actor = actors.get("sick_%d" % int(e.n))
+			if a != null:
+				a.flash = 0.55 * Settings.num("flash")
+				a.squash = 1.0
+				a.jolt = e.dir * 5.0
+		"sick_down":
+			_perform("sick_%d" % int(e.n), "fall")
+		"mate_down":
+			_perform(e.who, "fall")
+		"mate_up":
+			_perform(e.who, "rise")
 		"mate_hurt":
 			var a: Actor = actors.get(e.who)
 			if a != null:
@@ -584,6 +756,13 @@ func event(e: Dictionary, w: World) -> void:
 			var a: Actor = actors.get("sick_%d" % int(e.n))
 			if a != null:
 				a.squash = 0.6
+
+
+func _perform(id: String, act: String) -> void:
+	var a: Actor = actors.get(id)
+	if a != null:
+		a.act = act
+		a.act_t = 0.0
 
 
 func _struck(w: World, at: Vector2, reach: float, power: float, dir: Vector2) -> void:
