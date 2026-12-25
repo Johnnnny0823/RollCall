@@ -1,6 +1,6 @@
-// Shared by every stage shader. World units are texels: one unit is one drawn pixel.
-
-const vec2 MAP = vec2(1408.0, 800.0);
+// Shared by every stage shader. World units are texels: one unit is one drawn pixel. The pictures
+// of the campus (paint, wet, sun) have one texel per unit too, so they are read with texelFetch and
+// no shader has to know how large the campus is.
 
 float hash1(float n) {
 	return fract(sin(n * 127.1) * 43758.5453);

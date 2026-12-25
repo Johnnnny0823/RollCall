@@ -17,6 +17,10 @@ const HEIGHTS := {"speaker": 38.0, "cart": 18.0, "table": 24.0, "crate": 20.0}
 ## Rows where one board ends and the next begins, so that they can go one at a time.
 const BOARDS := {"plank_h": [0, 13, 22, 32], "plank_v": [0, 12, 24, 35, 48]}
 const SEARCH_NEAR := 70.0         ## px at which a cupboard starts to look worth opening
+const CHUNK := 256.0              ## furniture is switched on and off in squares of this size
+const REACH := 130.0              ## how far a drawing may stick out of its square
+const FLAT := ["lotus_a", "lotus_b", "blood_a", "blood_b", "blood_c", "drag_mark", "papers_a", "papers_b", "glass_bits"]        ## lies under everybody's feet
+const QUAD := Rect2(0, 0, 1408, 800)       ## what stands here has its own small life, see _show_room()
 
 
 class Piece:
@@ -36,6 +40,8 @@ class Piece:
 
 class Leaf:
 	var door: Door
+	var at := Vector2.ZERO
+	var tick := -9           ## when it was last drawn
 	var parts: Array[Sprite2D] = []
 	var marks: Array[Sprite2D] = []
 	var boards: Sprite2D     ## nailed across it, on doors that can be boarded up
@@ -56,6 +62,17 @@ class Roof:
 	var base := Vector2.ZERO
 	var sway := 0.0
 	var clear := 1.0
+
+
+class State:
+	## Furniture that looks different when it stands open or has power.
+	var node: Sprite2D
+	var mirror: Sprite2D
+	var base := ""
+	var spot := ""           ## what can be searched there
+	var group := ""          ## the lamps it is on the same wire with
+	var at := Vector2.ZERO
+	var shown := ""
 
 
 class Hint:
@@ -89,11 +106,14 @@ var _flat: Node2D
 var _wet: Node2D
 var _stage: Node2D
 var _over: Node2D
+var _chunks := {}                 ## square -> {layer -> Node2D}
+var _in_view: Array[Vector2i] = []
+var _states: Array[State] = []
 var _roofs: Array[Roof] = []
 var _awnings: Array[Roof] = []
 var _props := {}                  ## id or name -> Sprite2D, for outlines and animation
-var _tall: Array = []             ## [sprite, foot] of props that throw a readable shadow
-var _covers: Array[Sprite2D] = [] ## furniture big enough to hide somebody
+var _tall := {}                   ## square -> [[sprite, foot]] of props that throw a readable shadow
+var _covers := {}                 ## square -> furniture big enough to hide somebody
 var _bulbs: Array[Sprite2D] = []
 var _fans: Array[Sprite2D] = []
 var _posters: Array[Sprite2D] = []
@@ -102,7 +122,13 @@ var _phones := {}
 var _names := {}
 var _ticks := {}
 var _led: Array[Sprite2D] = []
+var _carved: Array[Label] = []
 var _hints := {}                  ## search spot -> Hint
+var _near_at := Vector2.INF       ## where the picture was when these lists of what is near it were made
+var _near_leaves: Array[Leaf] = []
+var _near_roofs: Array[Roof] = []
+var _near_hints: Array[String] = []
+var _hints_at := Vector2.INF
 var _prop_casts: Array[Sprite2D] = []
 var _cast_key := ""
 var lamps := 0                    ## changes whenever thrown shadows have to move
@@ -133,9 +159,11 @@ func _init(a: StageArt, l: StageLight, c: Campus, layers: Dictionary) -> void:
 	mat_led = material("led", {})
 	mat_led_mover = material("led", {"mark": 0.5})
 	_furnish()
+	_furnish_quad()
 	_doors()
 	_base_room()
 	_search_spots(layers.glow)
+	_stand_alone_names()
 	for i in 16:
 		_led.append(_dot(_stage, Color.BLACK, mat_led))
 	_edge = Sprite2D.new()
@@ -208,30 +236,127 @@ func spot(at: Vector2, w: int, h: int, strength := 0.34) -> Sprite2D:
 # --------------------------------------------------------------------------
 # Fixed parts
 # --------------------------------------------------------------------------
+func _square(at: Vector2) -> Vector2i:
+	return Vector2i((at / CHUNK).floor())
+
+
+func _part(layer: Node2D, at: Vector2) -> Node2D:
+	## The piece of a layer that is switched off while nobody can see this place.
+	var key := _square(at)
+	if not _chunks.has(key):
+		_chunks[key] = {}
+	if not _chunks[key].has(layer):
+		var n := Node2D.new()
+		n.y_sort_enabled = layer.y_sort_enabled
+		n.visible = false
+		layer.add_child(n)
+		_chunks[key][layer] = n
+	return _chunks[key][layer]
+
+
+func _show_chunks(seen: Rect2) -> void:
+	var now: Array[Vector2i] = []
+	var a := _square(seen.position - Vector2(REACH, REACH))
+	var b := _square(seen.end + Vector2(REACH, REACH))
+	for y in range(a.y, b.y + 1):
+		for x in range(a.x, b.x + 1):
+			if _chunks.has(Vector2i(x, y)):
+				now.append(Vector2i(x, y))
+	if now == _in_view:
+		return
+	for k in _in_view:
+		if not k in now:
+			for n: Node2D in _chunks[k].values():
+				n.visible = false
+	for k in now:
+		for n: Node2D in _chunks[k].values():
+			n.visible = true
+	_in_view = now
+	_cast_key = ""
+
+
 func _furnish() -> void:
+	Items.know(campus)
 	var spots := {}
-	for id: String in Items.SPOTS:
-		spots[Items.spot_at(id).round()] = "s_" + id
+	for id: String in Items._far:
+		spots[Items.spot_at(id).round()] = id
 	for p: Dictionary in campus.data.props:
 		var n: String = p.s
-		if not Art.props.has(n):
+		if not art.has(n):
 			n += str(int(p.get("v", 0)))
 		var at := Vector2(p.x, p.y)
-		var s := _put(n, at, _stage, mat_prop)
+		var key := _square(at)
+		var s := _put(n, at, _part(_flat if n in FLAT else _stage, at), mat_prop)
+		var size: Vector2 = (art.bit(n).rect as Rect2).size
 		if p.bw > 0 and p.bw < 90 and n != "clinic_bed":
-			spot(at + Vector2(0, -2), int(p.bw) + 8, 7, 0.30)
+			var under := spot(at + Vector2(0, -2), int(p.bw) + 8, 7, 0.30)
+			under.reparent(_part(_flat, at), false)
+		var mirror: Sprite2D
 		if campus.roof[campus.cell_index(at + Vector2(0, 6))] == 0:
-			_reflect(n, at)
-		_props[p.get("id", n)] = s
-		if spots.has(at):
-			_props[spots[at]] = s         # furniture answers to the name of what can be searched there
-		var wide: float = (art.bit(n).rect as Rect2).size.x
-		if p.bw > 0 and wide <= 54.0 and (p.tall or n in ["mic_stand", "drum_kit", "amp", "lectern", "bins"]):
-			_tall.append([s, at])
-		if wide >= 14.0 and (art.bit(n).rect as Rect2).size.y >= 20.0:
-			_covers.append(s)
-		if p.s == "banyan" or p.s == "flame_tree":
-			_roofs.append(_roof(p.s + "_top", at, 1.2))
+			mirror = _reflect(n, at)
+			mirror.reparent(_part(_wet, at), false)
+		var id: String = p.get("id", n)
+		if not _props.has(id):
+			_props[id] = s
+		var found: String = spots.get(at, "")
+		if found != "":
+			_props["s_" + found] = s      # furniture answers to the name of what can be searched there
+		if art.has(n + "_open") or art.has(n + "_on"):
+			var q := State.new()
+			q.node = s
+			q.mirror = mirror
+			q.base = n
+			q.shown = n
+			q.at = at
+			q.spot = found
+			q.group = wire(at)
+			_states.append(q)
+		if p.bw > 0 and size.x <= 54.0 and (p.tall or n in ["mic_stand", "drum_kit", "amp", "lectern", "bins"]):
+			_tall.get_or_add(key, []).append([s, at])
+		if size.x >= 14.0 and size.y >= 20.0:
+			_covers.get_or_add(key, []).append(s)
+		if art.has(p.s + "_top"):
+			_roofs.append(_roof(p.s + "_top", at, 1.2 if QUAD.has_point(at) else 0.8))
+
+
+func wire(at: Vector2) -> String:
+	## Which group of lamps shares the wire with this place.
+	var i := campus.region_of(at)
+	if i > 0:
+		return campus.regions[i].id
+	if QUAD.has_point(at):
+		return "mains"
+	for b: Dictionary in campus.data.get("buildings", []):
+		if Rect2(b.x * 16, b.y * 16, b.w * 16, b.h * 16).has_point(at):
+			return b.id
+	return "street"
+
+
+func _stand_alone_names() -> void:
+	## Lettering on walls is part of the painted ground. What is cut into a stone that stands there
+	## by itself has to go on top of its sprite.
+	for q: Dictionary in campus.data.get("signs", []):
+		if q.get("painted", true):
+			continue
+		var l := Label.new()
+		l.text = q.text
+		l.add_theme_font_override("font", chalk_font())
+		l.add_theme_font_size_override("font_size", 12)
+		l.add_theme_color_override("font_color", Color(0.20, 0.17, 0.19))
+		var size := l.get_theme_font("font").get_string_size(q.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
+		var foot := Vector2(q.x, q.y)
+		for p: Dictionary in campus.data.props:          # it sorts with the stone it is on
+			if absf(p.x - q.x) < 34.0 and p.y >= q.y - 2.0 and p.y - q.y < 40.0:
+				foot.y = maxf(foot.y, p.y)
+		var hold := Node2D.new()
+		hold.position = foot + Vector2(0, 0.2)
+		_part(_stage, foot).add_child(hold)
+		l.position = (Vector2(q.x, q.y) - foot - Vector2(size.x * 0.5, size.y * 0.5)).round()
+		hold.add_child(l)
+		_carved.append(l)
+
+
+func _furnish_quad() -> void:
 	for q: Array in campus.data.awnings:
 		var at := Vector2(q[0], q[1])
 		var r := _roof("awning_bake" if int(q[2]) else "awning", at, 0.0)
@@ -249,15 +374,14 @@ func _furnish() -> void:
 		var s := _put(q[0], Vector2(q[1], q[3] + 0.2), _stage, mat_prop)
 		s.offset.y += q[2] - q[3]
 		_props[q[0]] = s
-	_put("door_metal_h", Vector2(362, 753), _stage, mat_prop)       # the side gate the visitors leave by, shut again
-	_put("sign_exit", Vector2(362, 722), _over, mat_prop)
+	_put("sign_exit", Vector2(360, 750), _over, mat_prop)            # above the side gate
 	_props["sign_queue"] = _put("sign_queue", Vector2(656, 383), _over, mat_prop)
 	_props["sign_queue"].offset.y -= 14.0
 
 
 func _roof(n: String, at: Vector2, sway: float) -> Roof:
 	var r := Roof.new()
-	r.node = _put(n, at, _over, mat_prop)
+	r.node = _put(n, at, _part(_over, at), mat_prop)
 	r.base = at
 	r.sway = sway
 	r.area = Rect2(at + r.node.offset, r.node.region_rect.size).grow(-5.0)
@@ -276,29 +400,31 @@ func _doors() -> void:
 		var foot := Vector2(r.get_center().x, r.end.y)
 		if h:
 			l.drop = (int(def.y) + 3) * 16.0 - r.end.y
+		l.at = foot
+		var on := _part(_stage, foot)
 		for i in 2 if h and def.kind != "shutter" else 1:
-			l.parts.append(_put(l.full, foot, _stage, mat_prop))
-			l.marks.append(_put(l.full + "_crack1", foot, _stage, mat_prop))
+			l.parts.append(_put(l.full, foot, on, mat_prop))
+			l.marks.append(_put(l.full + "_crack1", foot, on, mat_prop))
 		if l.full in ["door_slide_h", "door_slide_v"]:
 			l.nailed = "plank_h" if h else "plank_v"
-			l.boards = _put(l.nailed, foot + Vector2(0, 0.15), _stage, mat_prop)
+			l.boards = _put(l.nailed, foot + Vector2(0, 0.15), on, mat_prop)
 			l.boards.visible = false
-		l.wreck = _put(l.full + "_broken", foot, _stage, mat_prop)
+		l.wreck = _put(l.full + "_broken", foot, on, mat_prop)
 		l.wreck.visible = false
 		l.wreck.offset.y += l.drop
 		if h:
 			# the wall top carries on above the opening; it sorts with the wall's own foot
 			var y := (int(def.y) + 3) * 16.0
-			l.lintel = _put("lintel_h%d" % int(def.size), Vector2(foot.x, y), _stage, mat_cap)
+			l.lintel = _put("lintel_h%d" % int(def.size), Vector2(foot.x, y), on, mat_cap)
 			l.lintel.offset.y -= 32.0
 			l.lintel.set_instance_shader_parameter("beside", int(def.size) * 8.0 + 5.0)
-			l.sign = _props.get({"base_s": "sign_base", "clinic_s": "sign_clinic", "booth": "sign_booth", "coop_s": "sign_coop"}.get(def.id, ""))
+			l.sign = _props.get({"base_s": "sign_base", "clinic_s": "sign_clinic", "booth": "sign_booth", "coop_s": "sign_coop", "gate_s": "sign_exit"}.get(def.id, ""))
 		leaves[def.id] = l
 
 
 func _search_spots(over: Node2D) -> void:
 	## The mark floats at the top of the furniture.
-	for id: String in Items.SPOTS:
+	for id: String in Items._far:
 		var q := Hint.new()
 		q.at = Items.spot_at(id)
 		var on: Sprite2D = _props.get("s_" + id)
@@ -314,6 +440,9 @@ func _search_spots(over: Node2D) -> void:
 
 func _base_room() -> void:
 	var where := {"cooker": "cooker0", "base_lamp": "lamp0", "socket_base": "strip", "bedroll": "bedroll", "clinic_lamp": "lamp0", "socket_clinic": "strip"}
+	if campus.anchors.has("stash"):
+		_props["stash"] = _put("stash_box", campus.anchors.stash, _stage, mat_prop)
+		spot(campus.anchors.stash + Vector2(0, -1), 26, 6, 0.30)
 	for k: String in where:
 		var at := campus.anchors[k] as Vector2
 		var n: String = where[k]
@@ -380,6 +509,8 @@ static func _chalk_tick() -> ImageTexture:
 func reset(w: World) -> void:
 	for id: String in pieces.keys():
 		_drop(id)
+	_near_at = Vector2.INF
+	_hints_at = Vector2.INF
 	for k: String in leaves:
 		(leaves[k] as Leaf).door = w.doors[k]
 	for id: String in _names:
@@ -389,6 +520,7 @@ func reset(w: World) -> void:
 	for l: Leaf in leaves.values():
 		l.drawn = []
 		l.rock = 0.0
+		l.tick = -9
 	for q: Hint in _hints.values():
 		q.clear = 0.0
 		q.node.visible = false
@@ -396,17 +528,23 @@ func reset(w: World) -> void:
 	_cast_key = ""
 
 
-func frame(w: World, alpha: float, dt: float, seen: Rect2) -> void:
+func frame(w: World, alpha: float, dt: float, seen: Rect2, here: int) -> void:
 	_t += dt
+	_tick += 1
+	_show_chunks(seen)
+	_whats_near(seen)
 	_prop_shadows(w)
 	_show_doors(dt)
 	_show_things(w, alpha, dt, seen)
 	_show_hints(w, dt)
 	_show_roofs(w, dt)
-	_tick += 1
 	if _tick % 4 == 0 or dt <= 0.0:
-		_show_room(w)
+		_show_states(w, seen)
+		if seen.intersects(QUAD):
+			_show_room(w)
 	_show_led(w)
+	if here != 0 or not seen.intersects(QUAD):
+		return
 	var bright := clampf(light.dusk * light.mains, 0.0, 1.0)
 	for i in _bulbs.size():
 		_bulbs[i].modulate = Color(0.45, 0.38, 0.34).lerp(BULB, bright * (0.85 + 0.15 * sin(i * 2.4 + _t * 3.0)))
@@ -418,9 +556,45 @@ func frame(w: World, alpha: float, dt: float, seen: Rect2) -> void:
 		art.dress(_posters[i], "poster%d" % clampi(int(gust + 1.0), 0, 2))
 
 
+func _whats_near(seen: Rect2) -> void:
+	## The campus has far more doors and tree tops than a picture; only these are looked at every frame.
+	if seen.get_center().distance_to(_near_at) < 48.0:
+		return
+	_near_at = seen.get_center()
+	var near := seen.grow(REACH + 48.0)
+	_near_leaves.assign(leaves.values().filter(func(l: Leaf) -> bool: return near.has_point(l.at)))
+	_near_roofs = _roofs.filter(func(r: Roof) -> bool: return near.has_point(r.base))
+
+
+func _show_states(w: World, seen: Rect2) -> void:
+	## Lockers that were opened stay open; machines and lamp posts show whether they have power.
+	var near := seen.grow(REACH)
+	for q in _states:
+		if not near.has_point(q.at):
+			continue
+		var n := q.base
+		var glow := 0.0
+		if q.spot != "" and (w.is_set("searched_" + q.spot) or w.is_set("picked_" + q.spot)) and art.has(n + "_open"):
+			n += "_open"
+		elif art.has(n + "_on") and light.powered(q.group, w, q.at):
+			n += "_on"
+			glow = 0.55 if q.group != "street" else 0.8
+		if n == q.shown:
+			continue
+		q.shown = n
+		art.dress(q.node, n)
+		_shine(q.node, glow)
+		if q.mirror != null:
+			art.dress(q.mirror, n)
+	for l in _carved:
+		var c: Color = (light.env.open_air as Color) + (light.env.sun_color as Color)
+		l.modulate = Color(minf(c.r, 1.0), minf(c.g, 1.0), minf(c.b, 1.0))
+
+
 func _show_doors(dt: float) -> void:
-	for k: String in leaves:
-		var l: Leaf = leaves[k]
+	for l in _near_leaves:
+		var away := l.tick < _tick - 1       # nobody has looked at it for a while
+		l.tick = _tick
 		var d := l.door
 		var jolt := Vector2.ZERO
 		if l.rock > 0.0:                  # it rocks until it lies
@@ -432,7 +606,7 @@ func _show_doors(dt: float) -> void:
 		var now := [d.slide, d.hp, d.broken, jolt, nailed]
 		if now == l.drawn:
 			continue
-		if d.broken and not l.drawn.is_empty() and not l.drawn[2]:
+		if d.broken and not away and not l.drawn.is_empty() and not l.drawn[2]:
 			l.rock = 1.0 if d._kind == "gate" else 0.4
 		l.drawn = now
 		var foot := Vector2(d._rect.get_center().x, d._rect.end.y)
@@ -485,11 +659,20 @@ func _show_hints(w: World, dt: float) -> void:
 	## Only near by, only what the player could walk up to, and gone once it has been searched.
 	var on := Items.open(w)
 	var p := w.player
+	if p.pos.distance_to(_hints_at) > 16.0:
+		_hints_at = p.pos
+		_near_hints.assign(_hints.keys().filter(func(id: String) -> bool:
+			var q: Hint = _hints[id]
+			return q.clear > 0.0 or q.node.visible or p.pos.distance_to(q.at) < SEARCH_NEAR + 20.0))
 	var i := 0
-	for id: String in _hints:
+	for id in _near_hints:
 		var q: Hint = _hints[id]
 		i += 1
 		var far := p.pos.distance_to(q.at)
+		if far > SEARCH_NEAR and q.clear <= 0.0:
+			if q.node.visible:
+				q.node.visible = false
+			continue
 		var show := on and far < SEARCH_NEAR and p.hp > 0 and not w.is_set("searched_" + id)
 		if show and (_tick + i) % 6 == 0:
 			q.open = q.sides.any(func(side: Vector2) -> bool: return w.sees(p.pos, side, false))
@@ -500,7 +683,7 @@ func _show_hints(w: World, dt: float) -> void:
 		q.clear = move_toward(q.clear, goal, dt * 2.6)
 		q.node.visible = q.clear > 0.02
 		if q.node.visible:
-			q.node.position = q.at - Vector2(0, q.top + 1.0 + roundf(0.5 + 0.5 * sin(_t * (5.0 if here else 2.2) + i)))
+			q.node.position = q.at - Vector2(0, q.top + 1.0 + roundf(0.5 + 0.5 * sin(_t * (5.0 if here else 2.2) + q.at.x)))
 			q.node.modulate.a = q.clear
 
 
@@ -513,7 +696,7 @@ func _show_things(w: World, alpha: float, dt: float, seen: Rect2) -> void:
 	for id: String in w.things:
 		var th: Thing = w.things[id]
 		var q: Piece = pieces.get(id)
-		if th.at != "":
+		if th.at != "" or th._fly_t < 0.0 and not seen.has_point(th.pos):       # in a bag, on a body, or nowhere near
 			if q != null:
 				_hide(q)
 			continue
@@ -607,7 +790,7 @@ func _piece(th: Thing) -> Piece:
 	var q := Piece.new()
 	q.node = _put("can", th.pos, _stage, mat_thing)
 	q.mirror = _reflect("can", th.pos)
-	if Art.extras.has("thing_" + th.kind):
+	if art.has("thing_" + th.kind):
 		q.look = "thing_" + th.kind
 		var k := th.id.hash()
 		if th.kind != "ring" and th.id.contains("_n"):       # what a cupboard held is all put down on one spot
@@ -718,7 +901,10 @@ func _prop_shadows(w: World) -> void:
 	for s in _prop_casts:
 		s.visible = false
 	var i := 0
-	for p: Array in _tall:
+	var standing := []
+	for c in _in_view:
+		standing.append_array(_tall.get(c, []))
+	for p: Array in standing:
 		for k in 2:
 			var at: Vector2 = speaker_at if k == 0 else light.room_at
 			if not (by_speaker if k == 0 else by_room) or (p[1] as Vector2).distance_to(at) > 190.0:
@@ -739,7 +925,7 @@ func _show_roofs(w: World, dt: float) -> void:
 	for m: Mate in w.mates.values():
 		if m.mode in ["follow", "lean", "push", "ride", "down"]:
 			party.append(Rect2(m.pos.x - 9, m.pos.y - 34, 18, 34))
-	for r in _roofs:
+	for r in _near_roofs:
 		var over := false
 		for q in party:
 			over = over or r.area.intersects(q)
@@ -753,7 +939,7 @@ func _show_roofs(w: World, dt: float) -> void:
 	for k: String in leaves:
 		var l: Leaf = leaves[k]
 		var top := l.lintel
-		if top != null:
+		if top != null and l.tick == _tick:
 			var c := Rect2(top.position + top.offset, top.region_rect.size).grow_individual(4, 0, 4, 0)
 			var under := c.intersects(me) and p.y < top.position.y + 2.0 and p.y > top.position.y - 52.0
 			top.modulate.a = move_toward(top.modulate.a, 0.35 if under else 1.0, dt * 5.0)
@@ -763,6 +949,8 @@ func _show_roofs(w: World, dt: float) -> void:
 
 func _show_room(w: World) -> void:
 	var dawn := w.phase == "dawn"
+	if _props.has("stash"):
+		art.dress(_props.stash, "stash_box_open" if w.player._focus == "stash" or w.is_set("stash_open") else "stash_box")
 	art.dress(_props.base_lamp, "lamp1" if w.is_set("base_lamp") else "lamp0")
 	art.dress(_props.clinic_lamp, "lamp1" if w.is_set("clinic_lamp") else "lamp0")
 	art.dress(_props.cooker, "cooker1" if w.is_set("cooking") or w.is_set("meal_ready") else "cooker0")
@@ -778,7 +966,7 @@ func _show_room(w: World) -> void:
 	art.dress(_props.lantern, "lantern1" if light.home > 0.3 else "lantern0")
 	_shine(_props.lantern, 0.9 * light.home)
 	_shine(_props.vending, 0.32 * light.mains)
-	_shine(_props.sign_exit, 0.0 if dawn else 0.75 * maxf(light.night, 1.0 - light.mains))
+	_shine(_props.sign_exit, 0.75 * light.night if dawn else 0.75 * maxf(light.night, 1.0 - light.mains))
 	_props.tray.visible = dawn
 	_props.breakfast.visible = dawn
 	_props.supplies.visible = not w.is_set("took_supplies")
@@ -842,9 +1030,10 @@ func _show_led(w: World) -> void:
 func hides(foot: Vector2) -> bool:
 	## Does furniture stand in front of most of somebody whose feet are here?
 	var body := Rect2(foot.x - 8, foot.y - 30, 16, 30)
-	for s in _covers:
-		if s.position.y > foot.y and _cover(s, body):
-			return true
+	for c in _in_view:
+		for s: Sprite2D in _covers.get(c, []):
+			if s.position.y > foot.y and s.position.y < foot.y + 160.0 and _cover(s, body):
+				return true
 	for q: Piece in pieces.values():
 		if q.tall >= 20.0 and q.node.visible and q.node.position.y > foot.y and _cover(q.node, body):
 			return true

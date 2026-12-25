@@ -9,6 +9,7 @@ uniform float clock = 0.0;
 uniform float rain = 0.0;
 uniform float slant = 0.2;
 uniform vec3 tint = vec3(0.62, 0.76, 0.96);
+uniform vec4 region = vec4(-1e6, -1e6, 2e6, 2e6);      // beyond the storey the picture is on there is only open air
 
 varying vec2 wp;
 
@@ -33,7 +34,8 @@ float layer(vec2 p, float seed, float wide, float tall, float speed, float len, 
 
 void fragment() {
 	vec2 p = floor(wp) + 0.5;
-	if (rain <= 0.0 || texture(info, p / MAP).a > 0.25) {
+	bool out_there = p.x < region.x || p.y < region.y || p.x > region.x + region.z || p.y > region.y + region.w;
+	if (rain <= 0.0 || (!out_there && texelFetch(info, ivec2(p / 16.0), 0).a > 0.25)) {
 		discard;
 	}
 	float a = layer(p, 1.0, 5.0, 74.0, 430.0, 13.0, rain * 0.85) * 0.55;
@@ -41,5 +43,6 @@ void fragment() {
 	a += layer(p, 3.0, 4.0, 58.0, 340.0, 8.0, rain * 0.7) * 0.32;
 	vec2 size = vec2(textureSize(light_floor, 0));
 	vec3 lit = texture(light_floor, SCREEN_UV / SCREEN_PIXEL_SIZE / size).rgb * 2.0;
+	lit = out_there ? vec3(0.42, 0.48, 0.66) : lit;
 	COLOR = vec4(tint * (0.10 + lit * 0.62) * clamp(a, 0.0, 1.0) * (0.55 + 0.35 * rain), 0.0);
 }

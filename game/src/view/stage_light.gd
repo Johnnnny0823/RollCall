@@ -3,10 +3,15 @@ extends RefCounted
 ## All light on the stage. Two light pictures as large as the view are painted every frame:
 ## `face` for whatever turns toward the camera (people, props, wall faces) and `ground` for
 ## the floor, which also carries the shadows people throw. Shaders multiply the art by them.
-## The building's own lamps are painted once into a full map picture and only dimmed after that.
+## The lamps of the buildings are painted once into a window somewhat larger than the picture and
+## only dimmed after that; it is painted again when the camera leaves it, a door moves or a switch is
+## thrown. Nothing here grows with the size of the campus.
 
 const EXTRA := 48                 ## the light pictures reach this far below the view, for feet that are off screen
-const MAP := Vector2(1408, 800)
+const PAD := 128                  ## how far the painted lamps go beyond the picture
+const GRAIN := 4                  ## world pixels to one texel of the picture that says what can be seen
+const OLD := Rect2i(0, 0, 88, 47)       ## tiles of the first quad: no room there is ever darkened
+const ARROWS := Rect2i(480, 232, 352, 376)
 
 ## Afternoon by the clock: [minute, sky, sun, indoors, how lit the lamps look]
 const DAY := [
@@ -15,6 +20,23 @@ const DAY := [
 	[1066.0, Color(0.47, 0.43, 0.63), Color(0.56, 0.30, 0.08), Color(0.33, 0.31, 0.44), 0.85],
 	[1080.0, Color(0.36, 0.35, 0.57), Color(0.32, 0.13, 0.04), Color(0.24, 0.23, 0.38), 1.0],
 ]
+## The long days after that, by the clock and without a lamp anywhere: [minute, sky, sun, indoors, way of the shadows]
+const LONG := [
+	[500.0, Color(0.60, 0.61, 0.75), Color(0.52, 0.42, 0.21), Color(0.47, 0.47, 0.57), Vector2(-1.25, 0.42)],
+	[610.0, Color(0.66, 0.68, 0.79), Color(0.47, 0.43, 0.30), Color(0.50, 0.51, 0.58), Vector2(-0.62, 0.42)],
+	[720.0, Color(0.70, 0.72, 0.81), Color(0.42, 0.42, 0.35), Color(0.52, 0.53, 0.58), Vector2(0.02, 0.40)],
+	[840.0, Color(0.68, 0.68, 0.79), Color(0.46, 0.43, 0.29), Color(0.50, 0.50, 0.57), Vector2(0.50, 0.43)],
+	[960.0, Color(0.62, 0.62, 0.78), Color(0.49, 0.41, 0.19), Color(0.46, 0.45, 0.54), Vector2(0.90, 0.50)],
+	[1015.0, Color(0.58, 0.55, 0.73), Color(0.56, 0.38, 0.13), Color(0.40, 0.38, 0.48), Vector2(1.10, 0.54)],
+	[1045.0, Color(0.50, 0.44, 0.63), Color(0.54, 0.27, 0.07), Color(0.31, 0.29, 0.42), Vector2(1.45, 0.60)],
+	[1064.0, Color(0.41, 0.39, 0.60), Color(0.28, 0.11, 0.04), Color(0.23, 0.24, 0.38), Vector2(1.70, 0.64)],
+	[1080.0, Color(0.34, 0.39, 0.60), Color(0.0, 0.0, 0.0), Color(0.18, 0.21, 0.35), Vector2(1.80, 0.66)],
+]
+const GRADE_DAY := {"tint": Color(1.02, 1.0, 0.97), "lift": Color(0, 0, 0), "contrast": 0.12, "colorful": 1.06, "vignette": 0.14}
+const GRADE_DAWN := {"tint": Color(1.01, 1.0, 0.99), "lift": Color(0.012, 0.012, 0.02), "contrast": 0.08, "colorful": 1.05, "vignette": 0.12}
+const GRADE_NIGHT := {"tint": Color(0.98, 1.0, 1.05), "lift": Color(0.006, 0.010, 0.030), "contrast": 0.36, "colorful": 1.08, "vignette": 0.28}
+const OPEN_AIR := ["street", "stadium"]      ## lamps that only burn from dusk on
+const FALL := 7.0                 ## seconds in which a later night comes down
 ## [name, x, y, half width, half height, radius, core, color, strength]
 const MAINS := [
 	["tube", 432, 176, 40, 1, 128, 62, Color(0.86, 1.0, 0.93), 0.62], ["tube", 560, 176, 40, 1, 128, 62, Color(0.86, 1.0, 0.93), 0.62],
@@ -35,6 +57,7 @@ const MAINS := [
 	["yard", 120, 536, 20, 1, 90, 34, Color(1.0, 0.86, 0.60), 0.50],
 ]
 const PANES := {"base": 1, "clinic": 2, "booth": 3, "coop": 4}
+const PANE_MAX := 16              ## as in ground.gdshader
 
 
 class Lamp:
@@ -47,6 +70,22 @@ class Lamp:
 	var doors := -1           ## which state of the doors its rays were cut for
 
 
+class Fixed:
+	## A lamp that belongs to a building or a street.
+	var kind := ""            ## "mains" in the first quad, else what the map calls its group
+	var region := 0
+	var at := Vector2.ZERO
+	var box := Vector2.ZERO
+	var radius := 0.0
+	var core := 0.0
+	var color := Color.BLACK
+	var area := Rect2()       ## all it can light
+	var late := 0.0           ## minute of the clock it comes on
+	var on_now := false       ## the switch
+	var on := false           ## painted in the window right now
+	var lamp: Lamp            ## made when the picture first gets near it
+
+
 var art: StageArt
 var campus: Campus
 var face: SubViewport
@@ -55,9 +94,13 @@ var shade: SubViewport
 var walls: ImageTexture
 var info: ImageTexture
 var depth: ImageTexture
-var wet: ImageTexture
+var wet: Texture2D
+var arrows: ImageTexture          ## the evacuation arrows, whose paint glows
 var suns := {}
 var env := {}
+var region := 0                   ## the storey the picture is on
+var picture := Rect2()            ## what is on the screen, world pixels
+var switched := 0                 ## changes whenever a lamp of a building goes on or off
 
 var night := 0.0                  ## 0 with the mains on .. 1 after the blackout, for things that react to the dark
 var dusk := 0.0                   ## how visible lamps are
@@ -81,8 +124,24 @@ var _door_state := 0
 var _door_sum := -1.0
 var _lamps := {}
 var _bake: Array[SubViewport] = []
-var _baked: Array[Lamp] = []
+var _fixed: Array[Fixed] = []
+var _window := Rect2()            ## what the painted lamps cover, world pixels
 var _rebake := true
+var _switches := []
+var _groups: Array[String] = []   ## flags that can turn a group on after the blackout
+var _pane_ids: Array[String] = []
+var _near: Array[Door] = []       ## doors that can matter to the light in the picture
+var _near_at := Vector2.INF
+var _shut := {}                   ## door -> how far it is drawn shut in the wall grid
+var _wall_im: Image
+var _sight: SubViewport
+var _sight_mat: ShaderMaterial
+var _sight_quad: Sprite2D
+var _unseen: Array[Sprite2D] = []
+var _unseen_mats: Array[ShaderMaterial] = []
+var _fall := 0.0
+var _fall_from := []
+var _stamp_quads: Array[Sprite2D] = []
 var _sky_mats: Array[ShaderMaterial] = []
 var _sky_quads: Array[Sprite2D] = []
 var _stamp := Color.BLACK
@@ -102,39 +161,34 @@ var _lamp_shader := preload("res://shaders/lamp.gdshader")
 func _init(host: SubViewport, a: StageArt, c: Campus) -> void:
 	art = a
 	campus = c
-	_grids()
 	for k: String in ["sun_day", "sun_dawn"]:
-		suns[k] = art.sheet(k)
-	face = _view(host, "Face")
+		suns[k] = art.fitted(k, campus)
+	_grids()
+	# whatever is painted first is a child of what it is needed for: the engine draws children first
 	ground = _view(host, "Ground")
+	face = _view(ground, "Face")
 	shade = _view(ground, "Shade")
 	shade.transparent_bg = true
 	shade.snap_2d_transforms_to_pixel = false
+	_sight = _view(face, "Sight")
+	_sight_mat = StageSet.material("sight", {"walls": walls, "info": info})
+	_sight_quad = _quad(_sight, _sight_mat)
 	for i in 2:
-		var b := _view(host, "Lamps%d" % i)
-		b.size = Vector2i(MAP)
+		var b := _view(face, "Lamps%d" % i)
 		b.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		_bake.append(b)
-	for row: Array in MAINS:
-		var l := Lamp.new()
-		for i in 2:
-			l.quads.append(_quad(_bake[i], _lamp_mat(i == 1)))
-			l.mats.append(l.quads[i].material)
-		_place(l, Vector2(row[1], row[2]), row[5], row[6], (row[7] as Color) * float(row[8]), Vector3.ZERO, Vector2(row[3], row[4]))
-		_baked.append(l)
+	_fixtures()
 	for v: SubViewport in [face, ground]:
-		var m := ShaderMaterial.new()
-		m.shader = preload("res://shaders/sky.gdshader")
-		m.set_shader_parameter("info", info)
-		m.set_shader_parameter("depth_map", depth)
+		var m := StageSet.material("sky", {"info": info, "depth_map": depth})
 		_sky_mats.append(m)
 		_sky_quads.append(_quad(v, m))
-		var s := ShaderMaterial.new()
-		s.shader = preload("res://shaders/stamp.gdshader")
-		s.set_shader_parameter("baked", _bake[0 if v == face else 1].get_texture())
+		var s := StageSet.material("stamp", {"baked": _bake[0 if v == face else 1].get_texture()})
 		_sky_mats.append(s)
-		var q := _quad(v, s)
-		q.scale = MAP
+		_stamp_quads.append(_quad(v, s))
+		var u := StageSet.material("unseen", {"sight": _sight.get_texture(), "grain": float(GRAIN)})
+		_unseen_mats.append(u)
+		_unseen.append(_quad(v, u))
+		_unseen.back().z_index = 10          # over every lamp
 	_read_song()
 
 
@@ -190,14 +244,24 @@ func _place(l: Lamp, at: Vector2, radius: float, core: float, color: Color, chan
 func resize(texels: Vector2i) -> void:
 	for v: SubViewport in [face, ground, shade]:
 		v.size = texels + Vector2i(0, EXTRA)
+	for b in _bake:
+		b.size = texels + Vector2i(0, EXTRA) + Vector2i(PAD, PAD) * 2
+	_sight.size = Vector2i((Vector2(face.size) / GRAIN).ceil()) + Vector2i.ONE
+	_window = Rect2()
 
 
-func aim(corner: Vector2) -> void:
+func aim(corner: Vector2, on: int, texels: Vector2) -> void:
+	## Where the picture is this frame. Everything below works on this part of the world only.
+	region = on
+	picture = Rect2(corner, texels + Vector2(0, EXTRA))
 	for v: SubViewport in [face, ground, shade]:
 		v.canvas_transform = Transform2D(0.0, -corner)
-	for q in _sky_quads:
+	for q in _sky_quads + _unseen:
 		q.position = corner
 		q.scale = Vector2(face.size)
+	_sight.canvas_transform = Transform2D(Vector2(1.0 / GRAIN, 0), Vector2(0, 1.0 / GRAIN), -corner / GRAIN)
+	_sight_quad.position = corner
+	_sight_quad.scale = Vector2(_sight.size) * GRAIN
 
 
 func feed(m: ShaderMaterial, names: Array) -> ShaderMaterial:
@@ -213,68 +277,103 @@ func feed(m: ShaderMaterial, names: Array) -> ShaderMaterial:
 func _grids() -> void:
 	var w := campus.w
 	var h := campus.h
-	var wall := Image.create(w, h, false, Image.FORMAT_R8)
-	var tag := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var wall := PackedByteArray()
+	var tag := PackedByteArray()
+	wall.resize(w * h * 4)
+	tag.resize(w * h * 4)
 	var glass := _windows()
+	var cells := campus.cells
 	for y in h:
 		for x in w:
-			var c := campus.cells[y * w + x]
-			var up := campus.cells[(y - 1) * w + x] if y > 0 else Campus.VOID
+			var i := y * w + x
+			var c := cells[i]
+			var up := cells[i - w] if y > 0 else Campus.VOID
 			var is_face := c == Campus.FACE or (c == Campus.GLASS and up == Campus.GLASS and x != 21)
 			var is_cap := c == Campus.WALL or c == Campus.VOID or (c == Campus.GLASS and not is_face)
-			var solid := 0.0
-			match c:
-				Campus.WALL, Campus.FACE, Campus.TALL, Campus.VOID:
-					solid = 1.0
-				Campus.GLASS:
-					solid = 0.3
-			wall.set_pixel(x, y, Color(solid, 0, 0))
+			if c == Campus.WALL or c == Campus.FACE or c == Campus.TALL or c == Campus.VOID:
+				wall[i * 4] = 255
+			elif c == Campus.GLASS:
+				wall[i * 4] = 76
 			var down := 0
 			if is_face:
-				while y + down < h and (campus.cells[(y + down) * w + x] == Campus.FACE or (campus.cells[(y + down) * w + x] == Campus.GLASS and x != 21)):
+				while y + down < h and (cells[i + down * w] == Campus.FACE or (cells[i + down * w] == Campus.GLASS and x != 21)):
 					down += 1
-			var roof := 1.0 if campus.roof[y * w + x] else 0.0
-			if is_cap:
-				roof *= 0.5
-			tag.set_pixel(x, y, Color8(1 if is_face else (2 if is_cap else 0), down, glass.get(Vector2i(x, y), 0), int(roof * 255.0)))
-	walls = ImageTexture.create_from_image(wall)
-	info = ImageTexture.create_from_image(tag)
+			var roofed := campus.roof[i] == 1
+			var at := campus.region[i]
+			var front := false        # the outer wall of an upper storey, which is seen from outside
+			if at > 0:
+				var q: Dictionary = campus.regions[at]
+				front = y >= int(q.y + q.h) - 3
+			if roofed and not OLD.has_point(Vector2i(x, y)) and not front:
+				wall[i * 4 + 1] = 255
+			wall[i * 4 + 3] = 255
+			tag[i * 4] = 1 if is_face else (2 if is_cap else 0)
+			tag[i * 4 + 1] = down
+			tag[i * 4 + 2] = glass.get(i, 0)
+			tag[i * 4 + 3] = (127 if is_cap else 255) if roofed else 0
+	_wall_im = Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, wall)
+	walls = ImageTexture.create_from_image(_wall_im)
+	info = ImageTexture.create_from_image(Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, tag))
 	depth = ImageTexture.create_from_image(_daylight())
-	wet = ImageTexture.create_from_image(_wet())
+	wet = art.fitted("wet", campus)
+	_wet_and_early()
 
 
 func _windows() -> Dictionary:
-	## Which room is behind each pane, so panes glow when that room is lit.
+	## Which room is behind each pane, so panes glow when that room is lit: a number for every room of
+	## the first quad that has some, one for the ground floor of each building and one for each storey.
+	_pane_ids = ["", "base", "clinic", "booth", "coop"]
+	for b: Dictionary in campus.data.get("buildings", []):
+		_pane_ids.append(b.id)
+	for i in range(1, campus.regions.size()):
+		_pane_ids.append(campus.regions[i].id)
 	var out := {}
-	for y in campus.h:
-		for x in campus.w:
-			if campus.cells[y * campus.w + x] != Campus.GLASS:
-				continue
-			var room := ""
+	for i in campus.w * campus.h:
+		if campus.cells[i] != Campus.GLASS:
+			continue
+		var x := i % campus.w
+		var y := i / campus.w
+		var room := ""
+		if not OLD.has_point(Vector2i(x, y)):
+			if campus.region[i] > 0:
+				room = campus.regions[campus.region[i]].id
+			for b: Dictionary in campus.data.get("buildings", []) if campus.region[i] == 0 else []:
+				if x >= b.x and y >= b.y and x < b.x + b.w and y < b.y + b.h:
+					room = b.id
+		elif x == 21:
+			room = "base"
+		else:
 			for up in range(1, 6):
 				var z := campus.zone_id(Vector2(x + 0.5, y - up + 0.5) * 16.0)
 				if z in PANES and campus.cells[maxi(0, y - up) * campus.w + x] == Campus.FREE:
 					room = z
 					break
-			if x == 21:
-				room = "base"
-			out[Vector2i(x, y)] = PANES.get(room, 0)
+		var n := _pane_ids.find(room)
+		out[i] = n if n > 0 and n < PANE_MAX else 0
 	return out
 
 
 func _daylight() -> Image:
-	## Walks inward from the open air; windows let half through, shut rooms end up dim.
+	## Walks inward from the open air; windows let half through, shut rooms end up dim. An upper
+	## storey gets its day through the panes of its front.
 	var w := campus.w
 	var h := campus.h
+	var cells := campus.cells
 	var cost := PackedFloat32Array()
 	cost.resize(w * h)
 	cost.fill(1e9)
 	var ring: Array[int] = []
 	for i in w * h:
-		var c := campus.cells[i]
-		if not campus.roof[i] and c != Campus.WALL and c != Campus.FACE and c != Campus.VOID and c != Campus.GLASS:
+		var c := cells[i]
+		if c == Campus.WALL or c == Campus.FACE or c == Campus.VOID:
+			continue
+		var open := not campus.roof[i] and c != Campus.GLASS
+		if c == Campus.GLASS and campus.region[i] > 0 and i + w < w * h:
+			open = campus.region[i + w] != campus.region[i]
+		if open:
 			cost[i] = 0.0
-			ring.append(i)
+			if campus.region[i] > 0 or _edge_of_roof(i):
+				ring.append(i)
 	while not ring.is_empty():
 		var next: Array[int] = []
 		for i in ring:
@@ -282,7 +381,7 @@ func _daylight() -> Image:
 			for j: int in [i - w, i + w, i - 1 if x > 0 else -1, i + 1 if x < w - 1 else -1]:
 				if j < 0 or j >= w * h:
 					continue
-				var c := campus.cells[j]
+				var c := cells[j]
 				if c == Campus.WALL or c == Campus.FACE or c == Campus.VOID:
 					continue
 				var d := cost[i] + (1.3 if c == Campus.GLASS else 1.0)
@@ -290,33 +389,39 @@ func _daylight() -> Image:
 					cost[j] = d
 					next.append(j)
 		ring = next
-	var im := Image.create(w, h, false, Image.FORMAT_R8)
-	for y in h:
-		for x in w:
-			var d := cost[y * w + x]
-			if d > 1e8:     # a wall: borrow from beside it so the edge of a room does not darken twice
-				for q: Vector2i in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 2), Vector2i(0, 3)]:
-					var xx := x + q.x
-					var yy := y + q.y
-					if xx >= 0 and yy >= 0 and xx < w and yy < h:
-						d = minf(d, cost[yy * w + xx])
-			im.set_pixel(x, y, Color(exp(-d / 5.0), 0, 0))
-	return im
+	var out := PackedByteArray()
+	out.resize(w * h)
+	for i in w * h:
+		var d := cost[i]
+		if d > 1e8:     # a wall: borrow from beside it so the edge of a room does not darken twice
+			var x := i % w
+			for j: int in [i + w, i - w, i + 1 if x < w - 1 else -1, i - 1 if x > 0 else -1, i + w * 2, i + w * 3]:
+				if j >= 0 and j < w * h:
+					d = minf(d, cost[j])
+		out[i] = int(exp(-d / 5.0) * 255.0)
+	return Image.create_from_data(w, h, false, Image.FORMAT_R8, out)
 
 
-func _wet() -> Image:
-	## Red: where water stands. Green: the paint of the evacuation arrows, which glows.
-	var im := art.sheet("wet").get_image()
-	if im.is_compressed():
-		im.decompress()
-	im.convert(Image.FORMAT_R8)        # by way of one channel, so green starts out empty
-	im.convert(Image.FORMAT_RG8)
-	var pic := art.sheet("ground").get_image()
-	if pic.is_compressed():
-		pic.decompress()
+func _edge_of_roof(i: int) -> bool:
+	## Open ground with something roofed beside it: the only places the day walks in from.
+	var w := campus.w
+	for j: int in [i - w, i + w, i - 1, i + 1]:
+		if j >= 0 and j < campus.roof.size() and (campus.roof[j] == 1 or campus.cells[j] == Campus.GLASS):
+			return true
+	return false
+
+
+func _wet_and_early() -> void:
+	## Small copies for the mist of the morning, and the paint of the evacuation arrows, which glows.
+	_wet_map = _plain(wet)
+	_wet_map.resize(_wet_map.get_width() / 4, _wet_map.get_height() / 4, Image.INTERPOLATE_NEAREST)
+	_dawn_map = _plain(suns.sun_dawn)
+	_dawn_map.resize(_dawn_map.get_width() / 4, _dawn_map.get_height() / 4, Image.INTERPOLATE_NEAREST)
+	var pic := _plain(art.fitted("ground", campus)).get_region(ARROWS)
+	var im := Image.create(ARROWS.size.x, ARROWS.size.y, false, Image.FORMAT_R8)
 	for t: Vector2 in [Vector2(31.4, 36.6), Vector2(31.4, 31.4), Vector2(33.4, 26.6), Vector2(50.6, 36.6), Vector2(50.6, 31.4), Vector2(48.6, 26.6),
 			Vector2(41, 25.4), Vector2(41, 21.2), Vector2(41, 15.9)]:
-		var mid := Vector2i(t * 16.0)
+		var mid := Vector2i(t * 16.0) - ARROWS.position
 		for y in range(mid.y - 14, mid.y + 15):
 			for x in range(mid.x - 16, mid.x + 17):
 				var c := pic.get_pixel(x, y)
@@ -325,19 +430,188 @@ func _wet() -> Image:
 					paint = 1.0
 				elif c.g > 0.36 and c.g < 0.58 and c.g - c.r > 0.24 and c.g - c.b > 0.04:
 					paint = 0.5
-				im.set_pixel(x, y, Color(im.get_pixel(x, y).r, paint, 0))
-	_wet_map = im
-	_dawn_map = art.sheet("sun_dawn").get_image()
-	if _dawn_map.is_compressed():
-		_dawn_map.decompress()
+				im.set_pixel(x, y, Color(paint, 0, 0))
+	arrows = ImageTexture.create_from_image(im)
+
+
+static func _plain(t: Texture2D) -> Image:
+	var im := t.get_image()
+	if im.is_compressed():
+		im.decompress()
 	return im
 
 
 func steaming(p: Vector2) -> bool:
 	## Wet ground the morning sun has reached.
-	if p.x < 0.0 or p.y < 0.0 or p.x >= MAP.x or p.y >= MAP.y:
+	var q := Vector2i(p / 4.0)
+	if q.x < 0 or q.y < 0 or q.x >= _wet_map.get_width() or q.y >= _wet_map.get_height():
 		return false
-	return _wet_map.get_pixelv(Vector2i(p)).r > 0.30 and _dawn_map.get_pixelv(Vector2i(p)).r > 0.6
+	return _wet_map.get_pixelv(q).r > 0.30 and _dawn_map.get_pixelv(q).r > 0.6
+
+
+# --------------------------------------------------------------------------
+# Lamps of the buildings
+# --------------------------------------------------------------------------
+func _fixtures() -> void:
+	for row: Array in MAINS:
+		_fix("mains", Vector2(row[1], row[2]), Vector2(row[3], row[4]), row[5], row[6], (row[7] as Color) * float(row[8]))
+	var seen := {}
+	for q: Dictionary in campus.data.get("lights", []):
+		var c := Color(q.color[0], q.color[1], q.color[2]) * float(q.power)
+		var f := _fix(q.kind, _clear_of_wall(Vector2(q.x, q.y)), Vector2(maxf(1.0, q.hw), maxf(1.0, q.hh)), q.r, q.core, c)
+		if q.kind in OPEN_AIR:           # they come on one after the other
+			f.late = 1032.0 + (int(q.x) * 7 + int(q.y) * 13) % 16
+		seen[q.kind] = true
+		if f.region > 0:
+			seen[campus.regions[f.region].id] = true
+	for i in range(1, campus.regions.size()):
+		_spill(i)
+	for k: String in seen:
+		_groups.append(k)
+
+
+func _fix(kind: String, at: Vector2, box: Vector2, radius: float, core: float, c: Color) -> Fixed:
+	var f := Fixed.new()
+	f.kind = kind
+	f.at = at
+	f.box = box
+	f.radius = radius
+	f.core = core
+	f.color = c
+	f.region = campus.region_of(at)
+	var half := box + Vector2(radius, radius)
+	f.area = Rect2(at - half, half * 2.0)
+	_fixed.append(f)
+	return f
+
+
+func _clear_of_wall(at: Vector2) -> Vector2:
+	## A lamp drawn on a wall shines from the foot of it.
+	for k in 4:
+		var c := campus.cells[campus.cell_index(at)]
+		if c != Campus.WALL and c != Campus.FACE and c != Campus.VOID:
+			return at
+		at.y += 16.0
+	return at
+
+
+func _spill(i: int) -> void:
+	## A lit storey shows on the ground in front of the building, long before anybody has climbed up to it.
+	var q: Dictionary = campus.regions[i]
+	var y := int(q.y + q.h) - 1
+	var x := int(q.x)
+	while x < int(q.x + q.w):
+		var x0 := x
+		while x < int(q.x + q.w) and campus.cells[y * campus.w + x] == Campus.GLASS:
+			x += 1
+		if x > x0:
+			var at := campus.under(Vector2((x0 + x) * 8.0, (y + 1) * 16.0)) + Vector2(0, 26 + 12 * int(q.level))
+			var f := _fix(q.id, at, Vector2((x - x0) * 7.0, 6), 54.0, 26.0, Color(1.0, 0.90, 0.66) * 0.34)
+			f.late = 1044.0
+		x += 1
+
+
+func lit(kind: String, w: World, at_region := 0) -> bool:
+	## Does this group of lamps burn? `kind` "mains" are the ones that died with the power.
+	if w.mains:
+		return true
+	return kind != "mains" and (w.is_set("lit_" + kind) or (at_region > 0 and w.is_set("lit_" + String(campus.regions[at_region].id))))
+
+
+func powered(group: String, w: World, at: Vector2) -> bool:
+	## Do machines and lamp posts on this wire show that they are on?
+	if not group in OPEN_AIR:
+		return lit(group, w)
+	if w.mains:
+		return w.phase == "siren" or w.clock >= 1032.0 + (int(at.x) * 7 + int(at.y) * 13) % 16
+	return night > 0.4 and lit(group, w)
+
+
+func _throw_switches(w: World) -> void:
+	## Which lamps burn changes with the flags, the blackout and, in the evening, the clock.
+	var now := [w.mains]
+	if w.mains:
+		now.append(clampi(int(w.clock), 1031, 1049) if w.phase == "day" else 1049)
+	else:
+		for k in _groups:
+			now.append(w.is_set("lit_" + k))
+	if now == _switches:
+		return
+	_switches = now
+	switched += 1
+	_rebake = true
+	for f in _fixed:
+		f.on_now = lit(f.kind, w, f.region) and (not w.mains or float(now[1]) >= f.late)
+
+
+func _paint_lamps(w: World) -> void:
+	_throw_switches(w)
+	if not _window.encloses(picture):
+		_window = Rect2(picture.position - Vector2(PAD, PAD), Vector2(_bake[0].size))
+		_rebake = true
+	for q in _stamp_quads:
+		q.position = _window.position
+		q.scale = _window.size
+	if not _rebake:
+		return
+	_rebake = false
+	var any := false
+	for f in _fixed:
+		var on := f.on_now and f.region == region and f.area.intersects(_window)
+		any = any or on
+		if not on:
+			if f.lamp != null and f.on:
+				for q in f.lamp.quads:
+					q.visible = false
+			f.on = false
+			continue
+		if f.lamp == null:
+			f.lamp = Lamp.new()
+			for i in 2:
+				f.lamp.quads.append(_quad(_bake[i], _lamp_mat(i == 1)))
+				f.lamp.mats.append(f.lamp.quads[i].material)
+			_place(f.lamp, f.at, f.radius, f.core, f.color, Vector3.ZERO, f.box)
+		f.on = true
+		for q in f.lamp.quads:
+			q.visible = true
+		for m in f.lamp.mats:
+			_leaves(m, f.at, f.radius + (0.0 if f.kind == "mains" else f.box.x))
+	for q in _stamp_quads:
+		q.visible = any
+	for b in _bake:
+		b.canvas_transform = Transform2D(0.0, -_window.position)
+		b.render_target_update_mode = SubViewport.UPDATE_ONCE if any else SubViewport.UPDATE_DISABLED
+
+
+func _doors_near(w: World) -> void:
+	## Keeps the list of doors around the picture, and tells the wall grid how far each of them is shut.
+	var mid := picture.get_center()
+	if _near_at.distance_to(mid) > 40.0:
+		_near_at = mid
+		_near.clear()
+		var wide := picture.grow(PAD + 300)
+		for d: Door in w.doors.values():
+			if wide.has_point(d._mid):
+				_near.append(d)
+	var sum := 0.0
+	var news := false
+	for d in _near:
+		sum = sum * 3.0 + d.slide + (2.0 if d.broken else 0.0)
+		if w.mains and d.slide > 0.0 and d.slide < 1.0:
+			_rebake = true
+		var shut := 0 if d.broken else int(clampf(1.15 - d.slide * 1.5, 0.0, 1.0) * 8.0)
+		if _shut.get(d.id, 0) != shut:
+			_shut[d.id] = shut
+			news = true
+			for c in d._cells:
+				var ink := _wall_im.get_pixelv(c)
+				ink.b = shut / 8.0
+				_wall_im.set_pixelv(c, ink)
+	if news:
+		walls.update(_wall_im)
+	if sum != _door_sum:
+		_door_sum = sum
+		_door_state += 1
 
 
 func _read_song() -> void:
@@ -367,6 +641,10 @@ func reset(w: World) -> void:
 	_alone_t = 0.0
 	_door_sum = -1.0
 	_rebake = true
+	_switches = []
+	_window = Rect2()
+	_near_at = Vector2.INF
+	_fall = 0.0
 
 
 func event(e: Dictionary) -> void:
@@ -376,33 +654,30 @@ func event(e: Dictionary) -> void:
 		"blackout":
 			_flick = -1.0
 			_shock = 0.0
+		"nightfall":
+			_fall = FALL
+			_fall_from = [env.open_air, env.indoors, env.grade]
 		"door", "door_shut", "door_broken":
 			_rebake = true
 
 
-func frame(w: World, dt: float, middle: Vector2) -> void:
+func frame(w: World, dt: float, middle: Vector2, from: Vector2) -> void:
+	## `from` is the point the rooms of the campus are looked into from: the player, or the place of a scene.
 	_t += dt
 	_dt = dt
 	_shock += dt
-	var sum := 0.0
-	for d: Door in w.doors.values():
-		sum = sum * 3.0 + d.slide + (2.0 if d.broken else 0.0)
-	if sum != _door_sum:
-		_door_sum = sum
-		_door_state += 1
+	_doors_near(w)
 	_mood(w, dt)
 	_speaker(w, dt)
 	_rooms(w, middle)
-	if _rebake and w.mains:
-		_rebake = false
-		for l in _baked:
-			for m in l.mats:
-				_leaves(m, w, l.at, l.radius)
-		for b in _bake:
-			b.render_target_update_mode = SubViewport.UPDATE_ONCE
-	for d: Door in w.doors.values():
-		if w.mains and d.slide > 0.0 and d.slide < 1.0:
-			_rebake = true
+	if _stamp.r > 0.0:
+		_paint_lamps(w)
+	else:
+		_throw_switches(w)
+		for q in _stamp_quads:
+			q.visible = false
+		_rebake = true
+	_look_in(from)
 	for i in 2:
 		_sky_mats[i * 2].set_shader_parameter("open_air", _v(env.open_air))
 		_sky_mats[i * 2].set_shader_parameter("indoors", _v(env.indoors))
@@ -421,6 +696,21 @@ func frame(w: World, dt: float, middle: Vector2) -> void:
 				(f[0] as ShaderMaterial).set_shader_parameter(n, news[n])
 
 
+func _look_in(from: Vector2) -> void:
+	## Only near the new buildings is there anything to hide.
+	var on := region > 0
+	if not on:
+		for b: Dictionary in campus.data.get("buildings", []):
+			on = on or picture.intersects(Rect2(b.x * 16, b.y * 16, b.w * 16, b.h * 16))
+	_sight.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	for i in 2:
+		_unseen[i].visible = on
+		if on:
+			_unseen_mats[i].set_shader_parameter("dark", _v(Color(0.66, 0.66, 0.72).lerp(Color(0.46, 0.50, 0.62), night)))
+	if on:
+		_sight_mat.set_shader_parameter("from", from)
+
+
 static func _v(c: Color) -> Vector3:
 	return Vector3(c.r, c.g, c.b)
 
@@ -434,7 +724,8 @@ func _mood(w: World, dt: float) -> void:
 	var film := 0.0
 	var pool := 0.0
 	var water := Color(0.30, 0.34, 0.46)
-	var grade := {"tint": Color(1.02, 1.0, 0.97), "lift": Color(0, 0, 0), "contrast": 0.12, "colorful": 1.06, "vignette": 0.14}
+	var over := 0.0                  # how far the sun has gone round from the morning to the afternoon picture
+	var grade := GRADE_DAY
 	match w.phase:
 		"day", "siren":
 			var i := 0
@@ -458,7 +749,23 @@ func _mood(w: World, dt: float) -> void:
 			water = Color(0.50, 0.58, 0.74).lerp(Color(0.66, 0.66, 0.74), k)
 			dusk = 0.0
 			night = 0.0
-			grade = {"tint": Color(1.01, 1.0, 0.99), "lift": Color(0.012, 0.012, 0.02), "contrast": 0.08, "colorful": 1.05, "vignette": 0.12}
+			grade = GRADE_DAWN
+			var late := smoothstep(480.0, 560.0, w.clock)
+			if late > 0.0:                   # the roll has been called and the day goes on by the clock
+				var i := 0
+				while i < LONG.size() - 2 and w.clock > float(LONG[i + 1][0]):
+					i += 1
+				var q := clampf(inverse_lerp(LONG[i][0], LONG[i + 1][0], w.clock), 0.0, 1.0)
+				sky = sky.lerp((LONG[i][1] as Color).lerp(LONG[i + 1][1], q), late)
+				sun = sun.lerp((LONG[i][2] as Color).lerp(LONG[i + 1][2], q), late)
+				inside = inside.lerp((LONG[i][3] as Color).lerp(LONG[i + 1][3], q), late)
+				dir = dir.lerp((LONG[i][4] as Vector2).lerp(LONG[i + 1][4], q), late).snappedf(0.025)
+				over = smoothstep(640.0, 790.0, w.clock)
+				var dry := 1.0 - smoothstep(500.0, 660.0, w.clock)
+				film *= dry
+				pool = lerpf(0.0, pool, dry)
+				night = smoothstep(1050.0, 1080.0, w.clock)
+				grade = _between(_between(GRADE_DAWN, GRADE_DAY, late), GRADE_NIGHT, night)
 		_:
 			var storm := smoothstep(0.1, 1.0, w.rain)
 			sky = Color(0.31, 0.38, 0.59).lerp(Color(0.26, 0.33, 0.53), storm)
@@ -473,7 +780,13 @@ func _mood(w: World, dt: float) -> void:
 			water = Color(0.23, 0.32, 0.52)
 			dusk = 0.0
 			night = 1.0
-			grade = {"tint": Color(0.98, 1.0, 1.05), "lift": Color(0.006, 0.010, 0.030), "contrast": 0.36, "colorful": 1.08, "vignette": 0.28}
+			grade = GRADE_NIGHT
+			if _fall > 0.0:                  # a later night: no lamps die, the last of the light just goes
+				_fall = maxf(0.0, _fall - dt)
+				var rest := smoothstep(0.0, 1.0, _fall / FALL)
+				sky = sky.lerp(_fall_from[0], rest)
+				inside = inside.lerp(_fall_from[1], rest)
+				grade = _between(grade, _fall_from[2], rest)
 			_storm(w, dt)
 			sky += Color(0.55, 0.64, 0.92) * bolt
 			inside += Color(0.10, 0.12, 0.18) * bolt
@@ -482,12 +795,18 @@ func _mood(w: World, dt: float) -> void:
 	if w.phase != "night":
 		bolt = 0.0
 	_power(w, dt)
-	_stamp = Color(1, 1, 1) * (dusk * mains)
+	_stamp = Color(1, 1, 1) * (dusk * mains) if w.mains else Color(0.42, 0.42, 0.42).lerp(Color(0.98, 0.91, 0.79), night)
+	# the big campus has no lanterns, no speaker and no lit windows to go by: eyes make up for it
+	var out := smoothstep(0.0, 320.0, maxf(picture.get_center().x - OLD.end.x * 16.0, picture.get_center().y - OLD.end.y * 16.0)) * night
+	sky *= 1.0 + 0.30 * out
+	inside *= 1.0 + 0.24 * out
 	env.open_air = sky
 	env.indoors = inside
 	env.sun_color = sun
 	env.sun_dir = dir
 	env.sun = suns[mask]
+	env.sun_late = suns.sun_day
+	env.sun_mix = over
 	env.sun_shadows = 1.0 if w.phase != "night" else 0.0
 	env.film = film
 	env.pool = pool
@@ -496,14 +815,21 @@ func _mood(w: World, dt: float) -> void:
 	env.water = Color(0.56, 0.66, 0.86) if w.phase == "night" else Color(0.72, 0.78, 0.88)
 	env.clock = _t
 	env.eyes = 0.62 * night
-	env.rim = 1.0 if w.phase == "night" else 0.0
-	env.arrow_glow = 0.0 if w.phase != "night" else 0.56 + 0.04 * sin(_t * 1.7)
+	env.rim = 1.0 if w.phase == "night" else (night if w.phase == "dawn" else 0.0)
+	env.arrow_glow = (0.56 + 0.04 * sin(_t * 1.7)) * (1.0 if w.phase == "night" else (night if w.phase == "dawn" else 0.0))
 	env.grade = grade
 	env.light_face = face.get_texture()
 	env.light_floor = ground.get_texture()
 	env.shade = shade.get_texture()
 	env.info = info
 	env.wet = wet
+
+
+static func _between(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
+	if k <= 0.0:
+		return a
+	return {"tint": (a.tint as Color).lerp(b.tint, k), "lift": (a.lift as Color).lerp(b.lift, k), "contrast": lerpf(a.contrast, b.contrast, k), "colorful": lerpf(a.colorful, b.colorful, k),
+		"vignette": lerpf(a.vignette, b.vignette, k)}
 
 
 func _power(w: World, dt: float) -> void:
@@ -567,7 +893,7 @@ func _rooms(w: World, middle: Vector2) -> void:
 	var quiver := 1.0 + 0.02 * sin(_t * 9.0) + 0.015 * sin(_t * 23.0)
 	var warm := Color(1.0, 0.72, 0.38)
 	var spots := {"clinic": w.anchor("clinic_lamp") + Vector2(2, 2), "base": w.anchor("base_lamp") + Vector2(2, 2)}
-	var day := 1.0 if w.phase == "night" else 0.4
+	var day := 1.0 if w.phase == "night" else lerpf(0.4, 1.0, night)
 	_lamp("clinic", spots.clinic, 210.0, 62.0, warm * (1.5 * quiver * day if clinic else 0.0), Vector3(0, 1, 0), w)
 	_lamp("base", spots.base, 230.0, 66.0, warm * (1.45 * quiver * day if base else 0.0), Vector3(0, 1, 0), w)
 	_lamp("cook", w.anchor("cooker") + Vector2(0, 3), 44.0, 14.0, Color(1.0, 0.42, 0.18) * (0.7 if w.is_set("cooking") else 0.0), Vector3.ZERO, w)
@@ -583,10 +909,13 @@ func _rooms(w: World, middle: Vector2) -> void:
 	# a little cool light that belongs to nobody, so the player never sinks into the dark
 	_lamp("self", w.player.pos + Vector2(0, 10), 92.0, 40.0, Color(0.20, 0.24, 0.33) * night, Vector3.ZERO, w)
 	# exit signs run on their own cells
-	var green := Color(0.20, 0.95, 0.56) * (0.62 * maxf(night, 1.0 - mains if w.mains else 1.0) if w.phase != "dawn" else 0.0)
+	var green := Color(0.20, 0.95, 0.56) * (0.62 * maxf(night, 1.0 - mains if w.mains else 1.0) if w.phase != "dawn" else 0.62 * night)
+	# a scene in a dark room would show nothing at all
+	var eye := w.eye()
+	_lamp("eye", eye if w.flags.has("cut") else Vector2.ZERO, 190.0, 90.0, Color(0.17, 0.21, 0.31) * (night if w.flags.has("cut") else 0.0), Vector3.ZERO, w)
 	_lamp("exit", Vector2(736, 146), 104.0, 30.0, green, Vector3.ZERO, w)
 	# morning sun thrown back up by the floor it lands on
-	var early := Color(0.62, 0.42, 0.22) * (0.55 if w.phase == "dawn" else 0.0)
+	var early := Color(0.62, 0.42, 0.22) * (0.55 * (1.0 - smoothstep(560.0, 700.0, w.clock)) if w.phase == "dawn" else 0.0)
 	_lamp("bounce_a", Vector2(110, 200), 150.0, 60.0, early, Vector3.ZERO, w)
 	_lamp("bounce_b", Vector2(256, 200), 150.0, 60.0, early, Vector3.ZERO, w)
 	var blink := 1.0 if fposmod(_t, 2.6) < 1.1 else 0.35
@@ -594,7 +923,11 @@ func _rooms(w: World, middle: Vector2) -> void:
 		var on := w.phase == "dawn" and not w.campus.in_zone((w.mates[id] as Mate).pos, "base")
 		_lamp("phone_" + id, w.anchor("seat_" + id) + Vector2(0, 2), 26.0, 9.0, Color(0.45, 0.78, 1.0) * (0.55 * blink if on else 0.0), Vector3.ZERO, w)
 	_lamp("phone_stage", StageSet.LEFT_BEHIND + Vector2(0, 2), 26.0, 9.0, Color(0.45, 0.78, 1.0) * (0.55 * blink if waiting(w) else 0.0), Vector3.ZERO, w)
-	env.panes = PackedVector3Array([Vector3.ZERO, _pane(w, warm, base) if base or home <= 0.0 else _v(Color(0.86, 0.50, 0.20) * home), _pane(w, warm, clinic), _pane(w, Color.WHITE, false), _pane(w, Color.WHITE, false)])
+	var panes := PackedVector3Array([Vector3.ZERO, _pane(w, warm, base) if base or home <= 0.0 else _v(Color(0.86, 0.50, 0.20) * home), _pane(w, warm, clinic), _pane(w, Color.WHITE, false), _pane(w, Color.WHITE, false)])
+	for i in range(5, PANE_MAX):
+		var on := i < _pane_ids.size() and not w.mains and w.is_set("lit_" + _pane_ids[i])
+		panes.append(_v(Color(0.95, 0.96, 0.82) * (0.86 * lerpf(0.3, 1.0, night))) if on else (_pane(w, Color.WHITE, false) if i < _pane_ids.size() else Vector3.ZERO))
+	env.panes = panes
 	_streaks(w, spots, clinic, base)
 
 
@@ -676,7 +1009,7 @@ func _streaks(w: World, spots: Dictionary, clinic: bool, base: bool) -> void:
 
 func _lamp(key: String, at: Vector2, radius: float, core: float, color: Color, channel: Vector3, w: World, beam := Vector2.ZERO, back := 1.0, box := Vector2.ZERO) -> void:
 	var l: Lamp = _lamps.get(key)
-	var on := maxf(color.r, maxf(color.g, color.b)) > 0.004
+	var on := maxf(color.r, maxf(color.g, color.b)) > 0.004 and picture.grow_individual(radius + box.x, radius + box.y, radius + box.x, radius + box.y).has_point(at)
 	if l == null:
 		if not on:
 			return
@@ -708,14 +1041,14 @@ func _lamp(key: String, at: Vector2, radius: float, core: float, color: Color, c
 	if moved or l.doors != _door_state:
 		l.doors = _door_state
 		for m in l.mats:
-			_leaves(m, w, at, radius)
+			_leaves(m, at, radius)
 
 
-func _leaves(m: ShaderMaterial, w: World, at: Vector2, radius: float) -> void:
+func _leaves(m: ShaderMaterial, at: Vector2, radius: float) -> void:
 	## Shut doors stop light. Only the nearest few can matter to one lamp.
 	var list := PackedVector4Array()
 	var thin := Vector4.ZERO
-	for d: Door in w.doors.values():
+	for d in _near:
 		if d.broken or d.slide > 0.95 or list.size() > 3:
 			continue
 		if d._mid.distance_to(at) > radius + 24.0:

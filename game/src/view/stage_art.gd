@@ -1,6 +1,6 @@
 class_name StageArt
 extends RefCounted
-## Finds sprites by name. A name that is in neither sheet gets a plain stand-in drawn from
+## Finds sprites by name. A name that is in none of the sheets gets a plain stand-in drawn from
 ## the palette, so a drawing that is late never stops the game.
 
 const INK := Color("#241d2d")
@@ -24,6 +24,50 @@ func sheet(n: String) -> Texture2D:
 	return _sheets[n]
 
 
+func fitted(n: String, campus: Campus) -> Texture2D:
+	## A picture of the whole campus. While the painter has not caught up with the plan, what is
+	## missing is filled in from the plan itself, one flat colour for each kind of floor.
+	var size := Vector2i(campus.w, campus.h) * 16
+	var tex := sheet(n)
+	if tex.get_size() == Vector2(size):
+		return tex
+	push_warning("%s.png is %s, the campus is %s" % [n, tex.get_size(), size])
+	var im := Image.create(size.x, size.y, false, Image.FORMAT_RGB8 if n == "ground" else Image.FORMAT_L8)
+	var ink := {"t": "#c9b7a0", "y": "#dccf9f", "c": "#a39a9d", "b": "#a89f9f", "r": "#c4573f", "g": "#6f9455", "w": "#a86f43", "k": "#c8a77c", "n": "#b8d0c8", "p": "#bcc8cc", "e": "#9b8f8a", "s": "#6c6a78",
+		"d": "#b9a894", "a": "#6f6d7a", "i": "#b98a72", "q": "#4d7f98", "h": "#c98f55", "j": "#5a6474", "o": "#7c6a86", "u": "#a9c6cc", "l": "#7a5a50", "f": "#b9c2c6"}
+	for y in campus.h:
+		for x in campus.w:
+			var i := y * campus.w + x
+			var c := campus.cells[i]
+			var paint := Color.BLACK
+			match n:
+				"ground":
+					paint = Color(ink.get(campus.floor_ch[y][x], "#1b1724")).lightened(0.04 if (x + y) % 2 else 0.0)
+					if c == Campus.WALL:
+						paint = Color("#625969")
+					elif c == Campus.FACE:
+						paint = Color("#d8cbb4")
+					elif c == Campus.GLASS:
+						paint = Color("#3f6685")
+					elif c == Campus.TALL:
+						paint = Color("#3e6b45")
+				"sun_day", "sun_dawn":
+					paint = Color.BLACK if campus.roof[i] or c == Campus.FACE else Color.WHITE
+			im.fill_rect(Rect2i(x * 16, y * 16, 16, 16), paint)
+	if tex != white:
+		var old := tex.get_image()
+		if old.is_compressed():
+			old.decompress()
+		old.convert(im.get_format())
+		im.blit_rect(old, Rect2i(0, 0, mini(old.get_width(), 88 * 16), mini(old.get_height(), 47 * 16)), Vector2i.ZERO)
+	_sheets[n] = ImageTexture.create_from_image(im)
+	return _sheets[n]
+
+
+func has(n: String) -> bool:
+	return Art.props.has(n) or Art.extras.has(n) or Art.place.has(n)
+
+
 func bit(n: String) -> Dictionary:
 	## {tex, rect, pivot}
 	if not _bits.has(n):
@@ -37,6 +81,9 @@ func bit(n: String) -> Dictionary:
 		if r.is_empty():
 			from = "extra"
 			r = Art.extras.get(n, [])
+		if r.is_empty():
+			from = "place"
+			r = Art.place.get(n, [])
 		if r.is_empty() or sheet(from) == white:
 			_bits[n] = _stand_in(n)
 		else:
@@ -96,7 +143,12 @@ static func _lantern(lit: bool) -> ImageTexture:
 func _stand_in(n: String) -> Dictionary:
 	var im: Image
 	var pivot := Vector2(-1, -1)
-	if n.begins_with("door_"):
+	if n.begins_with("door_metal_v") and Art.extras.has(n.replace("metal", "slide")):
+		return _iron(n)
+	if n.begins_with("blood") or n == "drag_mark":
+		im = _stain(n)
+		pivot = Vector2(im.get_size()) / 2.0
+	elif n.begins_with("door_"):
 		im = _door(n)
 	elif n.begins_with("lintel"):
 		im = _slab(16 if n.ends_with("v3") else (32 if n.ends_with("2") else 48), 48 if n.ends_with("v3") else 16, Color("#625969"))
@@ -113,6 +165,39 @@ func _stand_in(n: String) -> Dictionary:
 	if pivot.x < 0.0:
 		pivot = Vector2(im.get_width() / 2.0, im.get_height())
 	return {"tex": ImageTexture.create_from_image(im), "rect": Rect2(Vector2.ZERO, im.get_size()), "pivot": pivot.floor()}
+
+
+func _iron(n: String) -> Dictionary:
+	## The steel doors of the big campus seen from the side: the classroom door in the red of the other steel doors.
+	var from := bit(n.replace("metal", "slide"))
+	var im := (from.tex as Texture2D).get_image()
+	if im.is_compressed():
+		im.decompress()
+	im = im.get_region(Rect2i(from.rect))
+	im.convert(Image.FORMAT_RGBA8)
+	for y in im.get_height():
+		for x in im.get_width():
+			var c := im.get_pixel(x, y)
+			if c.a > 0.0 and c.g > c.r and c.g - c.b > -0.12 and not n.contains("_crack"):
+				im.set_pixel(x, y, Color.from_hsv(0.985, 0.62, clampf(c.v * 0.80, 0.14, 0.62), c.a))
+	return {"tex": ImageTexture.create_from_image(im), "rect": Rect2(Vector2.ZERO, im.get_size()), "pivot": from.pivot}
+
+
+static func _stain(n: String) -> Image:
+	## Dark, flat and small: what happened here is told, not shown.
+	var size: Vector2i = {"blood_a": Vector2i(20, 11), "blood_b": Vector2i(28, 14), "drag_mark": Vector2i(56, 10)}.get(n, Vector2i(34, 16))
+	var im := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+	var salt := n.hash() % 97
+	for y in size.y:
+		for x in size.x:
+			var u := Vector2((x + 0.5) / size.x - 0.5, (y + 0.5) / size.y - 0.5) * 2.0
+			var edge := 0.80 + 0.17 * sin(u.angle() * 3.0 + salt) + 0.10 * sin(u.angle() * 7.0 + salt * 2.0)
+			var on := u.length() < edge
+			if n == "drag_mark":
+				on = absf(u.y - 0.25 * sin(u.x * 3.0 + salt)) < 0.42 * (1.0 - 0.45 * (u.x + 1.0) * 0.5) and (x * 7 + y * 13 + salt) % 9 > int(3.0 * (u.x + 1.0))
+			if on:
+				im.set_pixel(x, y, Color(0.35, 0.09, 0.11, 0.80) if u.length() < edge * 0.68 else Color(0.29, 0.08, 0.11, 0.62))
+	return im
 
 
 static func _slab(w: int, h: int, c: Color) -> Image:

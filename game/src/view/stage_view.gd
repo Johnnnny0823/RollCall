@@ -5,8 +5,7 @@ extends Node
 ## in window pixels, so movement is smooth while every texel stays square.
 ## Reads the world, never writes to it.
 
-const MAP := Vector2(1408, 800)
-const INK := Color("#120f1a")
+const STOREY := 48.0               ## how much lower the ground lies with every flight of stairs, in the picture
 const BASE_VIEW := Vector2(640, 360)
 
 var camera_lock := Vector2.INF     ## finite = hold the camera centred there
@@ -18,22 +17,24 @@ var _light: StageLight
 var _set: StageSet
 var _cast: StageCast
 var _fx: StageFx
+var _marks: StageMarks
+var _eye: StageEye
 var _dev: StageDev
 var _world: SubViewport
 var _out: ColorRect
 var _present: ShaderMaterial
 var _ground_mat: ShaderMaterial
 var _rain: Sprite2D
+var _rain_on := -1                 ## the storey the rain was last told about
+var _ground: Sprite2D
+var _outside: Sprite2D
 
 var _zoom := 2
 var _window := Vector2.ZERO
 var _texels := Vector2i.ZERO
-var _cam := Vector2.ZERO           ## what the picture is centred on
-var _ahead := Vector2.ZERO
 var _corner := Vector2.ZERO        ## top left texel of the small viewport
 var _slip := Vector2.ZERO          ## window pixels it is drawn off by
 var _glide := 0.0
-var _snap := true
 var _veil := 0.0                   ## fade through dark
 var _veil_hold := 0.0
 
@@ -55,33 +56,21 @@ func _build() -> void:
 	add_child(_world)
 	_light = StageLight.new(_world, _art, campus)
 
-	var back := Sprite2D.new()
-	back.texture = _art.white
-	back.centered = false
-	back.position = Vector2(-3000, -3000)
-	back.scale = Vector2(8000, 8000)
-	back.modulate = INK
-	_world.add_child(back)
-	_ground_mat = _light.feed(StageSet.material("ground", {}), ["light_face", "light_floor", "shade", "sun", "info", "wet", "sun_color", "sun_shadows", "clock", "film",
-		"pool", "rain", "mirror", "panes", "arrow_glow", "streak", "streak_color", "streaks"])
-	var ground := Sprite2D.new()
-	ground.texture = _art.sheet("ground")
-	ground.centered = false
-	ground.material = _ground_mat
-	_world.add_child(ground)
+	_ground_mat = _light.feed(StageSet.material("ground", {"paint": _art.fitted("ground", campus), "arrows": _light.arrows, "arrows_at": Vector2(StageLight.ARROWS.position)}),
+		["light_face", "light_floor", "shade", "sun", "sun_late", "sun_mix", "info", "wet", "sun_color", "sun_shadows", "clock", "film", "pool", "rain", "mirror", "panes", "arrow_glow", "streak", "streak_color", "streaks"])
+	_ground = _sheet(_ground_mat)
 	var layers := {}
-	for k: String in ["wet", "flat", "rings", "stage", "over"]:
+	for k: String in ["wet", "flat", "marks", "rings", "stage", "over"]:
 		layers[k] = _layer(k)
 	(layers.stage as Node2D).y_sort_enabled = true
-	_rain = Sprite2D.new()
-	_rain.texture = _art.white
-	_rain.centered = false
-	_rain.material = _light.feed(StageSet.material("rain", {}), ["light_floor", "info", "clock", "rain"])
-	_world.add_child(_rain)
+	_outside = _sheet(StageSet.material("outside", {"paint": _art.fitted("ground", campus)}))
+	_rain = _sheet(_light.feed(StageSet.material("rain", {}), ["light_floor", "info", "clock", "rain"]))
 	layers.glow = _layer("glow")
 	_set = StageSet.new(_art, _light, campus, layers)
 	_cast = StageCast.new(_art, _light, _set, layers)
 	_fx = StageFx.new(_art, _light, _set, _cast, campus, layers)
+	_marks = StageMarks.new(_art, _light, campus, layers.marks)
+	_eye = StageEye.new(campus)
 	_dev = StageDev.new()
 	_world.add_child(_dev)
 
@@ -94,6 +83,16 @@ func _build() -> void:
 	_out.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_out.material = _present
 	low.add_child(_out)
+
+
+func _sheet(m: Material) -> Sprite2D:
+	## Covers the picture wherever it is.
+	var s := Sprite2D.new()
+	s.texture = _art.white
+	s.centered = false
+	s.material = m
+	_world.add_child(s)
+	return s
 
 
 func _layer(n: String) -> Node2D:
@@ -113,10 +112,11 @@ func bind(w: World) -> void:
 	_set.reset(w)
 	_cast.reset()
 	_fx.reset()
+	_marks.reset()
+	_eye.reset()
+	_world.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_veil = 0.0
 	_veil_hold = 0.0
-	_ahead = Vector2.ZERO
-	_snap = true
 	_fit()
 	_follow(w, 0.0, 0.0)
 
@@ -126,6 +126,8 @@ func consume(events: Array[Dictionary], w: World) -> void:
 		if not e.has("pos"):
 			continue
 		_light.event(e)
+		_eye.event(e)
+		_marks.event(e, w)
 		_cast.event(e, w)
 		_fx.event(e, w)
 		match e.e:
@@ -140,26 +142,61 @@ func consume(events: Array[Dictionary], w: World) -> void:
 
 func frame(w: World, alpha: float, dt: float) -> void:
 	_fit()
+	_eye.frame(w, alpha, dt, _window / _zoom, camera_lock)
+	if _eye.frozen:                # the shutter closes over the last picture
+		_world.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_present.set_shader_parameter("dark", maxf(_veil, _eye.dark))
+		return
+	_world.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_follow(w, alpha, dt)
-	var seen := Rect2(_corner, Vector2(_texels)).grow(48.0)
-	_fx.middle = _cam
-	_light.frame(w, dt, _cam)
-	_set.frame(w, alpha, dt, seen)
-	_cast.frame(w, alpha, dt, seen)
+	var campus := w.campus
+	var here := _eye.region
+	var seen := Rect2(_corner, Vector2(_texels)).grow(48.0).intersection(campus.region_rect(here))
+	_fx.middle = _eye.at
+	_light.aim(_corner, here, Vector2(_texels))
+	_light.frame(w, dt, _eye.at, _looks_from(w, alpha))
+	_set.frame(w, alpha, dt, seen, here)
+	_cast.frame(w, alpha, dt, seen, here)
+	_marks.frame(w, dt, seen)
 	_fx.frame(w, dt, seen)
 	_target(w)
 	_cast.ghosts(w, _present, _corner)
-	_light.aim(_corner)
 	_world.canvas_transform = Transform2D(0.0, -_corner)
 	_rain.visible = w.rain > 0.0 and w.phase == "night"
-	_rain.position = _corner
-	_rain.scale = Vector2(_texels)
+	for s: Sprite2D in [_ground, _rain, _outside]:
+		s.position = _corner
+		s.scale = Vector2(_texels)
+	_beyond(campus, here)
 	_sockets(w)
 	_grade(w, dt)
 	_dev.visible = dev_overlay
 	if dev_overlay:
 		_dev.show_world(w, seen, dt)
 	thunder = _light.bolts
+
+
+func _looks_from(w: World, alpha: float) -> Vector2:
+	var at := w.eye()
+	return at if at.is_finite() else w.player._prev.lerp(w.player.pos, alpha) + Vector2(0, -1)
+
+
+func _beyond(campus: Campus, here: int) -> void:
+	## Whatever part of the picture lies outside the storey it is on.
+	var r := campus.region_rect(here)
+	_outside.visible = not r.encloses(Rect2(_corner, Vector2(_texels)))
+	var area := Vector4(r.position.x, r.position.y, r.size.x, r.size.y)
+	if _rain_on != here:
+		_rain_on = here
+		(_rain.material as ShaderMaterial).set_shader_parameter("region", area if here > 0 else Vector4(-1e6, -1e6, 2e6, 2e6))
+	if not _outside.visible:
+		return
+	var m := _outside.material as ShaderMaterial
+	m.set_shader_parameter("region", area)
+	m.set_shader_parameter("height", 0.0 if here == 0 else (int(campus.regions[here].level) - 1) * STOREY)
+	m.set_shader_parameter("below", campus.under(r.position) - r.position)
+	var sky: Color = _light.env.open_air
+	m.set_shader_parameter("light", StageLight._v(sky + (_light.env.sun_color as Color) * 0.6))
+	m.set_shader_parameter("haze", StageLight._v(Color(0.66, 0.72, 0.78).lerp(Color(0.10, 0.15, 0.29), maxf(_light.night, 1.0 - sky.g * 1.55)) + Color(0.3, 0.34, 0.45) * _light.bolt))
 
 
 func to_screen(p: Vector2) -> Vector2:
@@ -192,46 +229,22 @@ func _fit() -> void:
 
 
 func _follow(w: World, alpha: float, dt: float) -> void:
+	var view := _window / _zoom
+	if dt == 0.0 and _eye.at == Vector2.ZERO:       # bind() wants a corner before the first frame
+		_eye.frame(w, alpha, dt, view, camera_lock)
 	var p := w.player
 	var at := p._prev.lerp(p.pos, alpha)
-	var view := _window / _zoom
 	var half := (view * 0.5).floor()
 	var moving := p.vel.length() > 1.0
-	if camera_lock.is_finite():
-		_cam = _inside(camera_lock.round(), view, half)
-	else:
-		_ahead = _ahead.lerp(p.vel * 0.30 if moving else Vector2.ZERO, 1.0 - exp(-dt * 2.4))
-		if not moving and _ahead.length() < 0.6:
-			_ahead = Vector2.ZERO
-		var goal := at + Vector2(0, -14) + _ahead
-		if not moving and _ahead == Vector2.ZERO:
-			goal = goal.round()          # come to rest on whole texels
-		goal = _inside(goal, view, half)
-		if _snap:
-			_cam = goal.round()
-		else:
-			_cam = _cam.lerp(goal, 1.0 - exp(-dt * 8.5))
-			if _cam.distance_to(goal) < 0.4 and not moving:
-				_cam = _cam.move_toward(goal, dt * 5.0)
-	_snap = false
-	var corner := _cam - half + _fx.shift()
+	var corner := _eye.inside(_eye.at + _fx.shift(), view, _eye.region) - half
 	_corner = corner.floor()
 	_slip = -((corner - _corner) * _zoom).round()
 	# the player and what they push keep to window pixels while the ground slides under them
-	_glide = move_toward(_glide, 1.0 if moving and not w.is_set("resting") else 0.0, dt * 9.0)
+	_glide = move_toward(_glide, 1.0 if moving and _eye.home and not w.is_set("resting") else 0.0, dt * 9.0)
 	var spot := at.round() + (at - at.round()) * _glide
 	var want := ((spot - corner) * _zoom).round()
 	var have := (at.round() - _corner) * _zoom + _slip
 	_present.set_shader_parameter("mover", want - have if _glide > 0.0 else Vector2.ZERO)
-
-
-static func _inside(p: Vector2, view: Vector2, half: Vector2) -> Vector2:
-	for i in 2:
-		if view[i] >= MAP[i]:
-			p[i] = MAP[i] * 0.5
-		else:
-			p[i] = clampf(p[i], half[i], MAP[i] - (view[i] - half[i]))
-	return p
 
 
 # --------------------------------------------------------------------------
@@ -240,7 +253,7 @@ static func _inside(p: Vector2, view: Vector2, half: Vector2) -> Vector2:
 func _target(w: World) -> void:
 	var p := w.player
 	var id := ""
-	if p.grab == "" and p.busy == "" and p.brace == "" and p.hp > 0 and not w.is_set("resting"):
+	if _eye.home and p.grab == "" and p.busy == "" and p.brace == "" and p.hp > 0 and not w.is_set("resting"):
 		id = Act.focus_info(w).get("id", "")
 	var a: StageCast.Actor = _cast.actors.get(id)
 	_set.outline(id, a.node if a != null else null)
@@ -275,7 +288,8 @@ func _grade(w: World, dt: float) -> void:
 	_present.set_shader_parameter("contrast", g.contrast)
 	_present.set_shader_parameter("colorful", g.colorful)
 	_present.set_shader_parameter("vignette", g.vignette)
-	_present.set_shader_parameter("dark", _veil)
+	_present.set_shader_parameter("dark", maxf(_veil, _eye.dark))
+	_present.set_shader_parameter("far", _eye.far * lerpf(1.0, 0.45, _light.night))
 	_present.set_shader_parameter("hurt", _fx.hurt * 0.8)
 	_present.set_shader_parameter("flash", Vector3(0.05, 0.06, 0.09) * _light.bolt)
 	_out.position = _slip

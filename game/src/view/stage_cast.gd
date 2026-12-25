@@ -21,8 +21,22 @@ const FIST := {
 const SLOPE := {"mop": [-1.96, -0.60], "bat": [-2.05, -0.72], "spike": [-2.05, -0.72], "spear": [-1.86, -0.34]}
 
 
+## What to show when a sheet has no such movement: the next best one, and so on.
+const INSTEAD := {
+	"knock": "bang", "bang": "work", "cower": "crouch", "crouch": "sneak", "peek": "alert", "alert": "idle", "fall": "lie", "lie": "down", "down": "sit", "sit": "idle",
+	"rise": "stagger", "stagger": "hurt", "hurt": "idle", "feed": "eat", "eat": "work", "work": "idle", "windup": "alert", "lunge": "run", "run": "walk", "sneak": "sit",
+	"limp": "walk", "push": "walk", "carry": "walk", "shove": "work", "throw": "work", "raise": "idle", "phone": "idle", "walk": "idle",
+}
+const LYING := ["down", "fall", "feed", "rise"]        ## these are drawn from one side only
+const FPS := {"idle": 2.8, "work": 5.0, "knock": 7.0, "peek": 1.6, "cower": 3.0, "feed": 4.0, "phone": 1.6, "sit": 1.4, "bang": 6.0, "alert": 5.0, "windup": 5.0, "lunge": 8.0, "raise": 6.0}
+const BITE := 0.17                  ## seconds the leap onto somebody takes in the picture
+const RISE := 1.6                   ## seconds the simulation gives them to get up
+const FAR := 90.0                   ## px beyond the picture at which nobody is looked after any more
+
+
 class Actor:
 	var id := ""
+	var rows := 99                  ## how many the sheet really has
 	var kind := ""
 	var sheet := ""                 ## key into Art.anims
 	var node: Sprite2D
@@ -32,13 +46,18 @@ class Actor:
 	var fist: Sprite2D              ## the weapon in the player's hand
 	var casts: Array[Sprite2D] = []
 	var at := Vector2.ZERO          ## feet, as drawn
-	var anim := ""
+	var anim := ""                  ## the movement they are shown in
+	var asked := ""                 ## the one that was wanted
+	var def := {}                   ## its entry in Art.anims
 	var cycle := 0.0
 	var walked := 0.0
 	var still := 1.0                ## seconds since they last moved
 	var t := 0.0                    ## seconds in this animation
 	var dir := 0
 	var left := false
+	var slip := Vector2.ZERO        ## how far the picture is behind a sudden step in the simulation
+	var keep := 0.0                 ## seconds for which they still show that side
+	var turned := false             ## drawn the other way round: the wall is on their left
 	var clear := 0.0
 	var want := 1.0
 	var flat := 0.0
@@ -81,6 +100,10 @@ var _tick := 0
 var _t := 0.0
 var _dt := 0.0
 var _seen := Rect2()
+var _wide := Rect2()
+var _last := Vector2.INF
+var _missing := {}
+var _popping := false               ## bodies that begin to exist right here do fade in
 
 
 func _init(a: StageArt, l: StageLight, s: StageSet, layers: Dictionary) -> void:
@@ -127,7 +150,8 @@ func _actor(b: Body, kind: String, skin: String) -> Actor:
 		a.id = b.id
 		a.kind = kind
 		a.sheet = "sick" if kind == "sick" else ("crowd" if kind == "passer" else "human")
-		var tex := _art.sheet(skin)
+		var tex := _skin(skin, a.sheet, b.id.hash())
+		a.rows = int(tex.get_height() / FRAME.y)
 		a.node = _sprite(tex, _stage, _mat_sick if kind == "sick" else _mat_human)
 		a.mirror = _sprite(tex, _wet, _set.mat_mirror)
 		a.mirror.scale.y = -1.0
@@ -152,6 +176,27 @@ func _actor(b: Body, kind: String, skin: String) -> Actor:
 	return a
 
 
+func _skin(want: String, kind: String, salt: int) -> Texture2D:
+	## A named person whose own clothes are not drawn yet borrows some.
+	if ResourceLoader.exists("res://assets/art/%s.png" % want):
+		return _art.sheet(want)
+	if not _missing.has(want):
+		_missing[want] = true
+		push_warning("no sheet %s" % want)
+	return _art.sheet("sick_c%d" % (salt % 6) if kind == "sick" else ("crowd_c%d" % (salt % 6) if kind == "crowd" else "char_player"))
+
+
+static func able(sheet: String, anim: String, rows := 99) -> String:
+	## The movement itself, or what comes closest among those this sheet has.
+	var all: Dictionary = Art.anims[sheet]
+	var n := anim
+	for i in 9:
+		if all.has(n) and int(all[n].row) + int(all[n].dirs) <= rows:
+			return n
+		n = INSTEAD.get(n, "idle")
+	return "idle"
+
+
 func _sprite(tex: Texture2D, parent: Node, m: Material) -> Sprite2D:
 	var s := Sprite2D.new()
 	s.texture = tex
@@ -167,21 +212,24 @@ func _sprite(tex: Texture2D, parent: Node, m: Material) -> Sprite2D:
 # --------------------------------------------------------------------------
 # Every frame
 # --------------------------------------------------------------------------
-func frame(w: World, alpha: float, dt: float, seen: Rect2) -> void:
+func frame(w: World, alpha: float, dt: float, seen: Rect2, here: int) -> void:
 	_tick += 1
 	_t += dt
 	_dt = dt
 	_seen = seen
+	_wide = seen.grow(FAR)
+	_popping = _dt > 0.0 and _moved(seen)
 	_player(w, alpha)
 	for id: String in w.mates:
 		_mate(w, w.mates[id], alpha)
 	for s in w.sick:
-		if s.delay <= 0.0:
+		if s.delay <= 0.0 and _wide.has_point(s.pos):
 			_sick(w, s, alpha)
 	for s in w.fallen:
-		_fallen(s, alpha)
+		if _wide.has_point(s.pos):
+			_fallen(w, s, alpha)
 	for q in w.crowd:
-		if not q.gone:
+		if not q.gone and _wide.has_point(q.pos):
 			_passer(w, q, alpha)
 	for id: String in actors.keys():
 		var a: Actor = actors[id]
@@ -189,6 +237,13 @@ func frame(w: World, alpha: float, dt: float, seen: Rect2) -> void:
 			_free(a)
 			actors.erase(id)
 	_show_tells(w)
+
+
+func _moved(seen: Rect2) -> bool:
+	## True while the picture stays about where it was: whoever is new now came into being here.
+	var from := _last
+	_last = seen.get_center()
+	return from.distance_to(_last) < 24.0
 
 
 func _step(a: Actor, b: Body, alpha: float) -> bool:
@@ -209,6 +264,9 @@ func _step(a: Actor, b: Body, alpha: float) -> bool:
 
 func _turn(a: Actor, f: Vector2) -> void:
 	## Four directions out of a free angle, sticky near the diagonals.
+	if a.keep > 0.0:
+		a.keep -= _dt
+		return
 	var ax := absf(f.x)
 	var ay := absf(f.y)
 	var side := a.dir == 2
@@ -225,10 +283,14 @@ func _turn(a: Actor, f: Vector2) -> void:
 
 
 func _play(a: Actor, anim: String, frame_n: int, lift := 0.0, sort := 0.0) -> void:
-	var def: Dictionary = Art.anims[a.sheet][anim]
-	if a.anim != anim:
-		a.anim = anim
-		a.t = 0.0
+	if a.asked != anim:
+		a.asked = anim
+		anim = able(a.sheet, anim, a.rows)
+		a.def = Art.anims[a.sheet][anim]
+		if a.anim != anim:
+			a.anim = anim
+			a.t = 0.0
+	var def := a.def
 	var visible := a.clear > 0.01 and _seen.has_point(a.at)
 	if not visible:
 		if a.shown:
@@ -240,7 +302,7 @@ func _play(a: Actor, anim: String, frame_n: int, lift := 0.0, sort := 0.0) -> vo
 	a.shown = true
 	var dir := a.dir if int(def.dirs) > 1 else 0
 	var cell := Vector2i(posmod(frame_n, int(def.n)), int(def.row) + dir)
-	var flip := a.left and (dir == 2 or int(def.dirs) == 1)
+	var flip := a.left and (dir == 2 or int(def.dirs) == 1) or a.turned and dir != 2
 	var foot := a.at.round()
 	var off := -FEET + a.jolt.round() - Vector2(0, roundf(lift))
 	off.y += a.low
@@ -461,6 +523,7 @@ func _wield(w: World, a: Actor, alpha: float) -> void:
 func _mate(w: World, m: Mate, alpha: float) -> void:
 	var a := _actor(m, "mate", "char_" + m.id)
 	var going := _step(a, m, alpha)
+	a.hit_t += _dt
 	var with_player := false
 	# someone in hiding has to be found with the player's own eyes
 	if m.mode != "hide":
@@ -488,6 +551,9 @@ func _mate(w: World, m: Mate, alpha: float) -> void:
 		_play(a, "sit", _loop(a, 1.6), 3.0, 0.4)
 	elif m.mode == "push":
 		_play(a, "push", int(a.cycle))
+	elif m.mode == "hold" and not going:       # shoulder to the door; every blow on it goes through them
+		a.jolt += m.face * (0.5 + 0.5 * sin(_t * 9.0 + m.id.hash() % 7)) * 0.4
+		_play(a, "push", 1 if a.hit_t < 0.10 else (2 if a.hit_t < 0.22 else 0))
 	elif w.flags.get("roll_who", "") == m.id:
 		_play(a, "raise", mini(_loop(a, 9.0), 2))
 	elif going:
@@ -554,10 +620,16 @@ func ghosts(w: World, m: ShaderMaterial, corner: Vector2) -> void:
 # Infected
 # --------------------------------------------------------------------------
 func _sick(w: World, s: Sick, alpha: float) -> void:
-	var a := _actor(s, "sick", "sick_c%d" % (s.look % 6))
+	var new := not actors.has(s.id)
+	var a := _actor(s, "sick", "sick_" + s.role if s.role != "" else "sick_c%d" % (s.look % 6))
+	var was := a.at
 	var going := _step(a, s, alpha)
-	if (_tick + s.n) % 6 == 0 or a.t == 0.0:
+	if (_tick + s.n) % 6 == 0 or a.t == 0.0 or new:
 		_look(w, s, a)
+	if new and (not _popping or s.role != "" or s.mode == "rise" or w.flags.has("cut")):
+		# the picture came to them and they were there all the time, or somebody turned in plain sight
+		a.clear = a.want
+	a.low = LOW if s.mode in ["rise", "feed"] and s.mode in Art.anims.sick else 0
 	a.clear = move_toward(a.clear, a.want, _dt * (6.0 if a.want > a.clear else 3.2))
 	a.flat = move_toward(a.flat, a.want_flat, _dt * 5.0)
 	a.tell = move_toward(a.tell, 0.0, _dt * 5.0)
@@ -570,6 +642,31 @@ func _sick(w: World, s: Sick, alpha: float) -> void:
 		_play(a, "stagger", 2)
 		return
 	match s.mode:
+		"act":
+			if going and s.anim in ["idle", "walk", "run", "alert"] or s.going and going:
+				_play(a, "run" if s.vel.length() > 80.0 else "walk", int(a.cycle))
+			else:
+				_act(a, s.anim, s.n)
+		"rise":
+			# lies there, twitches, and gets up too fast
+			var k := clampf(s.t / RISE, 0.0, 1.0)
+			var n: int = Art.anims.sick[able("sick", "rise", a.rows)].n
+			a.dir = 2                        # and goes on facing the side it got up to
+			a.keep = 0.35
+			a.low = LOW if k < 0.75 else 0
+			a.jolt.x = roundf(sin(_t * 41.0 + s.n)) if k < 0.45 and fposmod(_t * 1.7 + s.n * 0.3, 1.0) < 0.35 else a.jolt.x
+			_play(a, "rise", mini(int(maxf(0.0, k - 0.30) / 0.70 * n), n - 1))
+		"feed":
+			if s.t < BITE:               # the simulation is there in one step; the picture leaps
+				if a.anim != "lunge" and not new:
+					a.slip = was - a.at
+				a.slip *= exp(-_dt * 22.0)
+				a.at += a.slip
+				a.low = 0
+				_play(a, "lunge", mini(int(s.t / BITE * 3.0), 2))
+				return
+			a.jolt.y = 1.0 if fposmod(_t * 2.3 + s.n * 0.4, 1.0) < 0.25 else 0.0
+			_play(a, "feed", _loop(a, FPS.feed))
 		"windup":
 			# leans back, trembles harder and harder, and turns red
 			var k := clampf(s.t / Tune.WINDUP, 0.0, 1.0)
@@ -605,12 +702,13 @@ func _sick(w: World, s: Sick, alpha: float) -> void:
 				_play(a, "idle", _loop(a, 3.4) + s.n)
 
 
-func _fallen(s: Sick, alpha: float) -> void:
+func _fallen(w: World, s: Sick, alpha: float) -> void:
 	## Put down for good. They fall away from the blow, stay there, and sink into the dark.
-	var a := _actor(s, "sick", "sick_c%d" % (s.look % 6))
+	var new := not actors.has(s.id)
+	var a := _actor(s, "sick", "sick_" + s.role if s.role != "" else "sick_c%d" % (s.look % 6))
 	_step(a, s, alpha)
-	a.want = 1.0
-	a.clear = move_toward(a.clear, 1.0, _dt * 6.0)
+	a.want = 1.0 if _in_sight(w, s.pos, a, s.n) else 0.0
+	a.clear = a.want if new else move_toward(a.clear, a.want, _dt * 6.0)
 	a.tell = 0.0
 	if a.act == "fall" and a.act_t < 0.12:
 		_turn(a, s.face)
@@ -671,16 +769,89 @@ func _ring(e: Sprite2D, a: Actor) -> void:
 	e.set_instance_shader_parameter("region", Color(r.position.x, r.position.y, r.size.x, r.size.y))
 
 
+func _act(a: Actor, anim: String, salt := 0) -> void:
+	## Somebody doing one thing on the spot, in a scene or at a job.
+	var n := able(a.sheet, anim, a.rows)
+	match anim:
+		"cower":                      # small, against the wall, and shaking
+			a.jolt.x = roundf(sin(_t * 33.0 + salt) * 0.62)
+			_play(a, "cower", _loop(a, FPS.cower))
+		"fall":
+			_play(a, "fall", mini(_loop(a, 9.0), int(Art.anims[a.sheet][n].n) - 1))
+		"down":
+			_play(a, "down", 1)
+		"windup", "lunge", "raise":   # held at the end instead of starting over
+			_play(a, anim, mini(_loop(a, FPS[anim]), int(Art.anims[a.sheet][n].n) - 1))
+		"walk", "run":
+			_play(a, anim, int(a.cycle))
+		"peek":                       # drawn leaning round an edge on the right
+			a.turned = _solid(a.at + Vector2(-13, -4)) and not _solid(a.at + Vector2(13, -4))
+			_play(a, anim, _loop(a, FPS.peek))
+			a.turned = false
+		_:
+			_play(a, anim, _loop(a, FPS.get(anim, 4.0)) + (salt if n == "idle" else 0))
+
+
+func _solid(p: Vector2) -> bool:
+	return _light.campus.cells[_light.campus.cell_index(p)] in [Campus.WALL, Campus.FACE, Campus.TALL]
+
+
+func _in_sight(w: World, at: Vector2, a: Actor, salt: int) -> bool:
+	## People in the rooms of the big campus are only seen by who can look into the room. The old
+	## quad and the open ground always show everybody, and a scene shows all of its place.
+	if a.t > 0.0 and (_tick + salt) % 7 != 0 and actors.has(a.id) and a.drawn != []:
+		return a.want > 0.5
+	if not w.campus.indoor(at) or StageSet.QUAD.has_point(at):
+		return true
+	if w.eye().is_finite():
+		return true
+	return w.player.pos.distance_to(at) < 40.0 or w.sees(w.player.pos, at, false)
+
+
 # --------------------------------------------------------------------------
 # Festival visitors
 # --------------------------------------------------------------------------
 func _passer(w: World, q: Passer, alpha: float) -> void:
-	var a := _actor(q, "passer", "crowd_c%d" % (q.look % 6))
+	var new := not actors.has(q.id)
+	var a := _actor(q, "passer", "crowd_" + q.role if q.role != "" else "crowd_c%d" % (q.look % 6))
 	var going := _step(a, q, alpha)
-	a.clear = 1.0
+	var salt := q.id.hash() % 97
+	a.want = 1.0 if _in_sight(w, q.pos, a, salt) else 0.0
+	a.clear = a.want if new else move_toward(a.clear, a.want, _dt * 5.0)
+	a.low = 0
 	_turn(a, q.face)
+	match q.mode:
+		"hit":
+			a.left = q.face.x < 0.0
+			if new or a.act != "fall":
+				a.act = "fall"
+				a.act_t = 9.0 if new else 0.0
+				a.squash = 0.0 if new else 0.7
+			if a.act_t < 0.10:
+				_play(a, "idle", 0)
+				return
+			a.low = LOW
+			var n: int = Art.anims.crowd[able("crowd", "fall", a.rows)].n
+			_play(a, "fall", mini(int((a.act_t - 0.10) * 11.0), n - 1))
+			return
+		"down":
+			a.left = q.face.x < 0.0
+			a.low = LOW
+			_play(a, "down", 1)
+			return
+	a.act = ""
 	if going:
-		_play(a, "run" if q.vel.length() > 80.0 else "walk", int(a.cycle))
+		var fast := q.vel.length() > 80.0
+		if q.mode == "flee":          # they look back, stumble, do not run like athletes
+			a.jolt.x = roundf(sin(a.cycle * 0.8 + salt) * 0.7)
+		_play(a, "run" if fast else "walk", int(a.cycle))
+		return
+	if q.mode == "act":
+		a.low = LOW if q.anim in ["fall", "down"] else 0
+		_act(a, q.anim if q.anim != "" else "idle", salt)
+		return
+	if q.mode in ["gape", "flee"]:
+		_play(a, "peek" if q.mode == "gape" and salt % 3 == 0 else "idle", _loop(a, 4.0) + salt % 4)
 		return
 	var sp := w.speaker()
 	var near := sp.playing and q.pos.distance_to(sp.pos) < 200.0
@@ -731,6 +902,10 @@ func event(e: Dictionary, w: World) -> void:
 				a.flash = 0.55 * Settings.num("flash")
 				a.squash = 1.0
 				a.jolt = e.dir * 5.0
+		"bitten":
+			var a: Actor = actors.get(e.get("who", ""))
+			if a != null:
+				a.flash = 0.5 * Settings.num("flash")
 		"sick_down":
 			_perform("sick_%d" % int(e.n), "fall")
 		"mate_down":
@@ -752,6 +927,17 @@ func event(e: Dictionary, w: World) -> void:
 			for s in w.sick:
 				if s.pos.distance_to(at) < 3.0 and actors.has(s.id):
 					actors[s.id].squash = 1.0
+		"knocking":                   # the hand meets the door when one hears it
+			for a: Actor in actors.values():
+				if a.anim == "knock" and a.at.distance_to(at) < 60.0:
+					a.t = 1.0 / FPS.knock
+		"bang":
+			for m: Mate in w.mates.values():
+				var a: Actor = actors.get(m.id)
+				if a != null and m.mode == "hold" and m.brace == e.get("id", ""):
+					a.hit_t = 0.0
+					a.jolt = -m.face * (3.0 if e.get("angry", false) else 1.6)
+					a.squash = 0.45 if e.get("angry", false) else 0.2
 		"windup":
 			var a: Actor = actors.get("sick_%d" % int(e.n))
 			if a != null:

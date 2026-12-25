@@ -15,6 +15,7 @@ uniform float vignette = 0.2;
 uniform vec3 flash = vec3(0.0);
 uniform float dark = 0.0;
 uniform float hurt = 0.0;
+uniform float far = 0.0;             // looking down from a window: bluer and darker toward the edges
 // People who must never get lost behind the scenery: the player and whoever is with them.
 uniform sampler2D sheet_a : filter_nearest;
 uniform sampler2D sheet_b : filter_nearest;
@@ -65,6 +66,7 @@ void fragment() {
 	vec2 m = (t + 0.5) / texels - 0.5;
 	float v = m.x * m.x + m.y * m.y * 0.7;
 	o *= 1.0 - vignette * smoothstep(0.08, 0.42, v);
+	o *= mix(vec3(1.0), vec3(0.34, 0.44, 0.66), far * (0.18 + 0.82 * smoothstep(0.03, 0.30, v)));
 	o = mix(o, vec3(0.42, 0.05, 0.07), hurt * 0.8 * smoothstep(0.13, 0.46, v));
 	COLOR = vec4((o + flash) * (1.0 - dark), 1.0);
 }

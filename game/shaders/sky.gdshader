@@ -18,8 +18,8 @@ void vertex() {
 
 void fragment() {
 	vec2 p = floor(wp) + 0.5;
-	float roof = texture(info, p / MAP).a;
-	float reach = roof > 0.75 ? texture(depth_map, p / MAP).r : 1.0;
+	float roof = texelFetch(info, ivec2(max(p, vec2(0.0)) / 16.0), 0).a;
+	float reach = roof > 0.75 ? texture(depth_map, p / (vec2(textureSize(depth_map, 0)) * 16.0)).r : 1.0;
 	// slow, wide clouds keep large floors from looking like one flat colour
 	float cloud = noise2(p * vec2(0.0062, 0.0088) + vec2(clock * 0.021, clock * 0.008)) - 0.5;
 	COLOR = vec4(mix(indoors, open_air * (1.0 + cloud * 2.0 * clouds), reach) * 0.5, 1.0);

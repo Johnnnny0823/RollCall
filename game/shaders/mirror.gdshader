@@ -23,7 +23,7 @@ void fragment() {
 	float down = max(p.y - foot.y, 0.0);
 	float wob = floor((noise1(p.y * 0.6 + clock * 3.0) - 0.5) * (1.0 + down * 0.09) * 2.0 + 0.5);
 	vec4 t = texture(TEXTURE, UV + vec2(wob * TEXTURE_PIXEL_SIZE.x, 0.0));
-	float w = texture(wet, p / MAP).r;
+	float w = texelFetch(wet, ivec2(max(p, vec2(0.0))), 0).r;
 	float pud = step(1.06 - pool * 0.64, w);
 	float soak = step(0.04, w) * film;
 	vec2 here = SCREEN_UV / SCREEN_PIXEL_SIZE;

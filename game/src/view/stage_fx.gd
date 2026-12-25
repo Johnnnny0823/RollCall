@@ -7,6 +7,8 @@ extends RefCounted
 const LIT := 130
 const GLOW := 70
 const RINGS := 22
+const FELT := ["hurt", "down", "flicker", "blackout", "swing", "swing_miss", "swing_hit"]        ## these always count, wherever the picture is
+const EAR := 120.0                ## px beyond the picture where things still raise dust
 const PAPER := Color(0.98, 0.94, 0.82)
 const ALARM := Color(1.0, 0.42, 0.26)
 const PADDING := Color(0.50, 0.64, 0.92)      ## what flies off a vest or a sleeve
@@ -437,7 +439,7 @@ func _air(w: World, dt: float) -> void:
 		_steam((_campus.anchors.breakfast as Vector2) + Vector2(11 + _rng.randf_range(-4, 4), 4), 12.0)
 	if StageLight.waiting(w) and _due("bag", 0.36, dt):
 		_steam(StageSet.LEFT_BEHIND + Vector2(19 + _rng.randf_range(-3, 3), 2), 13.0)
-	if w.phase == "dawn":
+	if w.phase == "dawn" and w.clock < 640.0:
 		_morning(dt)
 	if w.is_set("cooking") and _due("pot", 0.24, dt):
 		_steam((_campus.anchors.cooker as Vector2) + Vector2(_rng.randf_range(-4, 4), 1), 19.0)
@@ -520,6 +522,10 @@ func event(e: Dictionary, w: World) -> void:
 	if e.e == "noise":
 		_noise(e, w)
 		return
+	if not near and not e.e in FELT and not _seen.grow(EAR).has_point(at):
+		if e.e == "door_broken" and e.get("kind", "") == "gate" and _campus.region_of(at) == _campus.region_of(middle):
+			shake(0.45)              # everybody on the campus feels this one
+		return
 	if w.is_set("resting") and _rng.randf() < 0.9:
 		return            # fourteen ticks go by in one frame while someone sleeps
 	match e.e:
@@ -595,6 +601,13 @@ func event(e: Dictionary, w: World) -> void:
 		"sick_down":           # dust when the weight arrives, not before
 			dust(at, 7, 1.0, 26.0, 0.20)
 			shake(0.10, at)
+		"bitten":
+			hit(at, 20.0, Color(0.92, 0.50, 0.46))
+			dust(at, 5, 0.9, 24.0, 0.16)
+			shake(0.16, at)
+		"gate_down":
+			dust(at, 8, 1.1, 40.0)
+			shake(0.40, at)
 		"thud":
 			dust(at, 4, 1.0, 24.0)
 			hit(at, 14.0)
@@ -664,7 +677,6 @@ func event(e: Dictionary, w: World) -> void:
 			dust(at, 7, 1.0, 34.0)
 			shake(0.42, at)
 		"door_broken" when e.get("kind", "") == "gate":
-			# everybody on the campus feels this one
 			sparks(at, 22, 20.0, 88.0)
 			chips("splinter", at, 14, Vector2.LEFT, 90.0, IRON)
 			for k in 4:

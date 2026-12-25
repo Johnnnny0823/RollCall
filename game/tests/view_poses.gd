@@ -19,7 +19,10 @@ func all() -> Dictionary:
 		"home": home, "yard": yard, "stalls": stalls, "push": push, "shove": shove, "tell": tell, "hurt": hurt, "throw": throw_can, "flicker": flicker,
 		"blackout": blackout, "bolt": bolt, "rest": rest, "roll": roll, "glass": glass, "base_day": base_day, "down": down, "dev": dev, "hidden": hidden, "doors": doors, "lock_day": lock_day, "lock_night": lock_night, "lock_dawn": lock_dawn,
 		"armed_down": armed.bind("mop", Vector2.DOWN), "armed_up": armed.bind("bat", Vector2.UP), "armed_left": armed.bind("spike", Vector2.LEFT), "armed_right": armed.bind("spear", Vector2.RIGHT),
-		"swing": swing, "swing_mop": swing.bind("mop"), "thrust": swing.bind("spear"), "windup": windup, "fallen": fallen, "mate_down": mate_down, "boarded": boarded, "floor_items": floor_items, "gate_down": gate_down, "search": search, "soaked": soaked, "ringing": ringing}
+		"swing": swing, "swing_mop": swing.bind("mop"), "thrust": swing.bind("spear"), "windup": windup, "fallen": fallen, "mate_down": mate_down, "boarded": boarded, "floor_items": floor_items, "gate_down": gate_down, "search": search, "soaked": soaked, "ringing": ringing,
+		"avenue": avenue, "avenue_night": avenue_night, "teach_night": teach_night, "storey_day": storey_day, "storey_night": storey_night, "storey_lit": storey_lit, "terrace": terrace, "terrace_night": terrace_night,
+		"stairs": stairs, "scene": scene, "scene_lab": scene_lab, "scene_gate": scene_gate, "look": look, "look_day": look_day, "dusk2": dusk2, "noon2": noon2, "morning2": morning2, "union_day": union_day, "library": library,
+		"gym": gym, "field": field, "scene_showers": scene_showers, "scene_dark": scene_dark, "biz_day": biz_day, "ee_day": ee_day, "main_gate": main_gate, "hold": hold, "panic": panic, "marks": marks, "people": people}
 
 
 func pose(n: String) -> void:
@@ -355,8 +358,10 @@ func flicker() -> void:
 	place(w.player, Vector2(620, 600), Vector2.UP)
 	w.flags.tested = true
 	w.flags.place = "a"
-	Story._start_siren(w)
-	play(4.75)
+	Cuts.start(w, "gate")
+	Cuts.stop(w)
+	w.phase_t = 8.4
+	play(1.25)
 
 
 func blackout() -> void:
@@ -624,3 +629,345 @@ func barricade() -> void:
 			s.door = "base_e"
 			i += 1
 	play(1.6)
+
+
+# --------------------------------------------------------------------------
+# The big campus
+# --------------------------------------------------------------------------
+func some_lamps() -> void:
+	## The map's own lamps are used as soon as it has any. Until then a few stand in, so that
+	## there is something to look at and to check.
+	var d := Campus.shared().data
+	if not (d.lights as Array).is_empty() or d.has("test_lamps"):
+		return
+	d.test_lamps = true
+	var white := [1.0, 0.95, 0.84]
+	for x in range(9, 58, 9):
+		for q: Array in [["teach", x + 10, 74], ["teach", x + 2, 146], ["teach", x + 63, 146], ["teach", x + 10, 66], ["teach", x + 2, 138]]:
+			d.lights.append({"kind": q[0], "x": q[1] * 16, "y": q[2] * 16 + 8, "hw": 26, "hh": 3, "r": 96, "core": 34, "color": white, "power": 0.62})
+	for x in range(5, 54, 9):
+		for q: Array in [["biz", x + 2, 168], ["biz", x + 10, 114], ["ee", x + 77, 114], ["ee", x + 124, 146], ["ee", x + 124, 138]]:
+			d.lights.append({"kind": q[0], "x": q[1] * 16, "y": q[2] * 16 + 8, "hw": 26, "hh": 3, "r": 96, "core": 34, "color": white, "power": 0.62})
+	for x in range(12, 200, 14):
+		for y: int in [87, 95]:
+			d.lights.append({"kind": "street", "x": x * 16, "y": y * 16, "hw": 3, "hh": 3, "r": 100, "core": 24, "color": [1.0, 0.80, 0.50], "power": 0.8})
+
+
+func _day_world(clock: float, n := 3) -> World:
+	some_lamps()
+	var q := Scenes.day(n, "a", 1.0)
+	q.clock = clock
+	return q
+
+
+func _night_world(calm := true) -> World:
+	some_lamps()
+	var q := _behind_doors(8.0)
+	q.phase_t = 260.0
+	q.rain = 0.4
+	if calm:
+		for s in q.sick:
+			if s.group != "street":
+				place(s, Vector2(700, 600))
+				s.enter("idle")
+	return q
+
+
+func _some_sick(spots: Array, face := Vector2.UP, mode := "idle") -> void:
+	var i := 0
+	for s in w.sick:
+		if s.group != "street" and i < spots.size():
+			s.delay = 0.0
+			place(s, spots[i], face)
+			s.home = s.pos
+			s.wait = 9.0
+			s.enter(mode)
+			i += 1
+
+
+func avenue() -> void:
+	bind(_day_world(985.0))
+	place(w.player, Vector2(1560, 1456), Vector2.RIGHT)
+	play(1.6)
+
+
+func avenue_night() -> void:
+	bind(_night_world())
+	place(w.player, Vector2(1560, 1456), Vector2.RIGHT)
+	_some_sick([Vector2(1700, 1440), Vector2(1740, 1500), Vector2(1450, 1400)], Vector2.LEFT)
+	play(1.0)
+
+
+func teach_night() -> void:
+	## In the corridor of the teaching building. Somebody runs past outside, others stand there.
+	bind(_night_world())
+	place(w.player, Vector2(420, 1200), Vector2.DOWN)
+	var out := outside()
+	_some_sick([out[0], out[out.size() / 2], out[-1], Vector2(640, 1210), Vector2(300, 1040)])
+	var q := Passer.new()
+	q.id = "runner"
+	q.look = 2
+	q.mode = "flee"
+	place(q, out[out.size() / 3], Vector2.RIGHT)
+	w.crowd.append(q)
+	play(1.0)
+
+
+func outside() -> Array:
+	## Places out of doors that the player can see from where they stand, from left to right.
+	var all := []
+	for y in range(-9, 11):
+		for x in range(-17, 18):
+			var at := w.player.pos + Vector2(x, y) * 16.0
+			if not w.campus.indoor(at) and w.fits(at, 6.0) and w.sees(w.player.pos, at, false) and w.campus.region_of(at) == w.campus.region_of(w.player.pos):
+				all.append(at)
+	all.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	return all
+
+
+func storey_day() -> void:
+	bind(_day_world(985.0))
+	place(w.player, Vector2(470, 2350), Vector2.DOWN)
+	play(1.4)
+
+
+func storey_night() -> void:
+	bind(_night_world())
+	place(w.player, Vector2(470, 2350), Vector2.DOWN)
+	_some_sick([Vector2(640, 2340), Vector2(300, 2200)])
+	play(1.0)
+
+
+func storey_lit() -> void:
+	## Upstairs in the only building with light.
+	bind(_night_world())
+	w.flags.lit_ee2 = true
+	place(w.player, Vector2(2130, 2345), Vector2.UP)
+	play(1.0)
+
+
+func terrace() -> void:
+	bind(_day_world(985.0))
+	place(w.player, Vector2(1790, 2310), Vector2.DOWN)
+	play(1.4)
+
+
+func terrace_night() -> void:
+	bind(_night_world())
+	place(w.player, Vector2(1790, 2310), Vector2.DOWN)
+	play(1.0)
+
+
+func stairs() -> void:
+	## A moment after the dark: just arrived upstairs.
+	bind(_day_world(985.0))
+	place(w.player, Vector2(656, 1008), Vector2.UP)
+	play(0.6)
+	var up := Orders.new()
+	up.move = Vector2(0, -1)
+	play(0.5, up)
+	play(0.7)
+
+
+func scene() -> void:
+	bind(_night_world())
+	place(w.player, w.anchor("bedroll") + Vector2(10, 12), Vector2.DOWN)
+	play(0.4)
+	Cuts.start(w, "t102")
+	play(5.0)
+
+
+func scene_lab() -> void:
+	bind(_night_world())
+	w.flags.lit_ee2 = true
+	place(w.player, w.anchor("bedroll") + Vector2(10, 12), Vector2.DOWN)
+	play(0.4)
+	Cuts.start(w, "lab_lit")
+	play(4.4)
+
+
+func scene_showers() -> void:
+	bind(_night_world())
+	place(w.player, w.anchor("bedroll") + Vector2(10, 12), Vector2.DOWN)
+	play(0.4)
+	Cuts.start(w, "showers")
+	play(6.4)
+
+
+func scene_dark() -> void:
+	bind(_night_world())
+	place(w.player, w.anchor("bedroll") + Vector2(10, 12), Vector2.DOWN)
+	play(0.4)
+	Cuts.start(w, "lab_dark")
+	play(4.6)
+
+
+func biz_day() -> void:
+	bind(_day_world(985.0))
+	place(w.player, Vector2(600, 1850), Vector2.DOWN)
+	play(1.0)
+
+
+func ee_day() -> void:
+	bind(_day_world(985.0))
+	place(w.player, Vector2(1580, 1850), Vector2.DOWN)
+	play(1.0)
+
+
+func main_gate() -> void:
+	bind(_day_world(985.0))
+	place(w.player, Vector2(300, 1450), Vector2.RIGHT)
+	play(1.0)
+
+
+func hold() -> void:
+	## Companions lean on the door next to the player.
+	barricade()
+	place(w.player, Vector2(300, 178), Vector2.RIGHT)
+	var t: Thing = w.things.table_3
+	t.wedge = ""
+	t.pos = Vector2(120, 214)
+	t._prev = t.pos
+	w.doors.base_e.hp = 90.0
+	w.settle()
+	for m: Array in [["cen", -9.0], ["you", 9.0]]:
+		var q: Mate = w.mates[m[0]]
+		var d: Door = w.doors.base_e
+		place(q, d._mid + Vector2(-15, m[1]), Vector2.RIGHT)
+		q.brace = "base_e"
+		q.enter("hold")
+	play(0.8)
+
+
+func scene_gate() -> void:
+	bind(_day_world(1076.0))
+	place(w.player, Vector2(700, 300), Vector2.DOWN)
+	play(0.4)
+	Cuts.start(w, "gate")
+	play(3.0)
+
+
+func look() -> void:
+	bind(_night_world())
+	place(w.player, Vector2(416, 2350), Vector2.DOWN)
+	_some_sick([Vector2(500, 1400), Vector2(620, 1430), Vector2(440, 1460), Vector2(700, 1380)], Vector2.LEFT)
+	play(0.4)
+	w.flags.look = "teach2_look"
+	w.cue("look_on", w.eye(), {"id": "teach2_look"})
+	play(3.4)
+
+
+func look_day() -> void:
+	bind(_day_world(985.0))
+	place(w.player, Vector2(1880, 2256), Vector2.RIGHT)
+	play(0.4)
+	w.flags.look = "terrace_e"
+	w.cue("look_on", w.eye(), {"id": "terrace_e"})
+	play(3.4)
+
+
+func _second_day(clock: float, at: Vector2) -> void:
+	some_lamps()
+	var q := Scenes.dawn(3, ["cen", "you", "man"], "a")
+	q.flags.rolled = true
+	q.flags.ate = true
+	q.clock = clock
+	q.phase_t = 300.0
+	bind(q)
+	place(w.player, at, Vector2.RIGHT)
+	play(1.6)
+
+
+func dusk2() -> void:
+	_second_day(1058.0, Vector2(620, 600))
+
+
+func noon2() -> void:
+	_second_day(725.0, Vector2(620, 600))
+
+
+func morning2() -> void:
+	_second_day(560.0, Vector2(620, 600))
+
+
+func union_day() -> void:
+	bind(_day_world(985.0))
+	place(w.player, Vector2(1640, 1200), Vector2.DOWN)
+	play(1.0)
+
+
+func library() -> void:
+	bind(_day_world(985.0))
+	place(w.player, Vector2(2780, 1480), Vector2.DOWN)
+	play(1.0)
+
+
+func gym() -> void:
+	bind(_day_world(985.0))
+	place(w.player, Vector2(1900, 420), Vector2.DOWN)
+	play(1.0)
+
+
+func field() -> void:
+	bind(_day_world(985.0))
+	place(w.player, Vector2(2760, 420), Vector2.DOWN)
+	play(1.0)
+
+
+func panic() -> void:
+	bind(_day_world(1078.0))
+	place(w.player, Vector2(330, 700), Vector2.UP)
+	play(0.2)
+	Cuts.start(w, "gate")
+	Cuts.stop(w)
+	play(5.0)
+
+
+func marks() -> void:
+	bind(_day_world(985.0))
+	place(w.player, Vector2(588, 578), Vector2.RIGHT)
+	var i := 0
+	for k: String in ["blood", "blood", "blood", "drag", "papers", "papers", "glass", "bag", "shoe", "phone"]:
+		w.mark(k, Vector2(480 + (i % 5) * 46, 560 + i / 5 * 40))
+		i += 1
+	play(0.6)
+
+
+func people() -> void:
+	## Every movement a passer-by or an infected person can be asked for, side by side.
+	bind(_day_world(985.0))
+	view.camera_lock = Vector2(700, 610)
+	place(w.player, Vector2(700, 700), Vector2.UP)
+	var roles := ["guard", "girl", "zhe", "stu_a", "stu_b", "stu_c", "", "nobody_drew_this"]
+	var acts := ["idle", "work", "knock", "cower", "peek", "sit", "fall", "no_such_movement"]
+	w.crowd.clear()
+	for i in roles.size():
+		var q := Passer.new()
+		q.id = "test_%d" % i
+		q.role = roles[i]
+		q.look = i
+		q.mode = "act"
+		q.anim = acts[i]
+		place(q, Vector2(570 + i * 36, 560), Vector2.DOWN)
+		q.post = q.pos
+		w.crowd.append(q)
+	for i in 2:
+		var q := Passer.new()
+		q.id = "test_down_%d" % i
+		q.mode = ["hit", "down"][i]
+		place(q, Vector2(570 + i * 44, 600), Vector2.DOWN)
+		w.crowd.append(q)
+	var k := 0
+	for s in w.sick:
+		if k >= 8:
+			s.delay = 99.0
+			continue
+		s.delay = 0.0
+		s.role = "girl" if k == 0 else ("nobody_drew_this" if k == 7 else "")
+		place(s, Vector2(570 + k * 36, 650), Vector2.DOWN)
+		s.anim = ["idle", "knock", "windup", "bang", "no_such_movement", "alert", "stagger", "idle"][k]
+		s.enter(["act", "act", "act", "act", "act", "rise", "feed", "act"][k])
+		k += 1
+	for i in 40:
+		view.consume([], w)
+		view.frame(w, 1.0, Tune.DT)

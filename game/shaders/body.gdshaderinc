@@ -1,11 +1,10 @@
 // Everything that stands on the ground: lit by the light at its own feet, so a sprite never
 // picks up light from the floor that happens to be drawn behind its head.
 #include "res://shaders/common.gdshaderinc"
+#include "res://shaders/sun.gdshaderinc"
 
 uniform sampler2D light_face : filter_nearest;
 uniform sampler2D light_floor : filter_nearest;
-uniform sampler2D sun : filter_nearest;
-uniform vec3 sun_color = vec3(0.0);
 uniform vec2 sun_dir = vec2(0.9, 0.5);
 uniform int sun_mode = 0;               // 0 mask in place, 1 mask followed down the ray, 2 constant
 uniform float sun_flat = 0.8;
@@ -33,10 +32,10 @@ void fragment() {
 	vec3 lit = texture(light_face, (here + vec2(0.0, foot.y + 1.5 - wp.y)) / size).rgb * 2.0;
 	float s = sun_flat;
 	if (sun_mode == 0) {
-		s = texture(sun, wp / MAP).r;
+		s = sunlit(wp);
 	} else if (sun_mode == 1) {
 		float z = max(foot.y - wp.y, 0.0);
-		s = texture(sun, (vec2(wp.x, foot.y) + sun_dir * z) / MAP).r;
+		s = sunlit(vec2(wp.x, foot.y) + sun_dir * z);
 	}
 	vec3 c = t.rgb * (lit + sun_color * s + fx.w);
 	c = soft(c);
