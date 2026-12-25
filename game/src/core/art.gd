@@ -5,6 +5,7 @@ var props := {}
 var anims := {}
 var extras := {}
 var portraits := {}
+var place := {}          ## sprites of the big campus: assets/art/place.png
 
 
 func _enter_tree() -> void:
@@ -12,6 +13,7 @@ func _enter_tree() -> void:
 	anims = _read("anims")
 	extras = _read("extras")
 	portraits = _read("portraits")
+	place = _read("place")
 
 
 func _read(n: String) -> Dictionary:

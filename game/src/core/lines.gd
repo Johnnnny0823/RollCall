@@ -189,8 +189,26 @@ const SKILL := {
 }
 
 
+## Words over somebody's head. A key that ends in a number is one of several to pick from.
+const MUTTER := {
+	"what0": "他們在跑什麼？", "what1": "是在拍片嗎？", "what2": "欸，那邊怎麼了？", "run0": "快跑！", "run1": "不要停！", "help0": "救命！", "ow0": "好痛…",
+}
+## Place and time at the start of a scene.
+const CAPTION := {
+	"gate": "東校門  17:52", "t102": "教學大樓 102 教室  同一時間", "showers": "體育中心淋浴間  同一時間", "e201": "電學大樓 2 樓  同一時間",
+}
+
+
 static func say(key: String) -> String:
 	return SAY.get(key, key)
+
+
+static func mutter(key: String) -> String:
+	return MUTTER.get(key, key)
+
+
+static func caption(key: String) -> String:
+	return CAPTION.get(key, key)
 
 
 static func count(prefix: String) -> int:

@@ -3,13 +3,14 @@ extends RefCounted
 ## The whole game state and its 60 Hz clock. No nodes, no rendering: the view reads this,
 ## saves write this, and the headless tests run exactly this.
 
-const VERSION := 3
-const READS := [2, 3]          ## versions from_dict still understands
+const VERSION := 4
+const READS := [2, 3, 4]       ## versions from_dict still understands
 
 var seed_value := 1
 var tick_n := 0
 var time := 0.0
-var phase := "day"          ## day, siren, night, dawn
+var day := 1                ## which day of the story it is; the roll call begins a new one
+var phase := "day"          ## day = the festival, siren = the outbreak, night, dawn = morning until dusk from the second day on
 var phase_t := 0.0
 var clock := 966.0          ## minutes since midnight
 var rain := 0.0             ## 0 dry .. 1 storm
@@ -43,6 +44,7 @@ var _dyn_low: Array[Rect2] = []
 var _dirty := true
 var _slow_t := 0.0
 var _seen_spots: Array[Vector2] = []    ## infected the companions know about
+var _near := {}                         ## scratch of _separate(): cell -> bodies in it
 
 
 static func fresh(seed_number: int) -> World:
@@ -179,7 +181,40 @@ func bodies() -> Array[Body]:
 func person(pid: String) -> Body:
 	if pid == "player":
 		return player
-	return mates.get(pid)
+	if mates.has(pid):
+		return mates[pid]
+	return passer(pid) if pid != "" else null
+
+
+func passer(pid: String) -> Passer:
+	for q in crowd:
+		if q.id == pid:
+			return q
+	return null
+
+
+func hop(b: Body) -> bool:
+	## Up or down the stairs whose landing b is standing on.
+	var s := campus.stairs_at(b.pos)
+	if s.is_empty():
+		return false
+	var from := b.pos
+	b.pos = campus.open_near(s.to, b.r)
+	b._prev = b.pos
+	b._mark = b.pos
+	b.drop_path()
+	cue("stairs", b.pos, {"who": b.id, "from": from, "up": s.up})
+	return true
+
+
+func apart(a: Vector2, b: Vector2) -> float:
+	## How far one has to go, roughly, stairs included.
+	var ra := campus.region_of(a)
+	var rb := campus.region_of(b)
+	if ra == rb:
+		return a.distance_to(b)
+	var way := campus.way(ra, rb)
+	return 9999.0 if not way.is_finite() else a.distance_to(way) + 48.0
 
 
 func shift(b: Body, d: Vector2, under := false) -> void:
@@ -224,36 +259,42 @@ func _separate() -> void:
 	for q in crowd:
 		if not q.gone:
 			list.append(q)
-	var n := list.size()
-	for i in n:
+	# Only bodies in the same or a neighbouring 16 px cell can touch.
+	_near.clear()
+	var wide := campus.w
+	for i in list.size():
 		var a := list[i]
-		for j in range(i + 1, n):
-			var b := list[j]
-			var dx := b.pos.x - a.pos.x
-			if dx > 11.0 or dx < -11.0:
+		var at := campus.cell_index(a.pos)
+		for c: int in [at, at - 1, at + 1, at - wide, at + wide, at - wide - 1, at - wide + 1, at + wide - 1, at + wide + 1]:
+			var there: Variant = _near.get(c)
+			if there == null:
 				continue
-			var dy := b.pos.y - a.pos.y
-			if dy > 11.0 or dy < -11.0:
-				continue
-			var l2 := dx * dx + dy * dy
-			if l2 >= 100.0:
-				continue
-			var l := sqrt(maxf(l2, 0.01))
-			var push := (10.0 - l) * 0.5
-			var nx := dx / l
-			var ny := dy / l
-			if l2 < 0.02:
-				nx = 1.0 if (i + j) % 2 == 0 else -1.0
-				ny = 0.3
-			var v := Vector2(nx, ny) * push
-			if i == 0:  # the player yields less, so a crowd cannot shove them around
-				var held := player.grab != ""
-				if not held:
-					shift(a, -v * 0.35, player.sneak)
-				shift(b, v * 1.5)
-			else:
-				shift(a, -v)
-				shift(b, v)
+			for j: int in there:
+				var b := list[j]
+				var dx := a.pos.x - b.pos.x
+				var dy := a.pos.y - b.pos.y
+				var l2 := dx * dx + dy * dy
+				if l2 >= 100.0:
+					continue
+				var l := sqrt(maxf(l2, 0.01))
+				var push := (10.0 - l) * 0.5
+				var nx := dx / l
+				var ny := dy / l
+				if l2 < 0.02:
+					nx = 1.0 if (i + j) % 2 == 0 else -1.0
+					ny = 0.3
+				var v := Vector2(nx, ny) * push
+				if j == 0:  # the player yields less, so a crowd cannot shove them around
+					if player.grab == "":
+						shift(b, -v * 0.35, player.sneak)
+					shift(a, v * 1.5)
+				else:
+					shift(b, -v)
+					shift(a, v)
+		if _near.has(at):
+			(_near[at] as Array).append(i)
+		else:
+			_near[at] = [i]
 	for th: Thing in things.values():
 		if th.at != "":
 			continue
@@ -289,6 +330,8 @@ func sees(a: Vector2, b: Vector2, low: bool) -> bool:
 	## Straight line over the tile grid. Glass is clear, shut doors are not, and low cover
 	## or a table hides someone who is crouching.
 	var c := campus
+	if c.region_of(a) != c.region_of(b):
+		return false
 	var x := int(a.x) >> 4
 	var y := int(a.y) >> 4
 	var x1 := int(b.x) >> 4
@@ -334,6 +377,9 @@ func shows(s: Sick) -> bool:
 	## glass while the lamp in the base classroom is lit.
 	if s.delay > 0.0:
 		return false
+	var at := eye()
+	if at.is_finite():         # looking somewhere else: a scene, or out of an upstairs window
+		return s.pos.distance_squared_to(at) < 460.0 * 460.0 and (flags.has("cut") or not campus.indoor(s.pos))
 	if sees(player.pos, s.pos, false):
 		return true
 	if is_set("base_lamp") and campus.in_zone(player.pos, "base"):
@@ -367,6 +413,30 @@ func cue(kind: String, at: Vector2, more := {}) -> void:
 	var d := {"e": kind, "pos": at}
 	d.merge(more)
 	events.append(d)
+
+
+func eye() -> Vector2:
+	## Where the picture belongs when it is not on the player: a scene somewhere else, or the view from a window.
+	if flags.has("cut"):
+		return Vector2(flags.cut.cam[0], flags.cut.cam[1])
+	if flags.has("look"):
+		for q: Dictionary in campus.looks:
+			if q.id == flags.look:
+				return q.at
+	return Vector2.INF
+
+
+func talk(id: String, more := {}) -> void:
+	## A conversation in the box with the portraits (Talks.T). Everything stands still until the player has read it, so
+	## it is only for moments when nothing is after anybody.
+	var d := {"id": id}
+	d.merge(more)
+	cue("dialog", player.pos, d)
+
+
+func mutter(b: Body, key: String, tone := "mutter") -> void:
+	## A few words over somebody's head. Nobody has to press anything and nothing waits. tone: mutter, wail, scream.
+	cue("mutter", b.pos, {"who": b.id, "key": key, "tone": tone})
 
 
 func say(who: String, key: String, wait := 0.0) -> void:
@@ -468,7 +538,7 @@ func danger_near(p: Vector2, dist: float) -> bool:
 # --------------------------------------------------------------------------
 func to_dict() -> Dictionary:
 	var d := {
-		"version": VERSION, "seed": seed_value, "rng": str(rng.state), "tick": tick_n, "time": time, "phase": phase, "phase_t": phase_t,
+		"version": VERSION, "day": day, "seed": seed_value, "rng": str(rng.state), "tick": tick_n, "time": time, "phase": phase, "phase_t": phase_t,
 		"clock": clock, "rain": rain, "mains": mains, "flags": Pack.enc(flags), "log": Pack.enc(log_book), "pending": Pack.enc(pending),
 		"player": Pack.save(player), "mates": {}, "sick": [], "fallen": [], "crowd": [], "things": {}, "doors": {}, "born": born,
 		"slow_t": _slow_t, "spots": Pack.enc(_seen_spots), "waves": _waves.map(func(v: Wave) -> Dictionary: return v.save()),
@@ -503,6 +573,7 @@ static func from_dict(d: Dictionary) -> World:
 	w.tick_n = int(d.tick)
 	w.time = d.time
 	w.phase = d.phase
+	w.day = int(d.get("day", 2 if w.phase == "dawn" else 1))
 	w.phase_t = d.phase_t
 	w.clock = d.clock
 	w.rain = d.rain
@@ -536,13 +607,18 @@ static func from_dict(d: Dictionary) -> World:
 		w.things[k] = th
 	for def: Dictionary in w.campus.doors:
 		var door := Door.new()
-		if not d.doors.has(def.id):
+		if d.doors.has(def.id):
+			Pack.load_into(door, d.doors[def.id])
+			door.bind(def)
+		elif int(d.version) < 4:       # the campus has grown since then
+			door.setup(def)
+		else:
 			return null
-		Pack.load_into(door, d.doors[def.id])
-		door.bind(def)
 		w.doors[def.id] = door
 	if int(d.version) == 2:
 		Setup.extras(w)
+	if int(d.version) < 4:
+		Setup.grown(w)
 	w._after_load()
 	w._slow_t = float(d.get("slow_t", 0.0))
 	w._seen_spots.assign(Array(Pack.points(d.get("spots", []))))

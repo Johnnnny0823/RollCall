@@ -47,6 +47,11 @@ static func extras(w: World) -> void:
 		_thing(w, q[0], q[1], w.campus.open_near(Vector2(q[2], q[3]) * 16.0)).hp = Items.full(q[1])
 
 
+static func grown(w: World) -> void:
+	## What a save from before the campus was built out does not know about yet.
+	pass
+
+
 static func _thing(w: World, id: String, kind: String, at: Vector2) -> Thing:
 	var th := Thing.new()
 	th.id = id

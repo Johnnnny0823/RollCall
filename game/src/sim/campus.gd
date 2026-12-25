@@ -18,12 +18,22 @@ var floor_ch: Array = []
 var data: Dictionary = {}
 var anchors: Dictionary = {}
 var zones: Array = []
+var zone_at := PackedInt32Array()    ## per cell, the first zone that covers it, or -1
+var regions: Array = []              ## 0 is the open ground with all ground floors, the rest are upper storeys
+var region := PackedByteArray()      ## per cell, index into regions
+var stairs: Array = []               ## {id, a, b, a_out, b_out} in px
+var link := PackedInt32Array()       ## per cell, the cell at the other end of the stairs that begin here, or -1
+var looks: Array = []                ## windows to watch the open ground from: {id, pos, at, name}
 var doors: Array = []
 var rects: Array[Rect2] = []
 var bucket: Array[PackedInt32Array] = []
 var sight_wall := PackedByteArray()  ## 1 blocks sight, 2 blocks sight only when crouched
 var open_person := PackedByteArray()
 var open_cart := PackedByteArray()
+
+var _zone_rects := {}
+var _zone_names := {}
+var _ways := {}
 
 
 static func shared() -> Campus:
@@ -56,6 +66,7 @@ func _load() -> void:
 		anchors[k] = Vector2(data.anchors[k][0], data.anchors[k][1])
 	zones = data.zones
 	doors = data.doors
+	_name_cells()
 	_merge_rects()
 	for p: Dictionary in data.props:
 		if p.bw > 0 and p.bh > 0:
@@ -70,6 +81,38 @@ func _load() -> void:
 			var i := y * w + x
 			open_person[i] = 1 if cells[i] == FREE and _clear_static(c, 5.5) else 0
 			open_cart[i] = 1 if cells[i] == FREE and _clear_static(c, 9.5) else 0
+
+
+func _name_cells() -> void:
+	zone_at.resize(w * h)
+	zone_at.fill(-1)
+	for i in range(zones.size() - 1, -1, -1):       # the first one listed wins
+		var z: Dictionary = zones[i]
+		for y in range(maxi(0, int(z.y)), mini(h, int(z.y + z.h))):
+			for x in range(maxi(0, int(z.x)), mini(w, int(z.x + z.w))):
+				zone_at[y * w + x] = i
+		if not _zone_rects.has(z.id):
+			_zone_rects[z.id] = []
+			_zone_names[z.id] = z.name
+		_zone_rects[z.id].append(Rect2(z.x * T, z.y * T, z.w * T, z.h * T))
+	regions = data.get("regions", [{"id": "ground", "name": "", "building": "", "level": 1, "x": 0, "y": 0, "w": w, "h": h, "over": [0, 0]}])
+	region.resize(w * h)
+	for i in range(1, regions.size()):
+		var q: Dictionary = regions[i]
+		for y in range(int(q.y), int(q.y + q.h)):
+			for x in range(int(q.x), int(q.x + q.w)):
+				region[y * w + x] = i
+	link.resize(w * h)
+	link.fill(-1)
+	for e: Dictionary in data.get("stairs", []):
+		var s := {"id": e.id, "up": e.up, "down": e.down}
+		for k: String in ["a", "b", "a_out", "b_out"]:
+			s[k] = Vector2(e[k][0], e[k][1])
+		stairs.append(s)
+		link[cell_index(s.a)] = cell_index(s.b_out)
+		link[cell_index(s.b)] = cell_index(s.a_out)
+	for e: Dictionary in data.get("looks", []):
+		looks.append({"id": e.id, "pos": Vector2(e.x, e.y), "at": Vector2(e.at[0], e.at[1]), "name": e.name})
 
 
 func _merge_rects() -> void:
@@ -157,24 +200,76 @@ func ground(p: Vector2) -> String:
 
 
 func zone_id(p: Vector2) -> String:
-	for z: Dictionary in zones:
-		if p.x >= z.x * T and p.x < (z.x + z.w) * T and p.y >= z.y * T and p.y < (z.y + z.h) * T:
-			return z.id
-	return "field"
+	var i := zone_at[cell_index(p)]
+	return zones[i].id if i >= 0 else "campus"
 
 
 func zone_name(id: String) -> String:
-	for z: Dictionary in zones:
-		if z.id == id:
-			return z.name
-	return "校園"
+	return _zone_names.get(id, "校園")
 
 
 func in_zone(p: Vector2, id: String) -> bool:
-	for z: Dictionary in zones:
-		if z.id == id and p.x >= z.x * T and p.x < (z.x + z.w) * T and p.y >= z.y * T and p.y < (z.y + z.h) * T:
+	for r: Rect2 in _zone_rects.get(id, []):
+		if r.has_point(p):
 			return true
 	return false
+
+
+func region_of(p: Vector2) -> int:
+	return region[cell_index(p)]
+
+
+func region_rect(i: int) -> Rect2:
+	var q: Dictionary = regions[i]
+	return Rect2(q.x * T, q.y * T, q.w * T, q.h * T)
+
+
+func under(p: Vector2) -> Vector2:
+	## The spot on the open ground that lies below a place on an upper floor; the place itself on the ground.
+	var i := region_of(p)
+	if i == 0:
+		return p
+	var q: Dictionary = regions[i]
+	return p + Vector2(q.over[0] - q.x, q.over[1] - q.y) * T
+
+
+func stairs_at(p: Vector2) -> Dictionary:
+	## {id, to, up} when p stands on a landing: `to` is where one comes out.
+	for s: Dictionary in stairs:
+		if s.a.distance_squared_to(p) < 100.0:
+			return {"id": s.id, "to": s.b_out, "up": true}
+		if s.b.distance_squared_to(p) < 100.0:
+			return {"id": s.id, "to": s.a_out, "up": false}
+	return {}
+
+
+func way(from: int, to: int) -> Vector2:
+	## The landing to walk to first, for somebody who has to get from one storey to another. INF when there is none.
+	if from == to:
+		return Vector2.INF
+	var key := from * 64 + to
+	if not _ways.has(key):
+		_ways[key] = _find_way(from, to)
+	return _ways[key]
+
+
+func _find_way(from: int, to: int) -> Vector2:
+	var first := {}
+	var ring: Array[int] = [from]
+	while not ring.is_empty():
+		var next: Array[int] = []
+		for r in ring:
+			for s: Dictionary in stairs:
+				for k: Array in [[s.a, s.b], [s.b, s.a]]:
+					var b := region_of(k[1])
+					if region_of(k[0]) != r or b == from or first.has(b):
+						continue
+					first[b] = first.get(r, k[0])
+					if b == to:
+						return first[b]
+					next.append(b)
+		ring = next
+	return Vector2.INF
 
 
 # --- bodies ----------------------------------------------------------------

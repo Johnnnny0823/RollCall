@@ -15,7 +15,8 @@ Engine: Godot 4.8 stable, GDScript, `gl_compatibility`. Full design brief: `CLAU
 - Player-facing text is Traditional Chinese (Taiwan) and lives in `game/src/core/lines.gd` (lead owns it; propose additions in your report.
   UI-only words may live in `game/src/ui/words.gd`). Code, comments, file names are English. Comments explain why, sparingly.
 - Report honestly: what ran, what you saw, what you could not check. Nobody here can hear audio: say "not checked by ear".
-- The machine has little free memory. Use the runner below (it queues, two engines at most). Keep each run under about a minute.
+- The machine has little free memory. Use the runner below (it queues, four engines at most). Keep each run under about a minute; split long checks into parts that can run side by side.
+- Sound is never played out loud: always `--headless` or `--audio-driver Dummy`. The user may have the shipped game open: never stop a process you did not start.
 
 ### Running the game
 
@@ -221,3 +222,88 @@ Common body fields: `pos _prev vel face mode t walked`. `walked` = distance cove
   Props: `Art.props[name] = [x, y, w, h, pivot_x, pivot_y]` in `props.png`; draw so the pivot lands on the object's `pos`.
 - Three pictures define success, all from the same camera position: afternoon under pale yellow awnings; blackout with rain on the red track,
   only the speaker's level meter climbing and infected casting shadows against the evacuation arrows; dawn with steam from a breakfast bag beside an empty chair.
+
+## 7. Version 0.3: the big campus
+
+Scope and the order of play: `docs/M1.md`. The user's wishes behind it: a very large campus with many buildings and storeys; scenes that cut away to
+what happens to other people; an outbreak without a siren that starts with somebody letting an infected in at the gate; talk in a box with
+portraits that waits for Enter; lockers to be picked; armour that has to be made; seeing from indoors what goes on outside.
+Complaints about comparable games that we must not repeat: stiff controls, a clumsy bag and storage, repetitive errands, getting stuck, vague directions.
+
+### 7.1 Ownership for this version (one writer per file)
+
+| Owner | Files |
+|---|---|
+| lead | `game/src/main.gd`, `game/src/sim/*`, `game/src/core/*`, `game/project.godot`, `game/tests/sim_*`, `game/tests/play_*`, `tools/dev/*`, `docs/*`, `STATUS.md`, `tools/art/campusdef.py` |
+| campus | `tools/art/campuspaint.py`, `tools/art/campusdress.py` (new), `tools/art/mappaint.py` (only so that it can be imported), outputs `game/assets/art/ground.png sun_day.png sun_dawn.png wet.png`, `game/data/map.json` |
+| props | `tools/art/place.py` (new), outputs `game/assets/art/place.png`, `game/data/place.json` |
+| people | `tools/art/chars.py`, `tools/art/heads.py`, `tools/art/portraits*.py`, outputs `char_*.png sick_*.png crowd_*.png portraits.png`, `anims.json portraits.json` |
+| ui | `game/src/ui/*`, `game/tests/ui_*` |
+| view | `game/src/view/*`, `game/shaders/*`, `game/tests/view_*` |
+| audio | `tools/audio/*`, `game/assets/audio/*`, `game/data/audio.json`, `game/src/audio/*`, `game/tests/audio_*` |
+
+### 7.2 The map
+
+The world is 212x176 tiles (3392x2816 px). `tools/art/campusdef.py` is the single source: the old quad of `mapdef.py` sits unchanged in the north-west corner
+(all old coordinates stay valid), new buildings and open ground lie east and south of it, and rows from 131 down hold the **upper storeys**.
+Nothing may assume 1408x800 any more: use `Vector2(campus.w, campus.h) * 16`.
+
+`Campus` (see `game/src/sim/campus.gd`):
+- `regions[i]` = `{id, name, building, level, x, y, w, h (tiles), over}`; region 0 is the open ground including every ground floor, the rest are upper storeys.
+  `region_of(p) -> int`, `region_rect(i) -> Rect2` px, `under(p)` = the place on the open ground below a point on an upper floor.
+  The picture must never show anything outside the region it is looking at: other storeys lie right next to it on the grid.
+- `stairs[]` `{id, a, b, a_out, b_out}` px. `a` is the lower landing, `b` the upper one. Walking up into a landing takes a person to the `*_out` of the other end.
+- `looks[]` `{id, pos, at, name}`: windows upstairs where one can stand and watch the ground at `at`.
+- `data.buildings[]` `{id, name, x, y, w, h, style}` tiles; `data.places[]` the names on the campus map; `data.lights[]` `{kind, x, y, hw, hh, r, core, color[3], power}` px;
+  `data.signs[]` `{text, x, y, big}` px, lettering for wall faces; `data.spots{}` `{x, y, kind: cupboard|locker, lock 0..3, pool}` px; `data.roam`, `data.far_paths`, `data.far_stand`.
+- New floor letters: `a` asphalt, `i` brick paving, `q` water, `h` court wood, `j` rubber, `o` carpet, `u` wet-room tile, `l` library carpet, `f` lab floor (old ones as in 4).
+- New doors keep the kinds that exist (`slide`, `metal`, `gate`), sizes 2 and 3 for axis h, 3 for axis v. Latch `lock` = pick it (or force it), `chain` = never opens.
+- `zone_id(p)` answers `campus` where no zone covers the spot.
+
+### 7.3 What the world says about time, scenes and looking away
+
+- `w.day` 1..3+. Phases: `day` = the festival of day 1; `siren` = the outbreak (kept name, there is no siren at its start); `night`; `dawn` = from the roll call until dusk
+  on day 2 and later. During `dawn` `w.clock` runs from 400 (06:40) to 1080 (18:00), so light and ambience must follow the clock, not the phase alone.
+- `w.eye() -> Vector2`: finite when the picture belongs somewhere else than on the player. `w.flags.cut` exists during a scene: `{id, t, cam: [x, y], skip}`.
+  `w.flags.look` = id of a window being looked out of. During a scene the player gets no orders and people elsewhere are really there: draw them as usual.
+- Passer (crowd): `mode` `idle stand leave` as before, new `flee` (running for their life), `gape` (stopped, looking at the people who run), `hit` (caught, 0.5 s), `down` (on the ground),
+  `act` (a scene moves them; `anim` names the animation: `idle walk run sit work knock cower peek`). `look` picks the sheet, `role` is set for people with a name (`guard`, `girl`, `zhe`, `stu_a`, `stu_b`, `stu_c`).
+- Sick: new modes `rise` (1.6 s, a bitten person getting up), `feed` (crouched over somebody), `knock` (beating a door slowly, like a person would).
+- `flags.lock` during lock picking: `{id, pins, set, at, speed, gap, width, left}`; angles are 0..1 turns of the dial, `gap` the middle and `width` the whole width of the notch, `left` = picks in the bag.
+- `Items.SPOTS` stays for the old quad; `Items.spots(w)` lists all of them, `Items.spot_at(id)` works for both, `Items.lock_of(w, id)` = pins still to pick, 0 = open.
+- `things` with `at == "stash"` lie in the box at anchor `stash` in the base classroom (`Items.stashed(w) -> {kind: n}`); making things at home uses them without carrying them.
+- New item kinds: `pick` (lock pick), `plate` (hard plastic off sports gear, only for armour). Armour `sleeve` and `pad` can only be made, never found.
+
+### 7.4 New events
+
+| e | extra | meaning |
+|---|---|---|
+| `dialog` | id, args | a conversation starts: `Talks.lines(id)` / `Talks.choices(id)` (`core/talks.gd`). The interface opens the box, the world waits, a choice comes back through `pick` |
+| `mutter` | who (body id), key, tone | words over somebody's head, `Lines.mutter(key)`; tone `mutter` `wail` `scream` |
+| `cut_start` `cut_end` | id | a scene somewhere else begins / is over: bars at the top and bottom, no prompts, no HUD |
+| `cut_move` | id, how | the camera of the scene goes elsewhere: how `cut` = at once through dark, `pan` = glide |
+| `caption` | key | place and time at the start of a scene, `Lines.caption(key)` |
+| `stairs` | who, from, up | somebody changed storeys (`who == "player"`: short dark, camera snaps) |
+| `look_on` `look_off` | id | the player leans at a window and looks out |
+| `odd` | n | the strange sound at the school gate, pos = where. Three times, closer together each time |
+| `scream` | who, how | a person screams: how `short` `long` `cut` (stops in the middle) |
+| `bitten` | who | somebody other than player and companions is caught |
+| `turned_one` | n | that person gets up again as an infected (Sick n in mode `rise`) |
+| `panic` | n | people start running, n = how many |
+| `bell` | | somebody hits the fire bell; it rings until the blackout |
+| `knocking` | id, kind | knocks on a door; kind `person` or `sick` (slower, wrong rhythm) |
+| `phone` | | a phone rings where it should not |
+| `drip` | | water in the showers |
+| `lock_start` `lock_set` `lock_miss` `lock_open` `lock_stop` | id, n, left, broke | the picking of a lock |
+| `stash` | n | things put into the box at home |
+| `day_start` | day | the morning of a later day; follows `dawn` |
+| `dusk` | | about 40 minutes of clock time before dark on day 2 and later |
+| `nightfall` | day | the later nights begin; no blackout happens, the power is already gone |
+| `wave` | n, of | a group is on its way to the classroom |
+| `wave_over` | n | and has lost interest or is dead |
+
+### 7.5 Look of the new places
+
+Same light, palette and oblique projection as the old quad: two rows of wall face under one row of wall top, dark outlines, props drawn standing on their foot line.
+Every building needs a character of its own at first glance (colour of tiles, floor, furniture). Buildings are seen from above without roofs, like the old quad;
+rooms the player cannot see into are darkened by the view, not by the painter.

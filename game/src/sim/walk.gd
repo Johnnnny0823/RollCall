@@ -5,6 +5,17 @@ extends RefCounted
 
 static func go(w: World, b: Body, goal: Vector2, speed: float, g: AStarGrid2D, near := 6.0, every := 1.1) -> bool:
 	## Moves b toward goal for one tick. True once it is there, or as near as the route allows.
+	var from := w.campus.region_of(b.pos)
+	var to := w.campus.region_of(goal)
+	if from != to:               # another storey: to the stairs first
+		goal = w.campus.way(from, to)
+		if not goal.is_finite():
+			brake(b)
+			return false
+		if b.pos.distance_squared_to(goal) < 81.0:
+			w.hop(b)
+			return false
+		near = 2.0
 	var d := goal - b.pos
 	if d.length_squared() <= near * near:
 		brake(b)

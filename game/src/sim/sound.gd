@@ -5,6 +5,10 @@ extends RefCounted
 
 const SPEED := 5          ## quarter tiles per tick, about 75 tiles a second
 const MAX_WAVES := 20
+const NEVER := 1 << 16
+const STAIRS := 12        ## quarter tiles up or down a flight
+
+static var _kept := {}
 
 
 static func emit(w: World, at: Vector2, loud: float, kind: String, src: String) -> void:
@@ -39,27 +43,28 @@ static func resume(w: World, d: Dictionary) -> void:
 static func rebuild_cost(w: World) -> void:
 	## Cost of entering each cell. Only redone when a door changes or the rain steps up.
 	var c := w.campus
-	var n := c.w * c.h
-	if w._cost.size() != n:
-		w._cost.resize(n)
-	var out := 4 + w._rain_step
-	for i in n:
-		var base := 4 if c.roof[i] else out
-		match c.cells[i]:
-			Campus.WALL:
-				base += int(Tune.WALL_COST * 4.0)
-			Campus.FACE:
-				base += 6
-			Campus.GLASS:
-				base += int(Tune.GLASS_COST * 2.0)
-			Campus.TALL, Campus.VOID:
-				base += 6
-		w._cost[i] = base
+	w._cost = _bare(c, w._rain_step).duplicate()
 	for d: Door in w.doors.values():
 		if d.blocks():
 			for cell in d._cells:
 				w._cost[cell.y * c.w + cell.x] += int(Tune.DOOR_COST * 4.0)
 	w._cost_dirty = false
+
+
+static func _bare(c: Campus, rain: int) -> PackedInt32Array:
+	## Without the doors. Kept for every strength of rain, because the campus is large.
+	if _kept.has(rain):
+		return _kept[rain]
+	var n := c.w * c.h
+	var cost := PackedInt32Array()
+	cost.resize(n)
+	var out := 4 + rain
+	var add := {Campus.FREE: 0, Campus.LOW: 0, Campus.WALL: int(Tune.WALL_COST * 4.0), Campus.FACE: 6, Campus.GLASS: int(Tune.GLASS_COST * 2.0), Campus.TALL: 6, Campus.VOID: 6}
+	var below: int = int(c.regions[0].h) * c.w        # upper storeys lie from here on, and nothing leaks from one to the next
+	for i in n:
+		cost[i] = (4 if c.roof[i] else out) + int(add[c.cells[i]]) if i < below or c.region[i] > 0 else NEVER
+	_kept[rain] = cost
+	return cost
 
 
 static func step(w: World) -> void:
@@ -86,6 +91,8 @@ static func _grow(w: World, v: Wave, upto: int) -> void:
 	var last := gw * c.h
 	var cost := w._cost
 	var dist := v.dist
+	v.dist = PackedInt32Array()          # one owner, or every write would copy the whole campus
+	var link := c.link
 	var limit := v.limit
 	while v.cur <= upto:
 		if v.cur > limit:
@@ -97,6 +104,10 @@ static func _grow(w: World, v: Wave, upto: int) -> void:
 			if dist[i] != here:
 				continue
 			var x := i % gw
+			if link[i] >= 0 and here + STAIRS < dist[link[i]]:
+				dist[link[i]] = here + STAIRS
+				if here + STAIRS <= limit:
+					v.rings[here + STAIRS].append(link[i])
 			for k in 4:
 				var j := i
 				match k:
