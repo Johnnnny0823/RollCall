@@ -3,7 +3,7 @@ extends RefCounted
 ## Every word the player reads. Keys are stable, text is Traditional Chinese (Taiwan).
 ## {0} is filled in by the caller.
 
-const NAMES := {"cen": "阿岑", "you": "阿佑", "man": "小滿", "player": "你", "pa": "校園廣播"}
+const NAMES := {"cen": "阿岑", "you": "阿佑", "man": "小滿", "player": "你", "pa": "校園廣播", "guard": "林伯", "girl": "女孩", "zhe": "阿哲", "stu_a": "阿妤", "stu_b": "家豪", "stu_c": "小昀", "voice": "門後的聲音"}
 
 const SAY := {
 	# --- afternoon ---
@@ -12,14 +12,16 @@ const SAY := {
 	"cen_at_a": "舞台前面。整個操場都聽得到。",
 	"cen_at_b": "中庭好，離走廊近，收工少搬一段。",
 	"cen_test": "放一小段就好，試個音。",
-	"cen_gate": "雨棚那邊有人在撞鐵門。…誰啊？",
+	"cen_gate": "你剛剛有聽到嗎？校門那邊，什麼怪聲音。",
+	"cen_strange": "那個聲音又來了，在校門口。你離得近的話，幫我看一下。",
 	"cen_board": "收攤前還來得及做兩件事。值班表在舞台左邊。",
 	"cen_early_ok": "真的？那我先回教室。線收好了，音箱交給你。",
 	"cen_talk0": "麥克風線要繞八字，下次拉才不會打結。",
 	"cen_talk1": "這首我寫的。副歌很大聲，先跟你說。",
 	"cen_talk2": "社長說繞得漂亮沒有用。我覺得有用。",
 	"cen_closing": "我把麥克風線收完就回去。",
-	"cen_siren": "這不是學校的警報。",
+	"cen_siren": "剛剛那聲尖叫…不是表演吧？",
+	"you_bell": "有人按了火警鈴。哪裡失火了？",
 	"you_talk0": "今天擦傷六個，全部是套圈圈來的。",
 	"you_talk1": "紗布的包裝紙拿來摺紙鶴剛剛好。別笑。",
 	"you_talk2": "第七隻了。摺到一千隻要多少傷患啊。",
@@ -109,7 +111,7 @@ const SAY := {
 	"blocked_sick": "路上有他們，我繞一下。",
 	"blocked_way": "這邊走不通。",
 	"lost_you": "我跟丟了，先待在這裡。",
-	"locked_key": "鎖著，要鑰匙。", "boarded": "從裡面釘死了。", "bus_gone": "校車都開走了，外面上了鎖。",
+	"locked_key": "鎖著，要鑰匙。", "locked_chain": "鐵鍊纏死了，這裡出不去。", "need_pick": "要有開鎖工具。零件可以磨一支。", "boarded": "從裡面釘死了。", "bus_gone": "校車都開走了，外面上了鎖。",
 	"meal_cen": "泡麵加蛋，校慶限定。",
 	"meal_you": "吃慢一點，燙。",
 	"meal_man": "等我，我有帶吐司邊。",
@@ -126,6 +128,11 @@ const SAY := {
 	"cen_late": "…我是不是錯過點名了？",
 	"you_late": "補點一下。阿佑，到。",
 	"man_late": "小滿，補到。早餐有留我的嗎？",
+	# --- the second day and after ---
+	"cen_dusk": "太陽快下去了。快回來，門要關了。", "you_dusk": "快天黑了，回來，不要硬撐。", "man_dusk": "天要黑了！回來吃飯，拜託。",
+	"cen_wave": "外面有腳步聲…很多。都不要出聲。", "you_wave": "他們往這邊來了。退離門邊。", "man_wave": "你聽，好多人在走路。",
+	"cen_over": "走了。先不要開燈。", "you_over": "他們散了。有沒有人受傷？", "man_over": "走掉了…我剛剛都不敢呼吸。",
+	"zhe_away": "走開…不要敲。拜託不要敲。",
 }
 
 ## Prompt next to the use key.
@@ -142,13 +149,16 @@ const ACT := {
 	"board": "扶小滿上車", "support": "扶著小滿走", "you_push": "請阿佑直接推回教室", "you_along": "請阿佑推著車跟你走",
 	"follow_cen": "請阿岑跟上", "follow_you": "請阿佑跟上", "follow_man": "請小滿跟上",
 	"wait_cen": "請阿岑在這裡等", "wait_you": "請阿佑在這裡等", "wait_man": "讓小滿在這裡等",
-	"shut": "關門", "open": "開門", "brace": "頂住門", "unlatch": "拉開門閂", "knock": "敲門", "unlock": "用鑰匙開門", "locked": "鎖住了", "pry": "拆下木板", "side_gate": "推推看側門", "boarded": "釘死了",
+	"shut": "關門", "open": "開門", "brace": "頂住門", "unlatch": "拉開門閂", "knock": "敲門", "unlock": "用鑰匙開門", "locked": "鎖住了", "pry": "拆下木板", "boarded": "釘死了",
 	"duty": "看值班表", "clinic_plug": "電池接上保健室插座", "clinic_pull": "拔下電池（{0} 秒）",
 	"strip_plug": "電池接上延長線（{0} 秒）", "strip_pull": "拔下電池（{0} 秒）",
 	"cook": "煮一鍋熱食（用掉 {0} 秒電）", "eat": "吃熱食", "cold": "吃冷罐頭", "lamp_on": "開燈看守門口", "lamp_off": "關燈省電",
 	"sleep": "熄燈，等天亮", "sleep_away": "熄燈，等天亮（{0} 人還在外面）", "sleep_no": "現在還不能休息", "bandage": "讓阿佑包紮", "heal": "包紮傷口",
 	"roll": "開始點名", "clue_cen": "看阿岑的空位", "clue_you": "看阿佑的空位", "clue_man": "看小滿的空位",
 	"breakfast": "吃早餐", "plan": "看今天的黑板", "intercom": "用分區廣播", "supplies": "搬補給箱",
+	"pick_plate": "撿起護片（{0}）", "pick_pick": "撿起開鎖工具（{0}）", "pick_lock": "撬開置物櫃（{0} 道鎖）", "need_pick": "置物櫃鎖著", "pick_door": "撬開門鎖（{0} 道鎖）",
+	"look_out": "往窗外看", "stash": "把材料收進箱子（{0}）", "wait_dark": "休息，等天黑", "chat": "搭話",
+	"meet_guard": "跟林伯說話", "meet_zhe": "跟阿哲說話", "meet_stu_a": "跟阿妤說話", "meet_stu_b": "跟家豪說話", "meet_stu_c": "跟小昀說話",
 }
 
 const GOAL := {
@@ -157,6 +167,9 @@ const GOAL := {
 	"roll": "到黑板前點名", "eat": "你的位子上有早餐", "plan": "看黑板，決定今天做什麼",
 	"help_cen": "阿岑倒下了，去扶她起來", "help_you": "阿佑倒下了，去扶他起來", "help_man": "小滿倒下了，去扶她起來",
 	"supplies": "把合作社的補給箱搬回教室", "find_cen": "去找阿岑", "find_you": "去找阿佑", "find_man": "去找小滿",
+	"look_gate": "東校門有怪聲，過去看看", "panic": "快跑，離開校門", "gear": "去體育中心更衣室撬置物櫃，找護片", "lab": "去電學大樓 2 樓看看那盞燈",
+	"door": "把教室的門釘牢或擋住", "rest": "在被褥上等天黑", "free": "看黑板，還可以再選一件事", "dusk": "快天黑了，回教室關門",
+	"wave": "守住教室的門，別出聲", "hold_later": "門關好了嗎？他們晚上會來",
 }
 
 const WHY := {
@@ -164,7 +177,7 @@ const WHY := {
 	"soon": "還靜不下來", "door": "兩扇門要先關好或擋住", "danger": "他們就在附近",
 	"full": "背包滿了", "crate": "雙手抱著箱子，拿不了別的", "bag": "背包滿了", "empty": "背包裡沒有可以丟的東西", "no_room": "轉不過去",
 	"mate": "還有人倒在地上", "well": "沒有受傷", "no_dressing": "沒有繃帶，也沒有護理包",
-	"mats": "材料不夠", "no_weapon": "手上沒有武器", "whole": "武器還很好，不用修", "no_door": "要站在關好的教室門邊",
+	"wave": "他們還在往這邊來", "dusk": "天快黑了", "self": "", "wheels": "推著東西上不了樓梯", "mats": "材料不夠", "no_weapon": "手上沒有武器", "whole": "武器還很好，不用修", "no_door": "要站在關好的教室門邊",
 	"no_points": "還沒有點數，升級才有", "mastered": "已經學到頂了",
 }
 
@@ -177,9 +190,11 @@ const ITEM := {
 	"spike": ["釘棒", "打得最重，動作慢一點。"], "spear": ["長柄刀", "刺得遠，也最安靜。"],
 	"sleeve": ["護臂", "擋得住一口。"], "pad": ["運動護具", "擋得住兩口。"], "pack": ["登山背包", "多六格空間。"],
 	"cloth": ["布條", "材料。"], "tape": ["膠帶", "材料。"], "wood": ["木條", "材料。"], "scrap": ["零件", "材料。釘子、鐵片、發條。"],
+	"plate": ["護片", "球具和護膝拆下來的硬殼，只能拿來做護具。"], "pick": ["開鎖工具", "撬鎖用，失手三次就斷。"],
 }
 const MAKE := {
 	"bandage": ["繃帶", "恢復一格血。"], "ring": ["鬧鐘罐", "丟出去會響八秒。"], "sleeve": ["護臂", "擋得住一口。"],
+	"pick": ["開鎖工具", "一次做兩支，撬置物櫃和門鎖。"], "pad": ["運動護具", "擋得住兩口。護片在體育中心。"],
 	"spear": ["長柄刀", "拖把加上刀片，刺得遠。"], "spike": ["釘棒", "打得最重。"], "mend": ["修理武器", "手上的武器補回一半。"],
 	"board": ["釘木板", "站在教室門邊，門會更耐撞。"],
 }
@@ -191,11 +206,23 @@ const SKILL := {
 
 ## Words over somebody's head. A key that ends in a number is one of several to pick from.
 const MUTTER := {
-	"what0": "他們在跑什麼？", "what1": "是在拍片嗎？", "what2": "欸，那邊怎麼了？", "run0": "快跑！", "run1": "不要停！", "help0": "救命！", "ow0": "好痛…",
+	"what0": "他們在跑什麼？", "what1": "在拍片喔？", "what2": "欸，那邊怎麼了？", "what3": "有明星嗎？", "what4": "是不是失火了？", "what5": "大家在跑，要跟嗎？",
+	"run0": "快跑！", "run1": "不要停！", "run2": "他咬人！", "run3": "往側門！", "run4": "不要拍了，走啊！",
+	"scream0": "啊——！", "scream1": "不要——！", "scream2": "救命——！", "wail0": "不要過來…", "wail1": "為什麼不關門…", "wail2": "媽…",
+	"breath0": "……", "breath1": "…走了嗎？", "phone0": "不要響，不要響…", "dark0": "不要開燈…不要開燈…", "lit0": "是…是你嗎？",
+	"chat0": "炒麵排超久。", "chat1": "等一下抽獎，你要留嗎？", "chat2": "氣球一個五十，搶錢喔。", "chat3": "我手機剩三趴。", "chat4": "體育館那邊有系際盃。", "chat5": "熱死了，有沒有賣冰？",
+	"chat6": "你有看到我的傘嗎？", "chat7": "這棟我修過三次課，都在三樓。", "chat8": "圖書館今天居然沒開。", "chat9": "晚上會下雨欸。", "chat10": "我奶奶說要買那個手工皂。", "chat11": "椰林大道上不要站樹下，葉子會掉。",
 }
 ## Place and time at the start of a scene.
 const CAPTION := {
-	"gate": "東校門  17:52", "t102": "教學大樓 102 教室  同一時間", "showers": "體育中心淋浴間  同一時間", "e201": "電學大樓 2 樓  同一時間",
+	"gate": "東校門", "t102": "同一時間，教學大樓 102 教室", "showers": "同一時間，體育中心淋浴間", "e201": "同一時間，電學大樓 2 樓",
+}
+## The blackboard from the second day on.
+const PLAN := {
+	"find": "去找{0}", "find_note": "最後消息在{0}", "supplies": "搬補給", "supplies_note": "合作社還有一箱，推車載得動", "supplies_done": "已經搬回來了",
+	"gear": "做護具", "gear_note": "護片在體育中心更衣室的置物櫃", "gear_done": "已經做好了", "lab": "電學大樓的燈", "lab_note": "昨天半夜，2 樓還有一盞燈亮著",
+	"lab_done": "裡面的人叫阿哲", "lab_gone": "昨晚那盞燈滅了", "door": "補門", "door_note": "兩扇門都要釘木板，或用桌子擋住", "door_done": "兩扇門都補好了",
+	"rest": "休息，等天黑", "rest_note": "在被褥上等", "end": "回顧這三天", "end_note": "看完還可以繼續留下來",
 }
 
 

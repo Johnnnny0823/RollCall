@@ -528,6 +528,7 @@ static func break_door(w: World, d: Door) -> void:
 	d.slide = 1.0
 	w._dirty = true
 	w.cue("door_broken", d._mid, {"id": d.id, "kind": d._kind})
+	w.mark("glass" if d._kind == "slide" else "papers", d._mid + Vector2(0, 14))
 	w.noise(d._mid, Tune.L_CRASH, "crash", d.id)
 
 

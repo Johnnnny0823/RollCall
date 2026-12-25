@@ -33,7 +33,7 @@ static func step(w: World) -> void:
 			s.follow_t -= dt
 			if s.follow_t <= 0.0:
 				_turn_with(w, s)
-		if (w.tick_n + s.n) % 4 == 0 and s.group != "street":
+		if (w.tick_n + s.n) % 4 == 0 and s.group != "street" and not s.mode in ["act", "feed", "rise"]:
 			_watch(w, s)
 		_act(w, s, dt)
 		if s.vel.length_squared() > 0.5:
@@ -64,13 +64,15 @@ static func _sweep(w: World) -> void:
 static func exposed(w: World, b: Body) -> bool:
 	if b == w.player:
 		return w.player.hp > 0
+	if b is Passer:
+		return not (b as Passer).gone and not b.mode in ["hit", "down", "act"]
 	return not (b as Mate).mode in ["hide", "down", "dead"]
 
 
 static func _low(b: Body) -> bool:
 	if b is Player:
 		return (b as Player).sneak
-	return (b as Mate).crouch
+	return b is Mate and (b as Mate).crouch
 
 
 static func _watch(w: World, s: Sick) -> void:
@@ -84,6 +86,9 @@ static func _watch(w: World, s: Sick) -> void:
 	var br := 1.0
 	var who: Array = [w.player]
 	who.append_array(w.mates.values())
+	for q in w.crowd:
+		if absf(q.pos.x - s.pos.x) < 175.0 and absf(q.pos.y - s.pos.y) < 175.0:
+			who.append(q)
 	for b: Body in who:
 		var to := b.pos - s.pos
 		var d := to.length()
@@ -138,6 +143,8 @@ static func _watch(w: World, s: Sick) -> void:
 
 
 static func hear(w: World, s: Sick, v: Wave, level: float) -> void:
+	if s.mode in ["act", "feed", "rise"]:
+		return
 	if s.group == "street":     # locked outside the gate: it only gets angrier
 		if v.kind != "bang":
 			s.heat = maxf(s.heat, level)
@@ -145,7 +152,7 @@ static func hear(w: World, s: Sick, v: Wave, level: float) -> void:
 		return
 	if v.kind in ["bang", "crash", "scratch", "growl"] and s.pos.distance_to(v.at) < (48.0 if v.kind != "growl" else 4.0):
 		return
-	if s.hp <= 0.0 or (s.mode == "enter" and level < 4.0):
+	if s.hp <= 0.0 or (s.mode == "enter" and (level < 4.0 or v.kind == "crash")):
 		return
 	var hunting := s.mode in ["chase", "windup", "lunge", "recover", "stagger"]
 	var value := level
@@ -259,8 +266,26 @@ static func _act(w: World, s: Sick, dt: float) -> void:
 			s.wait -= dt
 			if s.wait > 0.0:
 				Walk.brake(s)
-			elif Walk.go(w, s, s.home, (Tune.SICK_ENTER if s.group in ["corridor", "courtyard"] else Tune.SICK_SEEK) * (0.9 + 0.04 * (s.n % 6)), w.nav.claw, 14.0, 2.0) or s.t > 60.0:
-				_calm(w, s)
+			elif Walk.go(w, s, s.home, (Tune.SICK_ENTER if s.group in ["corridor", "courtyard", "wave"] else Tune.SICK_SEEK) * (0.9 + 0.04 * (s.n % 6)), w.nav.claw, 14.0, 2.0) or s.t > 60.0:
+				if s.group == "wave":
+					Days.arrive(w, s)
+				else:
+					_calm(w, s)
+			elif s.group == "wave" and _blocked(w, s):
+				Days.arrive(w, s)
+		"act":
+			if not s.going:
+				Walk.brake(s)
+			elif Walk.go(w, s, s.goal, s.pace, w.nav.claw, 5.0, 0.8):
+				s.going = false
+		"feed":
+			Walk.brake(s)
+			if s.t > s.wait and not (w.phase == "siren" and _next(w, s)):
+				_search(w, s)
+		"rise":
+			Walk.brake(s)
+			if s.t > 1.6:
+				_search(w, s)
 		"idle":
 			Walk.brake(s)
 			if s.calm_post != "" and _go_scratch(w, s):
@@ -351,7 +376,7 @@ static func _calm(w: World, s: Sick) -> void:
 static func _wants_roof(w: World, s: Sick) -> bool:
 	## Heavy rain sends them under cover. Nothing is spawned: the corridor fills up again
 	## with the same ones the song pulled out of it.
-	if w.phase != "night" or w.rain < Tune.SHELTER_RAIN + 0.045 * (s.n % 9) or s.group == "street" or w.campus.indoor(s.pos):
+	if w.phase != "night" or s.group in ["far", "wave"] or w.rain < Tune.SHELTER_RAIN + 0.045 * (s.n % 9) or s.group == "street" or w.campus.indoor(s.pos):
 		return false
 	for q: Array in SHELTERS:
 		if s.pos.distance_squared_to(Vector2(q[0], q[1]) * 16.0) < 900.0:
@@ -380,6 +405,29 @@ static func _search(w: World, s: Sick) -> void:
 	s.enter("search")
 	s.wait = 0.0
 	s._jit = s.pos
+
+
+static func _next(w: World, s: Sick) -> bool:
+	## In the first minute everybody is still in the open: it goes after whoever it saw run last.
+	var best: Body = null
+	var near := 330.0
+	var who: Array = [w.player]
+	who.append_array(w.crowd)
+	for b: Body in who:
+		if exposed(w, b) and b.pos.distance_to(s.pos) < near and (b == w.player or b.mode in ["flee", "gape"]):
+			near = b.pos.distance_to(s.pos)
+			best = b
+	if best == null:
+		return false
+	s.tgt = best.id
+	s.seen = best.pos
+	s.goal = best.pos
+	s.unseen = 0.0
+	s.notice = 1.0
+	s.enter("chase")
+	s.drop_path()
+	w.cue("spotted", s.pos, {"n": s.n, "who": best.id})
+	return true
 
 
 static func _go_scratch(w: World, s: Sick) -> bool:
@@ -463,6 +511,8 @@ static func _tire(w: World, s: Sick, dt: float) -> void:
 			if c < cost and c > 48.0:
 				cost = c
 				best = at
+		if cost > 700.0:           # nowhere near the old quad: back to where it came from
+			best = s.home if s.home.distance_to(s.pos) > 48.0 else s.pos + Vector2.from_angle(w.rng.randf() * TAU) * 90.0
 		s.home = best
 		s.enter("shelter")
 		s.drop_path()
@@ -484,6 +534,7 @@ static func _bite(w: World, s: Sick) -> void:
 		return
 	var who: Array = [w.player]
 	who.append_array(w.mates.values())
+	who.append_array(w.crowd)
 	for b: Body in who:
 		if b.pos.distance_squared_to(s.pos) > 132.0 or not exposed(w, b):
 			continue
@@ -492,6 +543,8 @@ static func _bite(w: World, s: Sick) -> void:
 		s._hit = true
 		if b == w.player:
 			Act.hurt(w, s.pos)
+		elif b is Passer:
+			Visitors.caught(w, b, s)
 		else:
 			Mates.struck(w, b, s)
 		return

@@ -4,23 +4,106 @@ extends RefCounted
 ## and picks the portrait. ASK holds what the player can answer at the end: [text, pick].
 
 const T := {
+	# --- the festival ---
 	"start": [
-		["cen", "glad", "你終於來了。舞台前和中庭都有插座，音箱推去哪裡你決定。"],
-		["player", "calm", "這顆輪子還是歪的？"],
-		["cen", "calm", "從大一歪到現在。推慢一點，它會往左跑。"],
+		["cen", "glad", "你來得剛好。音箱要推去哪裡，你決定。"],
+		["cen", "calm", "插座有兩個，一個在舞台前面，一個在中庭。"],
+		["player", "calm", "左邊那顆輪子還是歪的？"],
+		["cen", "glad", "從大一歪到現在。轉彎慢一點就好。"],
 	],
-	"tell_zhe": [
-		["zhe", "tense", "你是誰？…不要開門，在外面講就好。"],
-		["player", "calm", "這棟樓只剩你一個人？"],
+	"guard_day": [
+		["guard", "glad", "同學，今天人很多喔。車都停到外面馬路去了。"],
+		["player", "calm", "林伯，你要站到幾點？"],
+		["guard", "calm", "站到最後一個人走啊。你們收完也早點回去，這兩天外面怪怪的。"],
+	],
+	"stu_day": [
+		["stu_b", "calm", "你有看到我們班的氣球嗎？全部飛走了。"],
+		["stu_a", "glad", "他綁的。"],
+		["stu_c", "calm", "收完要在這裡等教官點名，才可以走。"],
+	],
+	"zhe_day": [
+		["zhe", "tense", "不要碰那條線。…謝謝。"],
+		["player", "calm", "校慶你還在做實驗？"],
+		["zhe", "calm", "口試在下禮拜。你們外面放什麼歌，我這裡都聽得到。"],
+	],
+	"strange": [
+		["cen", "tense", "那個聲音又來了。你聽，校門那邊。"],
+		["player", "calm", "活動不是結束了？"],
+		["cen", "calm", "林伯應該在。你過去看一下，我把線收完就來。"],
+	],
+	# --- scenes ---
+	"gate_talk": [
+		["guard", "calm", "同學，活動結束了喔。"],
+		["girl", "tense", "……冷。"],
+		["guard", "tense", "妳手怎麼了，都是血。等一下，我開門，帶妳去保健室。"],
+	],
+	"t102_talk": [
+		["stu_b", "tense", "有人在敲門。"],
+		["stu_c", "tense", "不要開。你又不知道是誰。"],
+		["stu_a", "calm", "會敲門的，應該是人吧。"],
+		["stu_b", "calm", "教官說會來帶我們。我開一個縫就好。"],
+	],
+	# --- the second day and after ---
+	"zhe_first": [
+		["voice", "tense", "誰？…講話。會講話我才回。"],
+		["player", "calm", "昨天在中庭推音箱的。你一個人？"],
+		["zhe", "calm", "剩我一個。發電機還撐得住，燈跟儀器都還亮著。"],
+		["zhe", "tense", "晚上樓下都是聲音。燈開著，我比較不怕。"],
+	],
+	"zhe_ask": [
+		["zhe", "calm", "又是你。…我晚上到底要不要開燈？"],
+	],
+	"zhe_dark": [
+		["zhe", "tense", "……關掉。好。那我就坐在黑的裡面聽。"],
+		["zhe", "calm", "這顆電池我用不到了，從門縫塞給你。"],
+	],
+	"zhe_light": [
+		["zhe", "tense", "所以我是燈塔就對了。"],
+		["player", "tense", "……"],
+		["zhe", "calm", "好啦。反正我也怕黑。"],
+	],
+	"zhe_again": [
+		["zhe", "calm", "還在。你們那邊幾個人？"],
+		["player", "calm", "每天早上點一次，才知道。"],
+	],
+	"zhe_safe": [
+		["zhe", "tense", "昨天他們就站在這扇門外面。我連呼吸都用數的。"],
+		["zhe", "glad", "還好燈是關的。…謝謝。"],
+	],
+	"stu_found": [
+		["voice", "tense", "不要拉簾子！…你會講話？"],
+		["player", "calm", "會。外面現在沒有東西。"],
+		["stu_a", "tense", "家豪開的門。他開門，我就跑了。我沒有回頭。"],
+		["stu_a", "calm", "我還不敢出去。你有吃的嗎？"],
+	],
+	"stu_back": [
+		["stu_a", "calm", "你回來了。…有找到吃的嗎？"],
+	],
+	"stu_bread": [
+		["stu_a", "glad", "壓扁的也好吃。"],
+		["stu_a", "calm", "最裡面那個置物櫃是我們社的，鑰匙給你。護具都在裡面。"],
+	],
+	"stu_none": [
+		["player", "calm", "…背包裡沒有了。"],
+		["stu_a", "calm", "沒關係。你有回來就好。"],
+	],
+	"stu_again": [
+		["stu_a", "calm", "簾子幫我拉好。明天你還會來嗎？"],
 	],
 }
 const ASK := {
-	"tell_zhe": [["晚上不要開燈，他們會跟著光走。", "zhe:dark"], ["我天黑前再來找你。", "zhe:later"]],
+	"zhe_first": [["把燈關掉。他們會跟著光走。", "zhe:dark"], ["燈開著吧。有光，他們就不會只往教室來。", "zhe:light"], ["我晚點再回來。", "zhe:later"]],
+	"zhe_ask": [["把燈關掉。他們會跟著光走。", "zhe:dark"], ["燈開著吧。有光，他們就不會只往教室來。", "zhe:light"], ["我再想一下。", "zhe:later"]],
+	"stu_found": [["這個麵包給妳。", "stu:bread"], ["我先去找吃的。", "stu:later"]],
+	"stu_back": [["這個麵包給妳。", "stu:bread"], ["還沒有。", "stu:later"]],
 }
 
 
 static func lines(id: String) -> Array:
-	return T.get(id, [])
+	## Small talk has only one line; it lives with the other lines in Lines.SAY.
+	if T.has(id):
+		return T[id]
+	return [[id.get_slice("_", 0), "calm", Lines.say(id)]] if Lines.SAY.has(id) else []
 
 
 static func choices(id: String) -> Array:

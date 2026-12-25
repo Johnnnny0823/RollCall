@@ -4,7 +4,8 @@ extends RefCounted
 ## things go wrong they run and hide. Bitten once too often they go down and can still be
 ## helped up for a while. Nobody is written off as dead until the player has seen it.
 
-const HIDES := ["cen_hide_a", "cen_hide_b", "clinic_flee", "hide_store", "hide_bikes", "hide_tent", "hide_service"]
+const HIDES := ["cen_hide_a", "cen_hide_b", "clinic_flee", "hide_store", "hide_bikes", "hide_tent", "hide_service",
+	"hide_teach", "hide_union", "hide_biz", "hide_ee", "hide_lib", "hide_sport"]
 
 
 static func step(w: World) -> void:
@@ -238,6 +239,8 @@ static func flee(w: World, m: Mate) -> void:
 	var cost := 1e9
 	for k: String in HIDES:
 		var at := w.anchor(k)
+		if at.distance_to(m.pos) > 1100.0 or w.campus.region_of(at) != w.campus.region_of(m.pos):
+			continue
 		var route := w.nav.path(w.nav.walk, m.pos, at)
 		if route.is_empty() or route[route.size() - 1].distance_to(at) > 24.0:
 			continue
@@ -311,7 +314,7 @@ static func _act(w: World, m: Mate) -> void:
 				m.enter("stay")
 				m.post = m.goal
 		"follow":
-			var d := m.pos.distance_to(p.pos)
+			var d := w.apart(m.pos, p.pos)
 			if d > 30.0:
 				var there := _walk(w, m, p.pos, _speed(m, d > 74.0 or p.running or danger), 26.0)
 				if not there and m.vel.length() < 5.0:

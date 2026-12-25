@@ -19,6 +19,15 @@ static func step(w: World, o: Orders) -> void:
 	if w.is_set("resting") and (o.move.length() > 0.4 or o.use_hit or o.shove or o.throw or p.hurt_t > 0.0):
 		Story.stop_rest(w, "self")
 	p.latch = o.toggle_grab
+	if w.flags.has("look"):
+		if o.move.length() > 0.4 or o.use_hit or o.shove or p.hurt_t > 0.0:
+			w.cue("look_off", w.eye(), {"id": w.flags.look})
+			w.flags.erase("look")
+		return
+	if w.flags.has("lock"):
+		Locks.step(w, o)
+		p.vel = Vector2.ZERO
+		return
 	_focus(w, p, o)
 	_use(w, p, o)
 	_strike(w, p, o)

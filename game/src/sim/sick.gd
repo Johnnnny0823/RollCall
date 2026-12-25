@@ -5,7 +5,9 @@ extends Body
 
 var n := 0                  ## index, staggers expensive checks
 var look := 0               ## sprite variant
-var group := ""             ## corridor, courtyard, lane, field, service, street
+var role := ""              ## who it was, when that was somebody with a name
+var tag := ""               ## name a scene calls it by
+var group := ""             ## corridor, courtyard, lane, field, service, street, far (the big campus), wave (after the classroom)
 var home := Vector2.ZERO    ## drifts around here when calm
 var goal := Vector2.ZERO    ## last place a sound came from
 var heat := 0.0             ## how loud that sound was, fades with time
@@ -26,6 +28,9 @@ var spent := 0.0            ## daylight only: seconds of chasing it has had to p
 var hp := Tune.SICK_HP
 var follow := Vector2.ZERO  ## where the one beside it is looking
 var follow_t := 0.0
+var going := false          ## mode act: on the way to goal
+var pace := 40.0            ## and how fast
+var anim := "idle"          ## mode act: what to show while standing
 
 var _jit := Vector2.ZERO
 var _hit := false

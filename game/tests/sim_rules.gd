@@ -146,6 +146,7 @@ func _boarding() -> void:
 			s.pos = Vector2(70, 40) * 16.0
 			s.delay = 1e6
 		var man: Mate = w.mates.man
+		w.mates.you.pos = w.anchor("base_center")      # not standing next to it as well
 		var ct := w.cart()
 		ct.pos = Vector2(69.2, 9.8) * 16.0
 		man.pos = ct.pos + Vector2(-20, -26)
@@ -177,7 +178,8 @@ func _boarding() -> void:
 
 
 func _invasion() -> void:
-	## Everyone who comes in at night comes through the gate, and everyone does come in.
+	## Everyone who fills the old quad at night comes through the school gate, except those who are
+	## inside already because they were let in or bitten. The group "far" comes up the city road.
 	for n in [1, 2, 3]:
 		var w := Scenes.night(n, "a", false, 0.0)
 		for m: Mate in w.mates.values():
@@ -190,12 +192,14 @@ func _invasion() -> void:
 		var jump := 0.0
 		var inside := {}
 		var when := {}
+		var early := w.sick.filter(func(s: Sick) -> bool: return s.delay <= 0.0 and s.pos.x < 81.0 * 16.0).size()
+		var many := w.sick.filter(func(s: Sick) -> bool: return s.group != "far").size() - early
 		for t in 60 * 75:
 			w.player.hp = 3
 			w.tick(Orders.new())
 			w.events.clear()
 			for s in w.sick:
-				if s.delay > 0.0:
+				if s.delay > 0.0 or s.group == "far":
 					continue
 				if not from.has(s.id):
 					from[s.id] = s.pos
@@ -206,9 +210,9 @@ func _invasion() -> void:
 					jump = maxf(jump, s.pos.distance_to(last[s.id]))
 				last[s.id] = s.pos
 		var out := from.values().filter(func(p: Vector2) -> bool: return p.x > 81.0 * 16.0)
-		var gate := inside.values().filter(func(p: Vector2) -> bool: return p.y > 17.0 * 16.0 and p.y < 21.5 * 16.0)
-		_check(out.size() == w.sick.size() and from.size() == w.sick.size(), "seed %d: all of them start outside the gate" % n, "%d of %d" % [out.size(), w.sick.size()])
-		_check(inside.size() == w.sick.size() and gate.size() == inside.size(), "seed %d: all of them walk in through it" % n, "%d, the last after %.0f s" % [inside.size(), when.values().max()])
+		var gate := inside.keys().filter(func(k: String) -> bool: return from[k].x > 81.0 * 16.0 and inside[k].y > 17.0 * 16.0 and inside[k].y < 21.5 * 16.0)
+		_check(early <= 3 and out.size() == many, "seed %d: all others start outside the gate" % n, "%d of %d, %d were inside" % [out.size(), many, early])
+		_check(gate.size() == many, "seed %d: all of them walk in through it" % n, "%d, the last after %.0f s" % [inside.size(), when.values().max()])
 		_check(jump < 8.0, "seed %d: nobody jumps" % n, "%.1f px at most" % jump)
 
 
@@ -222,4 +226,4 @@ func _side_gate() -> void:
 	_check(not q.is_empty(), "the side gate answers when it is tried")
 	Verbs.run(w, q.tap, q)
 	w.tick(Orders.new())
-	_check((w.doors.gate_s as Door).open and w.nav.reaches(w.player.pos, Vector2(22.5, 52.0) * 16.0), "and leads out to the rest of the campus")
+	_check((w.doors.gate_s as Door).open and w.nav.reaches(w.nav.walk, w.player.pos, Vector2(22.5, 52.0) * 16.0), "and leads out to the rest of the campus")

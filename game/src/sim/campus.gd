@@ -23,6 +23,7 @@ var regions: Array = []              ## 0 is the open ground with all ground flo
 var region := PackedByteArray()      ## per cell, index into regions
 var stairs: Array = []               ## {id, a, b, a_out, b_out} in px
 var link := PackedInt32Array()       ## per cell, the cell at the other end of the stairs that begin here, or -1
+var lanes: Array = []                ## the loops visitors walk, old quad first
 var looks: Array = []                ## windows to watch the open ground from: {id, pos, at, name}
 var doors: Array = []
 var rects: Array[Rect2] = []
@@ -64,6 +65,8 @@ func _load() -> void:
 			sight_wall[y * w + x] = 1 if c == WALL or c == FACE or c == TALL or c == VOID else (2 if c == LOW else 0)
 	for k: String in data.anchors:
 		anchors[k] = Vector2(data.anchors[k][0], data.anchors[k][1])
+	lanes = (data.crowd_paths as Array).duplicate()
+	lanes.append_array(data.get("far_paths", []))
 	zones = data.zones
 	doors = data.doors
 	_name_cells()

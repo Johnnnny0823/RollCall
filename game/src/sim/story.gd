@@ -18,7 +18,7 @@ static func step(w: World, o: Orders) -> void:
 		"day":
 			_day(w)
 		"siren":
-			_siren(w)
+			Outbreak.step(w)
 		"night":
 			_night(w)
 		"dawn":
@@ -73,6 +73,11 @@ static func calm(w: World) -> bool:
 	return (w.phase == "day" and w.is_set("closing")) or (w.phase == "dawn" and w.is_set("rolling"))
 
 
+static func quiet(w: World) -> bool:
+	## Safe enough to stand still and talk.
+	return w.phase == "day" or not (w.danger_near(w.player.pos, 150.0) or w.player.hurt_t > 0.0)
+
+
 static func _once(w: World, key: String) -> bool:
 	if w.flags.get("once_" + key, false):
 		return false
@@ -92,7 +97,7 @@ static func _day(w: World) -> void:
 	var sp := w.speaker()
 	var cen: Mate = w.mates.cen
 	if w.phase_t > 1.2 and _once(w, "intro"):
-		w.say("cen", "cen_intro")
+		w.talk("start")
 	if w.player.grab == "speaker" and _once(w, "wheel"):
 		w.say("cen", "cen_wheel", 2.2)
 	if w.player.grab.begins_with("table") and OPENING.has_point((w.things[w.player.grab] as Thing).pos) and _once(w, "tables"):
@@ -109,10 +114,7 @@ static func _day(w: World) -> void:
 			w.flags.gate_at = w.time + 1.3
 	if w.flags.has("gate_at") and w.time > float(w.flags.gate_at):
 		w.flags.erase("gate_at")
-		for s in w.sick:
-			s.beat = w.rng.randf_range(0.0, 0.7)
-			s.heat = 14.0
-		w.cue("gate_first", (w.doors.gate as Door)._mid)
+		Outbreak.odd(w, 1)
 		w.say("cen", "cen_gate", 1.6)
 		w.say("cen", "cen_board", 6.0)
 	if w.tick_n % 30 == 0:
@@ -120,7 +122,9 @@ static func _day(w: World) -> void:
 	if w.flags.has("closing_at") and w.time > float(w.flags.closing_at):
 		w.flags.erase("closing_at")
 		_start_closing(w)
-	if w.is_set("closing"):
+	if w.is_set("strange"):
+		Outbreak.step_day(w)
+	elif w.is_set("closing"):
 		_closing(w)
 
 
@@ -185,6 +189,8 @@ static func _done(w: World, task: String) -> void:
 	w.clock += 42.0
 	w.note("did_" + task)
 	w.cue("slot_used", w.player.pos, {"task": task, "left": slots_left(w)})
+	if slots_left(w) == 1:
+		Outbreak.odd(w, 2)
 	if slots_left(w) == 0:
 		w.flags.closing_at = w.time + 5.0
 
@@ -197,8 +203,9 @@ static func _start_closing(w: World) -> void:
 	w.cue("announce", w.player.pos, {"key": "announce_close"})
 	var i := 0
 	for q in w.crowd:
-		q.wait = 0.4 * (i % 12)
-		i += 1
+		if q.lane >= 0:
+			q.wait = 0.4 * (i % 12)
+			i += 1
 
 
 static func _closing(w: World) -> void:
@@ -230,41 +237,12 @@ static func _closing(w: World) -> void:
 		# he keeps to her pace and her side until they are through the door
 		you._scene_speed = 47.0 if you.pos.distance_to(man.pos) < 26.0 else 20.0
 	if (w.campus.in_zone(man.pos, "clinic") and man.pos.x > 63.5 * 16.0 and t > 14.0) or t > 75.0:
-		_start_siren(w)
-
-
-static func _start_siren(w: World) -> void:
-	w.phase = "siren"
-	w.phase_t = 0.0
-	w.clock = 1079.0
-	w.flags.erase("closing")
-	w.note("placed", {"place": w.flags.get("place", "none")})
-	w.cue("siren", w.player.pos)
-	for s in w.sick:
-		s.beat = w.rng.randf_range(0.0, 0.5)
-		s.heat = 30.0
-	w.cue("save", w.player.pos, {"slot": "crisis"})
-	if not w.is_set("did_cen"):
-		w.say("cen", "cen_siren", 1.4)
+		Outbreak.strange(w)
 
 
 # --------------------------------------------------------------------------
-# Siren and blackout
+# Blackout
 # --------------------------------------------------------------------------
-static func _siren(w: World) -> void:
-	## The gate buckles while the siren runs; the blackout is the moment it goes.
-	var gate: Door = w.doors.gate
-	for k: Array in [[1.6, 0.5], [4.2, 0.2]]:
-		if w.phase_t > k[0] and _once(w, "gate_%d" % int(k[1] * 10.0)):
-			gate.hp = gate._hp_max * float(k[1])
-			gate._shake = 1.0
-			w.cue("door_crack", gate._mid, {"id": gate.id, "left": k[1]})
-	if w.phase_t > 3.6 and _once(w, "flicker"):
-		w.cue("flicker", w.player.pos)
-	if w.phase_t > 6.0:
-		_blackout(w)
-
-
 static func _blackout(w: World) -> void:
 	w.phase = "night"
 	w.phase_t = 0.0
@@ -277,6 +255,11 @@ static func _blackout(w: World) -> void:
 	sp.song = 0.0
 	w.cue("blackout", w.player.pos)
 	Gear.break_door(w, w.doors.gate)
+	Gear.break_door(w, w.doors.main_gate)
+	for id: String in ["gate_s", "e201"]:       # whoever ran out last pulled it to; 阿哲 bolts his
+		var d: Door = w.doors[id]
+		d.open = false
+		d.latched = id == "e201"
 	w.settle()
 	Setup.night_wave(w)
 	var cen: Mate = w.mates.cen
@@ -315,6 +298,10 @@ static func _blackout(w: World) -> void:
 # Night
 # --------------------------------------------------------------------------
 static func _night(w: World) -> void:
+	Days.scenes(w)
+	if w.day > 1:
+		Days.step_night(w)
+		return
 	var t := w.phase_t
 	w.clock = 1080.0 + t / Tune.MINUTE
 	w.rain = clampf(0.1 + 0.9 * smoothstep(15.0, Tune.STORM_FULL, t), 0.0, 1.0)
@@ -468,13 +455,15 @@ static func can_sleep(w: World) -> String:
 	## Empty when it is safe to lie down, otherwise the reason it is not.
 	if w.phase_t < 30.0:
 		return "soon"
+	if w.day > 1 and (w.is_set("wave_on") or int(w.flags.get("wave_n", 0)) < Days.waves(w).size()):
+		return "wave"
 	if not sealed(w):
 		return "door"
 	for m: Mate in w.mates.values():
 		if m.mode == "down" and w.campus.in_zone(m.pos, "base"):
 			return "mate"
 	for s in w.sick:
-		if s.delay > 0.0 or s.group == "street":
+		if s.delay > 0.0 or s.group == "street" or s.tag != "":
 			continue
 		if w.campus.in_zone(s.pos, "base") or (s.mode == "bang" and s.door in ["base_e", "base_s"]) or (s.mode == "chase" and s.pos.distance_to(w.player.pos) < 240.0):
 			return "danger"
@@ -484,11 +473,15 @@ static func can_sleep(w: World) -> String:
 static func rest(w: World) -> void:
 	## Lie down and let the night run. Time only passes faster (main.gd); everybody outside
 	## keeps moving, and anything at the door ends the rest.
-	if can_sleep(w) != "":
-		w.cue("sleep_no", w.player.pos, {"why": can_sleep(w)})
+	var why := Days.can_wait(w) if w.phase == "dawn" else can_sleep(w)
+	if why != "":
+		w.cue("sleep_no", w.player.pos, {"why": why})
 		return
 	w.flags.resting = true
-	w.note("rested", {"home": w.home_mates().size()})
+	if w.phase == "dawn":
+		w.cue("rest", w.player.pos)
+		return
+	w.note("rested" if w.day == 1 else "rested_%d" % w.day, {"home": w.home_mates().size()})
 	w.cue("rest", w.player.pos)
 
 
@@ -560,18 +553,21 @@ static func sleep(w: World) -> void:
 		if s.group != "street":
 			s.calm_post = ""
 			s.tgt = ""
+			s.tag = ""
 			s.door = ""
 			s.notice = 0.0
-			_drift_off(w, s, posts)
+			if s.pos.x < 88.0 * 16.0 and s.pos.y < 50.0 * 16.0:
+				_drift_off(w, s, posts)
 			s.home = s.pos
 			s.enter("idle")
 	w.player.vel = Vector2.ZERO
 	w.player.stamina = w.player.stamina_max
-	w.note("slept", {"home": home, "battery": b.charge if b != null else 0.0})
+	w.note("slept" if w.day == 1 else "slept_%d" % w.day, {"home": home, "battery": b.charge if b != null else 0.0})
 	Items.gain(w, 25, "night")
 	if "you" in home and w.player.hp >= Tune.HP_MAX and not w.things.has("kit_gift"):
 		Setup._thing(w, "kit_gift", "kit", w.anchor("seat_player") + Vector2(14, 6))
 		w.flags.kit_gift = true
+	Days.morning(w)
 	w.cue("dawn", w.player.pos)
 	w.cue("save", w.player.pos, {"slot": "dawn"})
 
@@ -609,7 +605,9 @@ static func start_roll(w: World) -> void:
 
 
 static func _dawn(w: World) -> void:
-	w.clock = 400.0 + w.phase_t / 9.0
+	Days.step(w)
+	if w.phase != "dawn":
+		return
 	if w.is_set("rolling"):
 		if _add(w, "roll_t", -Tune.DT) <= 0.0:
 			_next_name(w)
@@ -618,7 +616,7 @@ static func _dawn(w: World) -> void:
 		w.flags.horn_t = maxf(0.0, horn - Tune.DT)
 		if int(horn / 0.8) != int(float(w.flags.horn_t) / 0.8):
 			w.noise(w.anchor("horn_" + String(w.flags.horn)), Tune.L_HORN, "horn", "horn")
-	if w.is_set("rolled") and not w.is_set("goal_done") and w.tick_n % 20 == 0:
+	if w.is_set("rolled") and w.tick_n % 20 == 0:
 		_check_plan(w)
 
 
@@ -630,6 +628,9 @@ static func _next_name(w: World) -> void:
 		w.flags.rolled = true
 		w.flags.erase("roll_who")
 		w.cue("roll_end", w.player.pos, {"n": w.home_mates().size() + 1})
+		w.note("roll_%d" % w.day, {"n": w.home_mates().size() + 1})
+		if w.day >= Days.LAST and not w.is_set("goal_done"):
+			_finish(w, "days")
 		return
 	var who: String = ROLL[i]
 	var here := who == "player" or w.home(who)
@@ -668,9 +669,11 @@ static func _choice(w: World, pick: String) -> void:
 		"plan":
 			if w.phase == "dawn" and w.is_set("rolled"):
 				if v == "end":
-					_finish(w, "end")
-				else:
+					if w.day >= Days.LAST:
+						_finish(w, "end")
+				elif not (v == "lab" and w.is_set("met_zhe")):
 					w.flags.plan = v
+					w.flags.planned = true
 					w.note("plan", {"what": v})
 					w.cue("plan_set", w.player.pos, {"what": v})
 		"horn":
@@ -681,31 +684,25 @@ static func _choice(w: World, pick: String) -> void:
 				w.note("horn", {"place": v})
 				w.cue("horn", w.anchor("horn_" + v), {"place": v})
 				w.noise(w.anchor("horn_" + v), Tune.L_HORN, "horn", "horn")
+		"zhe", "stu":
+			Days.picked(w, k, v)
 		_:
 			Items.choice(w, k, v)
 
 
 static func _check_plan(w: World) -> void:
-	var plan: String = w.flags.get("plan", "")
-	if plan == "supplies":
-		var c: Thing = w.things.get("crate")
-		if c != null:
-			var at := w.cart().pos if c.at == "cart" else c.pos
-			if w.campus.in_zone(at, "base"):
-				_finish(w, "supplies")
 	var known: Array = w.flags.get("home_ids", [])
 	for id: String in w.mates:
-		if id in known:
-			continue
-		if plan == id and (w.mates[id] as Mate).known_dead:
-			_finish(w, "lost_" + id)
-		if w.home(id):
+		if not id in known and w.home(id):
 			known.append(id)
 			w.flags.home_ids = known
 			w.note("found_" + id)
 			w.say(id, id + "_late", 0.5)
-			if plan == id:
-				_finish(w, id)
+	Days.check(w)
+
+
+static func plans(w: World) -> Array:
+	return Days.plans(w)
 
 
 static func _finish(w: World, how: String) -> void:
@@ -728,7 +725,11 @@ static func talk(w: World, id: String) -> void:
 		base = id + "_seat"
 	var i: int = w.flags.get("n_" + base, 0)
 	w.flags["n_" + base] = i + 1
-	w.say(id, base + str(i % maxi(1, Lines.count(base))))
+	var key := base + str(i % maxi(1, Lines.count(base)))
+	if quiet(w):
+		w.talk(key)
+	else:
+		w.say(id, key)
 
 
 static func goal(w: World) -> String:
@@ -737,24 +738,32 @@ static func goal(w: World) -> String:
 		"day":
 			if not w.is_set("tested"):
 				return "test" if w.speaker().socket != "" else "place"
+			if w.is_set("strange"):
+				return "look_gate"
 			return "closing" if w.is_set("closing") or w.flags.has("closing_at") else "tasks"
+		"siren":
+			return "panic"
 		"night":
 			for m: Mate in w.mates.values():
 				if m.mode == "down":
 					return "help_" + m.id
 			var away := missing(w) > 0
 			if w.campus.in_zone(w.player.pos, "base"):
+				if w.day > 1:
+					return "wave" if w.is_set("wave_on") else "hold_later"
 				return "hold_missing" if away else "hold"
+			if w.day > 1:
+				return "go_base"
 			return "rescue" if away else "go_base"
 		"dawn":
 			if not w.is_set("rolled"):
 				return "" if w.is_set("rolling") else "roll"
 			if not w.is_set("ate"):
 				return "eat"
-			if w.is_set("goal_done"):
-				return ""
+			if w.is_set("once_dusk"):
+				return "dusk"
 			var plan: String = w.flags.get("plan", "")
 			if plan == "":
-				return "plan"
-			return "supplies" if plan == "supplies" else "find_" + plan
+				return "plan" if not w.is_set("planned") else "free"
+			return plan if plan in ["supplies", "gear", "lab", "door", "rest"] else "find_" + plan
 	return ""

@@ -6,7 +6,7 @@ extends RefCounted
 const STACK := 5             ## materials pile up to this many in one slot
 const BAG := 6               ## slots of the shoulder bag everybody has
 const PACK := 6              ## and what a hiking pack adds
-const MATS := ["cloth", "tape", "wood", "scrap"]
+const MATS := ["cloth", "tape", "wood", "scrap", "plate", "pick"]
 const PINS := 3             ## most pins a lock can have
 const WEAR := {"mop": "weapon", "bat": "weapon", "spike": "weapon", "spear": "weapon", "sleeve": "body", "pad": "body", "pack": "back"}
 ## dmg out of Tune.SICK_HP, reach and arc of the swing, seconds, breath, push, noise, hits it lasts
@@ -21,7 +21,9 @@ const FOOD := {"bread": Tune.BREAD}
 const RECIPES := [
 	{"id": "bandage", "need": {"cloth": 2}, "time": 2.4},
 	{"id": "ring", "need": {"can": 1, "scrap": 1}, "time": 2.8},
-	{"id": "sleeve", "need": {"cloth": 1, "tape": 2}, "time": 3.6},
+	{"id": "pick", "need": {"scrap": 1}, "time": 2.2},
+	{"id": "sleeve", "need": {"cloth": 2, "tape": 2}, "time": 4.2},
+	{"id": "pad", "need": {"plate": 2, "cloth": 2, "tape": 2}, "time": 6.5},
 	{"id": "spear", "need": {"mop": 1, "scrap": 1, "tape": 1}, "time": 4.0},
 	{"id": "spike", "need": {"wood": 2, "scrap": 2}, "time": 4.6},
 	{"id": "mend", "need": {"tape": 1}, "time": 2.0},
@@ -90,6 +92,54 @@ static func have(w: World, kind: String) -> int:
 	return n + (1 if armed != null and armed.kind == kind else 0)
 
 
+static func at_hand(w: World, kind: String) -> int:
+	## The same, and at home also what lies in the box.
+	var n := have(w, kind)
+	if w.campus.in_zone(w.player.pos, "base"):
+		n += int(stashed(w).get(kind, 0))
+	return n
+
+
+static func stow(w: World) -> int:
+	## One press puts away everything that is only material. Food, dressings and weapons stay in the bag.
+	var p := w.player
+	var n := 0
+	for tid: String in p.bag.duplicate():
+		var th: Thing = w.things[tid]
+		if not th.kind in MATS or th.kind == "pick":
+			continue
+		n += th.n
+		p.bag.erase(tid)
+		var pile: Thing = null
+		for q: Thing in w.things.values():
+			if q.at == "stash" and q.kind == th.kind:
+				pile = q
+		if pile != null:
+			pile.n += th.n
+			w.things.erase(tid)
+		else:
+			th.at = "stash"
+			th.pos = w.anchor("stash")
+	if n > 0:
+		w.cue("stash", w.anchor("stash"), {"n": n})
+	return n
+
+
+static func unstow(w: World, kind: String) -> void:
+	for th: Thing in w.things.values():
+		if th.at != "stash" or th.kind != kind:
+			continue
+		var cut := mini(STACK, th.n)
+		var part := spawn(w, kind, w.player.pos, cut)
+		if not Act.take(w, part):       # what found no room never left the box
+			cut -= part.n
+			w.things.erase(part.id)
+		th.n -= cut
+		if th.n <= 0:
+			w.things.erase(th.id)
+		return
+
+
 static func spend(w: World, kind: String, n: int) -> void:
 	var p := w.player
 	for tid: String in p.bag.duplicate():
@@ -106,6 +156,15 @@ static func spend(w: World, kind: String, n: int) -> void:
 	if n > 0 and armed != null and armed.kind == kind:
 		p.gear.weapon = ""
 		w.things.erase(armed.id)
+		n -= 1
+	if n > 0 and w.campus.in_zone(p.pos, "base"):
+		for th: Thing in w.things.values():
+			if th.at == "stash" and th.kind == kind and n > 0:
+				var cut := mini(n, th.n)
+				th.n -= cut
+				n -= cut
+				if th.n <= 0:
+					w.things.erase(th.id)
 
 
 static func used(w: World) -> int:
@@ -198,7 +257,7 @@ static func why_not(w: World, id: String) -> String:
 	if id == "board" and board_door(w) == null:
 		return "no_door"
 	for k: String in r.need:
-		if have(w, k) < int(r.need[k]):
+		if at_hand(w, k) < int(r.need[k]):
 			return "mats"
 	return ""
 
@@ -207,7 +266,7 @@ static func board_door(w: World) -> Door:
 	var best: Door = null
 	for id: String in ["base_e", "base_s"]:
 		var d: Door = w.doors[id]
-		if d.broken or d.open or d.plank >= BOARD or not w.campus.in_zone(w.player.pos, "base"):
+		if (d.open and not d.broken) or d.plank >= BOARD or not w.campus.in_zone(w.player.pos, "base"):
 			continue
 		if d._mid.distance_to(w.player.pos) < 46.0 and (best == null or d._mid.distance_to(w.player.pos) < best._mid.distance_to(w.player.pos)):
 			best = d
@@ -227,12 +286,20 @@ static func made(w: World, id: String) -> void:
 			var th := worn(w, "weapon")
 			th.hp = minf(full(th.kind), th.hp + full(th.kind) * 0.5)
 		"board":
+			if door.broken:         # a leaf of planks where the door was
+				door.broken = false
+				door.open = false
+				door.slide = 0.0
+				door.hp = door._hp_max * 0.5
 			door.plank = BOARD
 			w._dirty = true
 			w.noise(door._mid, 8.0, "table", "player")
 			w.note("boarded")
 		_:
-			give(w, id, 1)
+			give(w, id, 2 if id == "pick" else 1)
+			if id == "pad":
+				w.flags.made_pad = true
+				w.note("made_pad")
 			var th: Thing = w.things.get(w.player.gear.get(WEAR.get(id, ""), ""))
 			if WEAPON.has(id) and th != null and th.kind == id:
 				th.hp = full(id) * (1.0 + 0.25 * w.player.skill.hand)
@@ -376,7 +443,7 @@ static func learn(w: World, id: String) -> void:
 # --------------------------------------------------------------------------
 static func choice(w: World, k: String, v: String) -> void:
 	var p := w.player
-	if p.hp <= 0 or k in ["duty", "plan", "horn"]:
+	if p.hp <= 0 or k in ["duty", "plan", "horn", "zhe", "stu"]:
 		return
 	if p.grab != "":           # both hands are needed
 		Gear.release(w, p)
@@ -392,6 +459,12 @@ static func choice(w: World, k: String, v: String) -> void:
 				Act.put_down(w, v)
 		"learn":
 			learn(w, v)
+		"stash":
+			if w.campus.in_zone(p.pos, "base"):
+				stow(w)
+		"unstash":
+			if w.campus.in_zone(p.pos, "base"):
+				unstow(w, v)
 		"use":
 			if not v in p.bag:
 				return

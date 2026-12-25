@@ -32,15 +32,17 @@ static func fill(w: World) -> void:
 	for q: Array in c.data.sick.street:
 		var s := _sick(w, "street", Vector2(q[0], q[1]) * 16.0)
 		s.calm_post = "gate"
-		s.beat = 9999.0       # silent until the festival is interrupted
+		s.delay = 1e6         # nobody sees them until the gate is open
 	extras(w)
 	_visitors(w)
+	people(w)
+	w.doors.e201.latched = false      # he only locks himself in when it gets dark
 
 
 static func extras(w: World) -> void:
 	## Useful things that were lying around the campus all along. Also called for saves from
 	## before they existed.
-	for q: Array in [["mop_1", "mop", 18.6, 6.2], ["mop_2", "mop", 33.4, 10.8], ["bat_1", "bat", 77.6, 31.6], ["pad_1", "pad", 72.6, 30.6], ["pack_1", "pack", 68.4, 42.2]]:
+	for q: Array in [["mop_1", "mop", 18.6, 6.2], ["mop_2", "mop", 33.4, 10.8], ["bat_1", "bat", 77.6, 31.6], ["pack_1", "pack", 68.4, 42.2]]:
 		if w.things.has(q[0]) or w.is_set("had_" + String(q[0])):
 			continue
 		w.flags["had_" + String(q[0])] = true
@@ -49,7 +51,60 @@ static func extras(w: World) -> void:
 
 static func grown(w: World) -> void:
 	## What a save from before the campus was built out does not know about yet.
-	pass
+	if w.phase == "day":
+		for s in w.sick:
+			s.delay = 1e6
+		people(w)
+		w.doors.e201.latched = false
+	elif w.phase == "dawn":
+		overnight(w)
+	else:
+		Cuts.cast(w, "zhe", "zhe", w.anchor("zhe")).anim = "work"
+
+
+static func people(w: World) -> void:
+	## The ones the scenes will be about. They are simply there all afternoon.
+	for q: Array in [["guard", "gate_man", "idle", 1, 0], ["zhe", "zhe", "work", 0, -1], ["stu_a", "t102_a", "idle", -1, 0], ["stu_b", "t102_b", "idle", 1, 0], ["stu_c", "t102_c", "sit", 1, 0]]:
+		var p := Cuts.cast(w, q[0], q[0], w.anchor(q[1]))
+		p.anim = q[2]
+		p.face = Vector2(q[3], q[4])
+
+
+static func overnight(w: World) -> void:
+	## Nobody appears in front of anybody: this is what eleven hours have done to a campus
+	## whose main gate stands open. More of them every day.
+	var c := w.campus
+	var here := 0
+	var there := 0
+	for s in w.sick:
+		if s.pos.x < 88.0 * 16.0 and s.pos.y < 50.0 * 16.0:
+			here += 1
+			if here > 11 and not c.in_zone(s.pos, "base") and not c.in_zone(s.pos, "clinic"):
+				s.group = "far"
+				_post(w, s)
+				there += 1
+		else:
+			there += 1
+	for i in maxi(0, 10 + 4 * w.day - there):
+		var s := _sick(w, "far", Vector2.ZERO)
+		_post(w, s)
+
+
+static func _post(w: World, s: Sick) -> void:
+	var roam: Array = w.campus.data.roam
+	for _try in 40:
+		var q: Array = roam[w.rng.randi() % roam.size()]
+		var at := Vector2(q[0] + 0.5, q[1] + 0.5) * 16.0
+		var free := at.distance_to(w.player.pos) > 330.0
+		for k in w.sick:
+			if k != s and k.pos.distance_squared_to(at) < 44.0 * 44.0:
+				free = false
+		if free:
+			s.pos = w.campus.open_near(at, s.r)
+			s._prev = s.pos
+			s.home = s.pos
+			s.enter("idle")
+			return
 
 
 static func _thing(w: World, id: String, kind: String, at: Vector2) -> Thing:
@@ -75,7 +130,8 @@ static func _mate(w: World, id: String, title: String, at: String, mode: String)
 
 static func _sick(w: World, group: String, at: Vector2) -> Sick:
 	var s := Sick.new()
-	s.n = w.sick.size() + w.fallen.size()
+	for k in w.sick + w.fallen:
+		s.n = maxi(s.n, k.n + 1)
 	s.id = "sick_%d" % s.n
 	s.group = group
 	s.pos = at
@@ -98,6 +154,8 @@ static func night_wave(w: World) -> void:
 	for s in w.sick:
 		if s.group == "street":
 			front.append(s)
+	for s in front:
+		s.delay = 0.0
 	front.sort_custom(func(a: Sick, b: Sick) -> bool: return a.pos.x < b.pos.x)
 	var n := posts.size()
 	for i in n:       # the door the voices come through first, the far end of the corridor last
@@ -137,6 +195,25 @@ static func night_wave(w: World) -> void:
 			s.home = Vector2(q[0], q[1]) * 16.0 + _jit(w, 14.0 if g == "field" else 4.0)
 			s.delay = 0.4 + k * 0.5
 			k += 1
+	for i in 6:        # the main gate, at the other end of the campus, does not hold either
+		var s := _sick(w, "far", Vector2(3.2, 86.0 + i * 1.4) * 16.0)
+		var q: Array = [[24, 93], [46, 87], [70, 90], [30, 85], [58, 92], [88, 86]][i]
+		s.home = Vector2(q[0], q[1]) * 16.0
+		s.delay = 3.0 + i * 1.6
+	var active: Array[Sick] = []
+	for s in w.sick:          # those who are inside already take the places of the last ones in the street
+		if s.delay <= 0.0 and not s in front:
+			active.append(s)
+	for s in active:
+		var last: Sick = null
+		for q in w.sick:
+			if q.delay > 0.0 and q.group in ["corridor", "courtyard"] and (last == null or q.delay > last.delay):
+				last = q
+		if last == null:
+			break
+		s.group = last.group
+		s.home = last.home
+		w.sick.erase(last)
 
 
 static func _jit(w: World, r: float) -> Vector2:
@@ -146,6 +223,8 @@ static func _jit(w: World, r: float) -> Vector2:
 static func _visitors(w: World) -> void:
 	var c := w.campus
 	var lanes: Array = c.data.crowd_paths
+	lanes = c.lanes
+	var n := 0
 	for i in lanes.size():
 		for k in 3:
 			var q := Passer.new()
@@ -158,9 +237,9 @@ static func _visitors(w: World) -> void:
 			q.at = (q.at + 1) % lane.size()
 			q.speed = w.rng.randf_range(36.0, 54.0)
 			q.wait = w.rng.randf_range(0.0, 3.0)
+			q.heed = float(k % 2)       # every other one leaves when the festival is closed
 			w.crowd.append(q)
-	var n := 0
-	for e: Array in c.data.crowd_stand:
+	for e: Array in (c.data.crowd_stand as Array) + (c.data.get("far_stand", []) as Array):
 		var q := Passer.new()
 		q.id = "s%d" % n
 		q.look = w.rng.randi() % 6

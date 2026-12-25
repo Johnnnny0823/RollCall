@@ -300,7 +300,7 @@ chamber("ee2_hall", "電學大樓 2 樓樓梯間", 143, 134, 11, 8, "t")
 chamber("e202", "機房", 155, 134, 22, 8, "f")
 chamber("ee_2f", "電學大樓二樓走廊", 125, 145, 52, 4, "t")
 carve(143, 142, 11, 3, "t")
-door("e201", "通訊實驗室門", "h", 137, 142, 3)
+door("e201", "通訊實驗室門", "h", 137, 142, 3, latch="zhe", hp=60)
 door("e202", "機房門", "h", 157, 142, 3, latch="lock", kind="metal", hp=140)
 for _x in (127, 137, 147, 157, 167):
     window("h", _x, 149, 7)
@@ -426,7 +426,9 @@ for _x in (112, 114.4, 116.8):              # three cubicles along the upper wal
 # --------------------------------------------------------------------------
 # Named places for the story
 # --------------------------------------------------------------------------
-anchor("gate_man", 79.7, 19.5)              # whoever opens the school gate
+anchor("gate_man", 78.6, 19.4)              # whoever opens the school gate
+anchor("gate_in", 80.1, 19.5)
+anchor("bell", 60.6, 14.0)                  # the fire bell somebody hits
 anchor("gate_girl", 83.4, 19.5)
 anchor("cut_gate", 78.5, 20.0)
 anchor("cut_t102", 31.5, 69.0)              # the room where they thought it was a teacher knocking
@@ -438,12 +440,23 @@ anchor("t102_c", 27.0, 68.0)
 anchor("cut_showers", 112.0, 25.5)
 anchor("shower_in", 114.4, 22.6)            # inside the middle cubicle
 anchor("shower_door_out", 107.4, 25.5)
-anchor("shower_far", 115.6, 28.4)
+anchor("shower_door_out2", 106.2, 27.0)
+anchor("shower_door_in", 111.4, 25.5)
+anchor("shower_mid", 112.8, 26.6)
+anchor("shower_near", 113.6, 24.6)
 anchor("cut_e201", 134, 140.0)
 anchor("zhe", 131.0, 138.6)                 # the one who keeps the lab running
 anchor("zhe_switch", 128.0, 135.6)
 anchor("zhe_door", 138.5, 140.6)
-anchor("e201_out", 138.5, 146.4)
+anchor("e201_out", 138.5, 146.2)
+anchor("e201_out2", 136.6, 146.6)
+anchor("e201_out3", 140.2, 146.6)
+anchor("e201_far", 150.0, 147.0)
+anchor("e201_far2", 152.0, 146.4)
+anchor("e201_far3", 153.6, 147.4)
+anchor("zhe_mid", 135.4, 138.6)
+for _k, _x, _y in (("teach", 13.0, 67.6), ("union", 128.0, 75.0), ("biz", 60.0, 107.6), ("ee", 127.0, 107.6), ("lib", 190.0, 94.0), ("sport", 98.5, 28.0)):
+    anchor("hide_" + _k, _x, _y)             # where a companion on the run disappears
 anchor("bus_far", 40.0, 53.0)               # visitors are gone once they are this far down the north road
 anchor("stash", 18.2, 12.4)                 # the box in the base classroom
 

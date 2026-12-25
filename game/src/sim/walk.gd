@@ -12,8 +12,7 @@ static func go(w: World, b: Body, goal: Vector2, speed: float, g: AStarGrid2D, n
 		if not goal.is_finite():
 			brake(b)
 			return false
-		if b.pos.distance_squared_to(goal) < 81.0:
-			w.hop(b)
+		if b.pos.distance_squared_to(goal) < 90.0 and w.hop(b):
 			return false
 		near = 2.0
 	var d := goal - b.pos

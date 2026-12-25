@@ -11,6 +11,7 @@ static func list(w: World) -> Array[Dictionary]:
 	_mates(w, out)
 	_doors(w, out)
 	_spots(w, out)
+	_people(w, out)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.score < b.score)
 	return out
 
@@ -86,6 +87,23 @@ static func _things(w: World, out: Array[Dictionary]) -> void:
 					_add(w, out, th.id, th.pos, d, -2.0, "pick", "pick_" + th.kind, "", "", int(ceil(th.charge)) if th.kind == "battery" else th.n)
 
 
+static func _people(w: World, out: Array[Dictionary]) -> void:
+	## Visitors have a word to say in the afternoon, people with a name at any time.
+	var p := w.player
+	if w.phase == "siren":
+		return
+	for q in w.crowd:
+		if q.gone or absf(q.pos.x - p.pos.x) > 30.0 or absf(q.pos.y - p.pos.y) > 30.0 or q.mode in ["hit", "down", "flee", "leave", "gape"]:
+			continue
+		var d := q.pos.distance_to(p.pos)
+		if d > 28.0 or not w.sees(p.pos, q.pos, false):
+			continue
+		if q.role != "":
+			_add(w, out, "p_" + q.id, q.pos, d, 4.0, "meet", "meet_" + q.role, "", "", q.id)
+		elif w.phase == "day":
+			_add(w, out, "p_" + q.id, q.pos, d, 12.0, "chat", "chat", "", "", q.id)
+
+
 static func _can_board(w: World, m: Mate) -> bool:
 	var ct := w.cart()
 	return m.id == "man" and m.lame and ct.rider == "" and ct.cargo == "" and ct.pos.distance_to(m.pos) < 48.0 and not w.campus.in_zone(m.pos, "base")
@@ -157,7 +175,7 @@ static func wedge_on(w: World, door_id: String) -> bool:
 static func _doors(w: World, out: Array[Dictionary]) -> void:
 	var p := w.player
 	for d: Door in w.doors.values():
-		if d.broken or d.id == "gate":
+		if d.broken or d._kind == "gate":
 			continue
 		var q := d._rect
 		var c := Vector2(clampf(p.pos.x, q.position.x, q.end.x), clampf(p.pos.y, q.position.y, q.end.y))
@@ -178,6 +196,12 @@ static func _doors(w: World, out: Array[Dictionary]) -> void:
 						_add(w, out, d.id, c, far, bias, "unlatch", "unlatch")
 					else:
 						_add(w, out, d.id, c, far, bias, "knock", "knock")
+				"lock":
+					_add(w, out, d.id, c, far, bias, "pick_lock", "pick_door" if Items.at_hand(w, "pick") > 0 else "locked", "", "", Locks.pins(w, "door:" + d.id))
+				"zhe":
+					_add(w, out, d.id, c, far, bias, "knock", "knock")
+				"chain":
+					_add(w, out, d.id, c, far, bias, "locked", "locked")
 				"key":
 					_add(w, out, d.id, c, far, bias, "unlock" if w.is_set("has_key") else "locked", "unlock" if w.is_set("has_key") else "locked")
 		elif d.plank > 0.0:
@@ -209,7 +233,22 @@ static func _spots(w: World, out: Array[Dictionary]) -> void:
 			var at := Items.spot_at(id)
 			var d := at.distance_to(w.player.pos)
 			if d < 31.0 and Items.in_front(w, id):
-				_add(w, out, "s_" + id, at, d, 4.0, "search", "search")
+				var pins := Items.lock_of(w, id)
+				if pins == 0:
+					_add(w, out, "s_" + id, at, d, 4.0, "search", "search")
+				else:
+					_add(w, out, "s_" + id, at, d, 4.0, "pick_lock", "pick_lock" if Items.at_hand(w, "pick") > 0 else "need_pick", "", "", pins)
+	for q: Dictionary in w.campus.looks:
+		var far: float = (q.pos as Vector2).distance_to(w.player.pos)
+		if far < 24.0:
+			_add(w, out, "look_" + String(q.id), q.pos, far, 6.0, "look_out", "look_out", "", "", q.id)
+	if w.campus.anchors.has("stash") and Items.open(w):
+		_spot(w, out, "stash", "stash", "stash", "stash", _loose(w), 6.0, 24.0)
+	if w.phase == "dawn" and w.is_set("rolled"):
+		_spot(w, out, "bed", "bedroll", "", "", "", 0.0, 24.0)
+		if not out.is_empty() and out.back().id == "bed":
+			var why := Days.can_wait(w)
+			out.back().merge({"tap": "sleep" if why != "" else "", "text": "sleep_no" if why != "" else "", "hold": "" if why != "" else "sleep", "text2": "" if why != "" else "wait_dark", "arg": why}, true)
 	match w.phase:
 		"day":
 			if w.is_set("tested"):
@@ -249,6 +288,14 @@ static func _spots(w: World, out: Array[Dictionary]) -> void:
 				_spot(w, out, "intercom", "intercom", "intercom", "intercom")
 			if not w.is_set("took_supplies"):
 				_spot(w, out, "supplies", "coop_supplies", "supplies", "supplies")
+
+
+static func _loose(w: World) -> int:
+	var n := 0
+	for tid: String in w.player.bag:
+		var th: Thing = w.things[tid]
+		n += th.n if th.kind in Items.MATS and th.kind != "pick" else 0
+	return n
 
 
 static func _base_power(w: World, out: Array[Dictionary], bat: Thing) -> void:

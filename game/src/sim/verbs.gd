@@ -19,6 +19,18 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 			w.cue("rummage", Items.spot_at(id.trim_prefix("s_")))
 			w.noise(p.pos, 3.0, "put", "player")
 			Act.start_work(w, "search", 1.5 - 0.25 * int(p.skill.hand), id.trim_prefix("s_"))
+		"pick_lock":
+			if id.begins_with("s_"):
+				Locks.begin(w, id.trim_prefix("s_"), Items.spot_at(id.trim_prefix("s_")))
+			else:
+				Locks.begin(w, "door:" + id, (w.doors[id] as Door)._mid)
+		"stash":
+			if Items.stow(w) == 0:
+				w.cue("stash_no", w.anchor("stash"))
+		"look_out":
+			w.flags.look = String(f.arg)
+			p.vel = Vector2.ZERO
+			w.cue("look_on", w.eye(), {"id": f.arg})
 		"take_battery":
 			var b := w.battery_at("speaker")
 			if Items.used(w) >= Items.slots(w) or w.held("crate") != null:
@@ -59,12 +71,22 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 			Act.start_work(w, "unlock", 0.7, id)
 		"locked":
 			w.cue("locked", (w.doors[id] as Door)._mid)
-			w.say("player", "locked_key")
+			w.say("player", "locked_key" if (w.doors[id] as Door)._latch == "key" else "locked_chain")
 		"knock":
 			w.cue("knock", (w.doors[id] as Door)._mid)
 			w.noise((w.doors[id] as Door)._mid, 4.0, "knock", "player")
-			Story.knocked(w, id)
+			if id == "e201":
+				Days.at_lab(w)
+			else:
+				Story.knocked(w, id)
 		# --- people ---
+		"meet":
+			Days.meet(w, f.arg)
+		"chat":
+			var q := w.passer(f.arg)
+			q.face = (p.pos - q.pos).normalized()
+			q.wait = maxf(q.wait, 1.6)
+			w.mutter(q, "chat%d" % ((absi(q.id.hash()) + int(w.time / 20.0)) % 12))
 		"early":
 			Story.early_shift(w)
 		"talk":
@@ -124,7 +146,7 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 		"cold":
 			Act.start_work(w, "cold", 1.2)
 		"sleep":
-			var why := Story.can_sleep(w)
+			var why := Days.can_wait(w) if w.phase == "dawn" else Story.can_sleep(w)
 			if why != "":
 				w.cue("sleep_no", p.pos, {"why": why})
 			else:

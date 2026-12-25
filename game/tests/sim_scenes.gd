@@ -28,17 +28,26 @@ static func night(seed_number := 1, place := "a", early := false, seconds := 25.
 	var w := day(seed_number, place, 1.0)
 	w.flags.tested = true
 	w.flags.place = place
-	w.crowd.clear()
+	w.crowd.assign(w.crowd.filter(func(q: Passer) -> bool: return q.role != ""))
 	w.mates.you.pos = w.anchor("you_clinic")
 	w.mates.man.pos = w.anchor("man_bed")
 	if early:
 		w.flags.did_cen = true
 		w.mates.cen.pos = w.anchor("seat_cen")
 	w._after_load()
-	Story._start_siren(w)
-	run(w, 6.1)
+	outbreak(w)
 	run(w, seconds)
 	return w
+
+
+static func outbreak(w: World) -> void:
+	## Everything the scene at the gate leaves behind, up to the moment the lights go out.
+	Cuts.start(w, "gate")
+	Cuts.stop(w)
+	for i in 60 * 14:
+		if w.phase == "night":
+			return
+		w.tick(Orders.new())
 
 
 static func dawn(seed_number := 1, home := ["cen", "you", "man"], place := "a") -> World:

@@ -44,6 +44,8 @@ var _dyn_low: Array[Rect2] = []
 var _dirty := true
 var _slow_t := 0.0
 var _seen_spots: Array[Vector2] = []    ## infected the companions know about
+var _still := Orders.new()
+var _landed := 0.0                      ## seconds before the stairs work again
 var _near := {}                         ## scratch of _separate(): cell -> bodies in it
 
 
@@ -95,8 +97,12 @@ func tick(o: Orders) -> void:
 		th._prev_head = th.head
 	if _dirty:
 		settle()
+	if flags.has("cut"):          # everybody goes on living, but the player only watches
+		Cuts.step(self)
+		o = _still
 	Story.step(self, o)
 	Act.step(self, o)
+	_climb(o)
 	Gear.step(self)
 	Mates.step(self)
 	if not crowd.is_empty():
@@ -193,6 +199,27 @@ func passer(pid: String) -> Passer:
 	return null
 
 
+func _climb(o: Orders) -> void:
+	## Walk into a flight of stairs and you are on the next floor. Things on wheels stay behind.
+	_landed -= Tune.DT
+	if _landed > 0.0 or player.hp <= 0 or o.move.length() < 0.3:
+		return
+	var s := campus.stairs_at(player.pos)
+	if s.is_empty():
+		return
+	_landed = 0.6
+	if player.grab != "":
+		cue("stairs_no", player.pos, {"why": "wheels"})
+		return
+	var from := player.pos
+	hop(player)
+	for q in sick:       # whoever was right behind saw where the player went
+		if q.delay <= 0.0 and q.tgt == "player" and q.unseen < 1.5 and q.pos.distance_squared_to(from) < 220.0 * 220.0:
+			q.seen = player.pos
+			q.goal = player.pos
+			q.unseen = 0.0
+
+
 func hop(b: Body) -> bool:
 	## Up or down the stairs whose landing b is standing on.
 	var s := campus.stairs_at(b.pos)
@@ -205,6 +232,15 @@ func hop(b: Body) -> bool:
 	b.drop_path()
 	cue("stairs", b.pos, {"who": b.id, "from": from, "up": s.up})
 	return true
+
+
+func mark(kind: String, at: Vector2) -> void:
+	## Something that stays on the floor for whoever comes by later.
+	var list: Array = flags.get("marks", [])
+	list.append([kind, int(at.x), int(at.y)])
+	while list.size() > 60:
+		list.pop_front()
+	flags.marks = list
 
 
 func apart(a: Vector2, b: Vector2) -> float:
