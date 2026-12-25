@@ -58,6 +58,20 @@ const MAPS := {
 	"ui_wheel_down": [
 		"...KKKKK...........", ".KKWWKWWKK.........", ".KWWKRKWWK....KKK..", "KWWWKRKWWWK...KOK..", "KWWWKRKWWWK...KOK..", "KWWWKRKWWWK.KKKOKKK", "KWWWWKWWWWK.KOOOOOK",
 		"KWWWWWWWWPK..KOOOK.", "KWWWWWWWWPK...KOK..", "KWWWWWWWWPK....K...", ".KWWWWWWPK.........", ".KKPPPPPKK.........", "...KKKKK..........."],
+	"ui_pick": [
+		"KKK........", "KsKK.......", "KsssKKKKKK.", ".KKsssssssK", "...KKKKKKsK", ".........KK"],
+	"ui_snd_scream": [
+		"W...KKKK...W", ".W.KooooK.W.", "...KoKoKK...", "..KooooooK..", "..KoKKKKoK..", "W.KoKRRKoK.W",
+		".WKoKRRKoKW.", "..KoKRRKoK..", "..KoKKKKoK..", "...KooooK...", "....KKKK...."],
+	"ui_snd_bell": [
+		".....KK.....", "....KRRK....", "..KKRrrRKK..", ".KRRrrrrRRK.", ".KRrrWWrrRK.", "KRRrWWWWrRRK",
+		"KRRrWWWWrRRK", ".KRrrWWrrRK.", ".KRRrrrrRRK.", "..KKRRRRKK..", "....KKKK....", "....KsK....."],
+	"map_lock": ["..KKK..", ".KsssK.", ".KsKsK.", "KKKKKKK", "KYYYYYK", "KYYKYYK", "KYYKYYK", "KKKKKKK"],
+	"map_tick": [".......RR", "......RR.", "RR...RR..", ".RR.RR...", "..RRR....", "...R....."],
+	"map_home": [
+		".....KK.....", "....KRRK.K..", "...KRrrRKKK.", "..KRrrrrRKK.", ".KRrrrrrrRK.", "KRRRRRRRRRRK", "KKKKKKKKKKKK", ".KWWWWWWWWK.",
+		".KWKKWWbbWK.", ".KWKKWWbbWK.", ".KWKKWWWWWK.", ".KKKKKKKKKK."],
+	"map_stairs": ["BBBBBBB", "WWWWWWW", "BBBBBBB", "WWWWWWW", "BBBBBBB", "WWWWWWW", "BBBBBBB"],
 	"ui_tick": [
 		"..........RR", ".........RR.", "........RR..", ".......RR...", "RR....RR....", ".RR..RR.....", "..RRRR......",
 		"...RR......."],
@@ -87,9 +101,22 @@ static func make(name: String) -> Texture2D:
 		return _battery(int(name.right(1)))
 	if name.begins_with("ui_magnet"):
 		return _magnet(int(name.right(1)))
-	if name.get_slice("_", 1) in ["calm", "tense", "glad"]:
-		return _photo(name.get_slice("_", 0))
+	var cut := name.rfind("_")          # stu_a_calm: the mood is what comes last
+	if cut > 0 and name.substr(cut + 1) in ["calm", "tense", "glad"]:
+		return _photo(name.left(cut))
 	return null
+
+
+static func _shape(c: UiCanvas) -> void:
+	## Somebody whose face is not known: head and shoulders against the light.
+	for q: Array in [[1.0, C.K], [0.0, C.D]]:
+		var g: float = q[0]
+		c.disc(24, 49, 20 + g, 14 + g, q[1])
+		c.rect(20 - int(g), 28, 8 + int(g) * 2, 10, q[1])
+		c.disc(24, 20, 11 + g, 13 + g, q[1])
+	c.rect(15, 14, 1, 10, C.G)
+	c.rect(16, 11, 1, 4, C.G)
+	c.rect(8, 41, 5, 1, C.G)
 
 
 static func _battery(level: int) -> Texture2D:
@@ -115,8 +142,12 @@ static func _magnet(n: int) -> Texture2D:
 static func _photo(who: String) -> Texture2D:
 	## Head and shoulders cut from the walking sprite, doubled, until portraits exist.
 	var path := "res://assets/art/char_%s.png" % who
+	if not ResourceLoader.exists(path):
+		path = "res://assets/art/crowd_%s.png" % who
 	var c := UiCanvas.new(48, 48)
-	if ResourceLoader.exists(path):
+	if not ResourceLoader.exists(path):
+		_shape(c)
+	else:
 		var sheet := (load(path) as Texture2D).get_image()
 		if sheet.is_compressed():
 			sheet.decompress()

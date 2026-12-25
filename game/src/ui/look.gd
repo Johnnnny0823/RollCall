@@ -38,12 +38,19 @@ const TAPES := {
 	"man": [Color("f2c88e"), Color("ffe6bd"), Color("b37f55"), INK1],
 	"player": [Color("fba44c"), Color("ffd08a"), Color("c94c28"), INK1],
 	"pa": [Color("b9c5c8"), Color("e2e8e2"), Color("6d7d8d"), INK1],
+	"guard": [Color("9cc3d8"), Color("cfe6ee"), Color("5b8099"), INK1],
+	"girl": [Color("f3d25c"), Color("fff0a8"), Color("bd8f2c"), INK1],
+	"zhe": [Color("c96f5a"), Color("ea9c80"), Color("8a3f3c"), PAPER],
+	"stu_a": [Color("a44a5c"), Color("cf7480"), Color("6d2b41"), PAPER],
+	"stu_b": [Color("e4e6df"), Color("fbfbf3"), Color("a3aaae"), INK1],
+	"stu_c": [Color("a79fb8"), Color("cdc6d8"), Color("6d6580"), INK1],
+	"voice": [Color("3b3346"), Color("574c64"), Color("17131f"), PAPER],
 }
 
 const KEYS := {
 	"move_up": "W", "move_down": "S", "move_left": "A", "move_right": "D", "run": "Shift", "sneak": "Ctrl", "use": "E",
 	"strike": "左鍵", "shove": "V", "bag": "B", "heal": "H", "throw": "右鍵", "call": "Q", "remote": "空白鍵", "volume_up": "滾輪上", "volume_down": "滾輪下",
-	"rotate": "R", "next_target": "F", "drop": "G", "book": "Tab", "pause": "Esc", "dev_overlay": "F3", "quick_save": "F5",
+	"rotate": "R", "next_target": "F", "drop": "G", "book": "Tab", "map": "M", "pause": "Esc", "dev_overlay": "F3", "quick_save": "F5",
 }
 
 static var u := 2
@@ -135,6 +142,26 @@ static func block(s: String, room: int, px := 0, k := 1) -> PackedStringArray:
 		var out := PackedStringArray()
 		for part in s.split("\n"):
 			out.append_array(_even(part, room, px, k))
+		_wraps[tag] = out
+	return _wraps[tag]
+
+
+static func roll(names: Array, room: int, px := 0) -> PackedStringArray:
+	## "a、b、c" on as many lines as it takes, never broken inside a name.
+	var tag := "r%d %d|%s" % [room, px, "、".join(names)]
+	if not _wraps.has(tag):
+		var out := PackedStringArray()
+		var now := ""
+		for i in names.size():
+			var more: String = names[i] + ("、" if i < names.size() - 1 else "")
+			var wide := width(now + more) if px == 0 else hand_width(now + more, px)
+			if now != "" and wide > room:
+				out.append(now)
+				now = more
+			else:
+				now += more
+		if now != "":
+			out.append(now)
 		_wraps[tag] = out
 	return _wraps[tag]
 
@@ -317,12 +344,14 @@ static func sprite(name: String) -> Array:
 	## [texture, region] from the art sheets, or drawn by UiIcons while a sheet lacks it.
 	if not _spr.has(name):
 		var got := []
-		for q: Array in [[Art.extras, "extra"], [Art.portraits, "portraits"], [Art.props, "props"]]:
+		for q: Array in [[Art.extras, "extra"], [Art.portraits, "portraits"], [Art.props, "props"], [Art.place, "place"]]:
 			var d: Dictionary = q[0]
 			var path := "res://assets/art/%s.png" % q[1]
 			if d.has(name) and d[name] is Array and ResourceLoader.exists(path):
 				var r: Array = d[name]
 				got = [load(path), Rect2(r[0], r[1], r[2], r[3])]
+				if q[1] == "place" and name.begins_with("item_"):      # packed with room to spare on two sides
+					got[1] = Rect2(r[0], r[1], 24, 24)
 				break
 		if got.is_empty():
 			var t := UiIcons.make(name)
@@ -330,6 +359,19 @@ static func sprite(name: String) -> Array:
 				got = [t, Rect2(Vector2.ZERO, t.get_size())]
 		_spr[name] = got
 	return _spr[name]
+
+
+static func portrait(who: String, mood: String) -> Array:
+	## The face for a line of talk. A mood nobody has drawn falls back on the calm face, and a
+	## person nobody has drawn on their walking sprite or a plain shape. Empty only for no name at all.
+	for name: String in [who + "_" + mood, who + "_calm"]:
+		if Art.portraits.has(name):
+			return sprite(name)
+	return sprite(who + "_calm") if who != "" else []
+
+
+static func tone_of(who: String) -> String:
+	return who if TAPES.has(who) else "cream"
 
 
 static func has_sprite(name: String) -> bool:

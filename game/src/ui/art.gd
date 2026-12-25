@@ -281,3 +281,37 @@ static func staff(w: int, h: int) -> UiCanvas:
 		c.rect(x + 6 if y > 10 else x - 1, y - 14 if y > 10 else y + 1, 1, 15, UiLook.INK1)
 		x += (w - 24) / 4
 	return c
+
+
+static func torn(w: int, h: int, dark := false) -> UiCanvas:
+	## A strip torn out of a notebook, for what people say. The dark one is for a voice behind a door.
+	var c := UiCanvas.new(w, h + 4, 21)
+	var tone := UiLook.PAPER if not dark else Color("241f30")
+	var lit := Color("fffaf0") if not dark else Color("3a3249")
+	var shade := UiLook.PAPER3 if not dark else Color("15111d")
+	var top := PackedInt32Array()
+	var y := 3
+	for x in w:                # the torn edge wanders by a pixel or two
+		if c.rng.randf() < 0.22:
+			y = clampi(y + c.rng.randi_range(-1, 1), 1, 5)
+		top.append(y)
+	for x in w:
+		var a := top[x] + (2 if x < 1 or x >= w - 1 else 0)
+		var b := h - (1 if x < 1 or x >= w - 1 else 0)
+		if x > 3:
+			c.rect(x, h, 1, 4, Color(UiLook.INK, 0.4))
+		c.rect(x, a, 1, b - a, UiLook.INK)
+		if x > 0 and x < w - 1:
+			c.rect(x, a + 1, 1, b - a - 2, tone)
+			c.rect(x, a + 1, 1, 2, lit)
+	c.rect(1, h - 3, w - 2, 1, tone.darkened(0.06))
+	c.rect(1, h - 2, w - 2, 1, shade)
+	var flecks := [Color("f1e8d1"), Color("fdf8ea"), Color("efe5cc")] if not dark else [Color("2b2538"), Color("1f1a29")]
+	c.flecks(3, 9, w - 6, h - 14, flecks, w * h / 240, 3)
+	for y1 in range(31, h - 4, 18):
+		c.rect(6, y1, w - 12, 1, LINE if not dark else Color("352d44"))
+	c.rect(15, 8, 1, h - 11, MARGIN if not dark else Color("5a3344"))
+	for i in 2:                # where it was bound
+		c.disc(7.5, 21.5 + i * 22, 3.4, 3.4, UiLook.INK3 if not dark else UiLook.INK)
+		c.disc(7.5, 22.0 + i * 22, 2.4, 2.4, UiLook.INK1)
+	return c

@@ -16,6 +16,7 @@ var _wait := {}
 var _near_sick := 1e9
 var _closing := 0.0        ## how long the stalls have been packing up
 var _night := false
+var mute := false          ## nothing to teach just now
 var _mute := 0.0           ## seconds of the night the speaker stood ready and silent
 
 
@@ -115,8 +116,10 @@ func _wants(w: World) -> String:
 
 func _pick(w: World) -> String:
 	var p := w.player
-	if p.hp <= 0 or w.is_set("resting"):
+	if p.hp <= 0 or w.is_set("resting") or mute:
 		return ""
+	if w.flags.has("lock"):
+		return _new("lock")
 	var sp := w.speaker()
 	if _wait.has("drop"):
 		return _new("drop")
@@ -179,7 +182,28 @@ func _pick(w: World) -> String:
 				return "book"
 			if w.phase_t > 8.0 and p.vel.length() > 40.0 and not learned.has("run"):
 				return "run"
+			if not Items.open(w):
+				return ""
+			if w.campus.in_zone(p.pos, "base") and not learned.has("stash") and _loose(w) >= 6:
+				return "stash"
+			if p.grab == "" and not learned.has("map") and not w.campus.in_zone(p.pos, "base"):
+				return "map"
+		"dawn":
+			if w.campus.in_zone(p.pos, "base"):
+				return _new("stash") if Items.open(w) and _loose(w) >= 6 else ""
+			if not learned.has("map"):
+				return "map"
+			if p.hp < Tune.HP_MAX and (w.held("bandage") != null or w.held("kit") != null):
+				return "heal"
 	return ""
+
+
+static func _loose(w: World) -> int:
+	var n := 0
+	for tid: String in w.player.bag:
+		var th: Thing = w.things[tid]
+		n += th.n if th.kind in Items.MATS else 0
+	return n
 
 
 static func _new(id: String) -> String:

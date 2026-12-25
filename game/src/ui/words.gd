@@ -16,8 +16,9 @@ const BRACING := "頂住門了，放開 {use} 離開"
 const BUSY := {
 	"unlatch": "拉開門閂", "pry": "拆木板", "unlock": "開鎖", "board": "扶小滿上車", "bandage": "包紮", "clinic_plug": "接上電池",
 	"eat": "吃熱食", "cold": "吃冷罐頭", "sleep": "按住 {use} 躺下來", "breakfast": "吃早餐", "supplies": "把箱子搬出來",
-	"heal": "包紮", "search": "翻找", "revive": "扶人起來", "make": "動手做", "bread": "吃麵包",
+	"heal": "包紮", "search": "翻找", "revive": "扶人起來", "make": "動手做", "bread": "吃麵包", "lock": "撬鎖", "force": "把鎖扳開", "stash": "收進箱子",
 }
+const BUSY_ANY := "先等一下"
 
 ## What a choice costs or gives, shown under the prompt before anything is spent.
 const PREVIEW := {
@@ -52,7 +53,10 @@ const HINT := {
 	"book": "{book} 翻點名簿，看大家最後在哪裡",
 	"drop": "{drop} 放下手上的東西",
 	"turn": "{rotate} 把桌子轉個方向",
-	"hurry": "按住 {hurry} 快轉到六點",
+	"hurry": "按住 {hurry} 讓時間走快一點",
+	"map": "{map} 打開校園地圖，看自己走到哪裡",
+	"lock": "指針轉進缺口的時候按 {use}",
+	"stash": "材料可以留在箱子裡，做東西時不用帶在身上",
 }
 
 # --- what a muted player would have heard ---------------------------------------
@@ -60,12 +64,13 @@ const HEARD := {
 	"bang": "撞門聲", "scratch": "抓門聲", "crash": "門破了", "door": "開關門", "knock": "敲門聲", "can": "罐子落地",
 	"growl": "低吼聲", "cook": "鍋子滾了", "step": "腳步聲", "run": "奔跑聲", "voice": "說話聲", "cart": "推車聲", "roll": "輪子聲", "table": "拖桌聲",
 	"bump": "碰撞聲", "shove": "推撞聲", "hit": "打鬥聲", "fall": "有東西倒下", "ring": "鬧鐘響了", "put": "放東西", "horn": "分區廣播", "song": "音樂", "siren": "警報聲", "phone": "手機震動",
+	"scream": "尖叫聲", "bell": "火警鈴", "drip": "滴水聲", "odd": "奇怪的聲音",
 }
 const SECTION := ["前奏", "安靜段", "副歌", "尾奏"]
 
 # --- short notices ------------------------------------------------------------------
 const NOTICE := {
-	"door_blocked": "門口有東西，關不起來", "no_mates": "附近沒有人聽見", "table_moved": "擋門的桌子被推開了",
+	"door_blocked": "門口有東西，關不起來", "stash_no": "身上沒有要收進箱子的材料", "bell": "火警鈴響了", "no_mates": "附近沒有人聽見", "table_moved": "擋門的桌子被推開了",
 	"meal_ready": "熱食煮好了", "ate_hot": "體力上限恢復了", "ate_cold": "體力上限恢復一點", "lamp_out": "電池用完，燈滅了",
 	"bandaged": "包紮好了", "wedge": "桌子擋住門了", "rain_up": "雨變大了，聲音傳不遠", "storm": "風雨蓋過了大部分聲音",
 	"supplies": "補給箱要用兩隻手搬", "unlatch": "門閂拉開了", "unlock": "門鎖開了", "battery_in": "音箱有電了，{0} 秒",
@@ -84,14 +89,19 @@ const SAVED_BAD := {
 	"aborted": "沒存成，寫到一半斷了。上一份存檔還在，可以繼續玩。",
 }
 const LOADED_BACKUP := "最新的存檔壞了，改讀前一份。"
+const PLAN_DONE := "做完了：{0}"
+const STASHED := "{0} 份材料收進箱子"
+const WAVE := {"only": "有一群往教室過來了", "more": "一群往教室過來，後面還有 {0} 群", "last": "最後一群往教室過來了", "over": "門外的散了，先喘口氣", "held": "天黑後的都散了，教室守住了"}
 const REST := {"line": "躺著等天亮", "up": "{move} 起身", "self": "先起來", "stop": "醒了，{0}"}
 const PLAN_SET := "今天要做的事：{0}"
 const HORN_ON := "{0}的喇叭響了"
 const LATER := "+{0} 分鐘"
 
 const TITLE := {
-	"settled": ["", "先活下來了"], "day": ["16:06", "校慶下午"], "siren": ["17:59", "校外警報"], "night": ["18:00", "停電"], "dawn": ["06:40", "清晨"],
+	"settled": ["", "先活下來了"], "day": ["16:06", "校慶下午"], "siren": ["17:52", "校門口出事了"], "night": ["18:00", "停電"], "dawn": ["06:40", "清晨"],
+	"morning": ["06:40", "第{0}天"], "dusk": ["17:20", "天快黑了"], "nightfall": ["18:00", "第{0}夜"],
 }
+const COUNT := ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
 
 # --- speaker remote -----------------------------------------------------------------
 const REMOTE := {
@@ -106,6 +116,10 @@ const BAG := {
 	"can_learn": "可以學了", "weapon": "武器", "body": "身上", "back": "背後", "no_weapon": "空手", "no_body": "沒有護具", "no_back": "沒有背包",
 	"no_guard": "沒有護具", "air": "體力上限", "tired": "累了", "food": "肚子", "hungry": "餓了", "level": "{0} 級", "dmg": "力道", "reach": "長度", "loud": "聲響",
 	"ready": "材料夠了", "toss": "{throw} 丟出去", "rank": "學了 {0}／{1}", "wear": "裝備", "shoulder": "揹上", "unwear": "收起來", "drop": "放下", "eat": "吃", "dress": "包紮", "make": "動手做", "learn": "學起來", "close": "闔上",
+}
+const STASH := {
+	"title": "箱子", "all": "收進去", "all_verb": "材料收進箱子", "out": "拿出來", "none": "材料可以留在這裡", "empty": "材料放進箱子裡，做東西時會自己拿來用。|繃帶、食物和武器留在背包。",
+	"count": "箱子裡有 {0} 份", "nothing": "背包裡沒有材料", "make_body": "自己做", "armour": "護具撿不到，只能自己做。|塑膠護片要去體育中心找。", "lack": "還缺 {0}", "raw": "只能拿來做護具",
 }
 const GOT := "找到{0}"
 const MADE := "做好了：{0}"
@@ -179,7 +193,7 @@ const PLAN := {
 	"title": "今天要做什麼", "find": "去找{0}", "supplies": "搬合作社的補給箱", "supplies_key": "有側門鑰匙，可以走捷徑",
 	"supplies_far": "後勤通道繞過去", "supplies_out": "箱子已經搬出來了，還在路上", "supplies_done": "已經搬回教室了",
 	"end": "今天先到這裡", "end_note": "結束這一天，回頭看看", "again": "再看一次昨天的紀錄",
-	"close": "再想想", "full": "大家都在，沒有人要找",
+	"close": "再想想", "full": "大家都在，沒有人要找", "today": "今天",
 }
 
 # --- zone broadcast -------------------------------------------------------------------------------------
@@ -194,8 +208,22 @@ const RECAP := {
 	"all": "四個名字都有人答。",
 }
 const RECAP_GO := [
-	["restart_same", "同一天再一次"], ["restart_new", "換一個下午"], ["retry_crisis", "回到停電前"], ["stay", "留下來走走"], ["title", "回標題"],
+	["restart_same", "同一天再一次"], ["restart_new", "換一個下午"], ["retry_crisis", "回到天黑前"], ["stay", "留下來走走"], ["title", "回標題"],
 ]
+## After the roll call of the third day.
+const DAYS := {
+	"title": "三天，兩個晚上", "first": "第一天下午", "then": "後來",
+	"all": "四個名字，四個人答有。", "some": "今天早上，教室裡有 {0} 個人答有。", "alone": "今天早上，只有你答有。",
+	"over": "故事先說到這裡。教室還在，日子可以繼續過。", "away": "還在{0}",
+}
+## What the log says about the second day and after, for the closing sheet.
+const LATER_ON := {
+	"found": "找回了{0}", "supplies": "合作社的補給搬回教室", "boarded": "教室的門釘上了木板", "made_pad": "用護片做了一件護具",
+	"zhe_safe": "阿哲關了燈，撐過那一晚", "zhe_gone": "阿哲的燈亮著，隔天早上滅了", "met_zhe": "電學大樓的門後面，是阿哲", "fed_stu": "分了一個麵包給阿妤", "met_stu": "在淋浴間找到阿妤",
+	"met_stu_c": "在餐廳廚房找到小昀", "bus_story": "小昀說出公車的事，分了麵包",
+	"slept_2": "他們來敲門的那一夜，撐過去了", "none": "哪裡都沒去，守著教室",
+}
+const DAYS_GO := [["stay", "留下來過日子"], ["title", "回標題"]]
 
 # --- what the log book remembers ------------------------------------------------------------------------------
 const LOG := {
@@ -211,6 +239,8 @@ const LOG := {
 	"settled": "門關好了，肚子叫了。", "boarded": "在教室門上釘了木板。", "used_bandage": "用繃帶包好傷口。",
 	"down": "{0}在{1}倒下。", "silent": "無線電裡聽不到{0}了。", "dead": "在{1}看到{0}，沒有呼吸了。", "saved": "把{0}扶了起來。", "done_lost": "沒能等到{0}。",
 	"fetched": "在{0}接到{1}。", "battery_home": "電池帶回教室，剩 {0} 秒。", "cooked": "用一點電煮了一鍋熱食。",
+	"gate_opened": "校門出事了，大家都在跑。", "made_pad": "用護片做了一件護具。", "met_zhe": "電學大樓 2 樓的門後面，是阿哲。", "zhe_dark": "請阿哲把燈關掉。", "zhe_light": "請阿哲把燈留著。",
+	"met_stu": "在淋浴間找到阿妤。", "met_stu_c": "在餐廳廚房找到小昀。", "bus_story": "小昀說了公車的事，分你兩個麵包和鍋蓋。", "fed_stu": "把麵包給了阿妤。", "night": "天黑了，第{0}夜。", "slept_on": "撐過第{0}夜。", "roll": "點名，{0} 個人答有。", "plan_on": "決定：{0}。", "done_on": "做完了：{0}。",
 	"side_door": "拉開雨棚側門的門閂。", "used_key": "用鑰匙開了合作社側門。", "carried_man": "小滿坐上推車。",
 	"hot_meal": "和 {0} 個人分了一鍋熱食。", "hot_meal_alone": "自己吃完一鍋熱食。", "cold_meal": "吃了一罐冷的。",
 	"bandaged": "阿佑幫你包紮了傷口。", "found_supplies": "在合作社找到一箱補給。", "sent_home": "請{0}先回教室。",
@@ -242,17 +272,18 @@ const MENU := {
 	"ask_title": "回到標題？上次存檔之後的進度不會留下。", "ask_quit": "離開遊戲？上次存檔之後的進度不會留下。",
 	"yes": "確定", "no": "留下",
 }
-const SLOTS := {"crisis": "停電前", "dawn": "清晨", "quick": "手動存檔"}
+const SLOTS := {"crisis": "天黑前", "dawn": "清晨", "quick": "手動存檔"}
 const LOAD := {
 	"title": "讀取進度", "now": "這一局", "last": "上一局", "failed": "讀不出來，原本的進度還在。", "bad": "讀不出來", "home": "教室裡有{0}", "alone": "教室裡還沒有人",
-	"seed": "第 {0} 種下午", "empty_crisis": "警報響起時自動存", "empty_dawn": "天亮時自動存", "empty_quick": "隨時按 {quick_save} 存",
+	"seed": "第 {0} 種下午", "empty_crisis": "天快黑的時候自動存", "empty_dawn": "天亮時自動存", "empty_quick": "隨時按 {quick_save} 存",
 	"go": "從這裡繼續",
 }
 const LOAD_BAD := {
 	"damaged": "這份紀錄壞了，|其他的不受影響。", "unreadable": "檔案打不開，|可能被別的程式占用。",
 	"newer": "比較新的版本存的，|這一版讀不了。", "older": "舊版本存的，|這一版讀不了。",
 }
-const PHASE := {"day": "校慶下午", "siren": "校外警報", "night": "停電之後", "dawn": "清晨"}
+const PHASE := {"day": "校慶下午", "siren": "校門出事之後", "night": "停電之後", "dawn": "清晨", "light": "白天", "dusk": "傍晚", "dark": "晚上"}
+const DAY := "第{0}天"
 const SET := {
 	"title": "設定", "sound": "聲音", "picture": "畫面", "help": "輔助", "shake_head": "震動與閃光", "change": "調整", "keys": "按鍵設定", "on": "開", "off": "關", "hold": "按住", "tap": "按一下",
 	"vol_master": "主音量", "vol_music": "音樂", "vol_sfx": "音效", "vol_ambient": "環境音", "vol_voice": "人聲", "fullscreen": "全螢幕",
@@ -274,10 +305,43 @@ const ACTION := [
 	["move_up", "往上走"], ["move_down", "往下走"], ["move_left", "往左走"], ["move_right", "往右走"], ["run", "跑"], ["sneak", "潛行"],
 	["use", "互動、推拉"], ["next_target", "換目標"], ["strike", "攻擊"], ["shove", "推開"], ["throw", "投擲"], ["bag", "背包"], ["heal", "包紮"],
 	["drop", "放下"], ["rotate", "桌子轉向"],
-	["call", "呼叫同伴"], ["remote", "遙控音箱"], ["volume_up", "音量調大"], ["volume_down", "音量調小"], ["book", "點名簿"], ["pause", "暫停"],
+	["call", "呼叫同伴"], ["remote", "遙控音箱"], ["volume_up", "音量調大"], ["volume_down", "音量調小"], ["book", "點名簿"], ["map", "校園地圖"], ["pause", "暫停"],
 	["quick_save", "快速存檔"], ["hurry", "快轉空檔"],
 ]
 const OTHER_ACTION := "別的功能"
+
+# --- talking face to face ----------------------------------------------------------------------------------------
+## How somebody is called before the player knows their name (UiFacts.called), or before Lines.NAMES does.
+const WHO := {
+	"guard": "林伯", "girl": "黃外套女生", "zhe": "阿哲", "stu_a": "短髮女生", "stu_b": "眼鏡男生", "stu_c": "辮子女生", "voice": "門後的聲音",
+}
+const TALK := {"go": "Enter", "fast": "按住快轉"}
+const SCENE := {"hurry": "按住 {use} 快轉"}
+const LOOK := {"stop": "{use} 離開窗邊", "view": "窗外是{0}"}
+
+# --- picking a lock -----------------------------------------------------------------------------------------------
+const LOCK := {"left": "剩 {0} 支", "set": "卡住了一格", "miss": "沒對準", "broke": "鐵絲斷了", "open": "打開了", "none": "鐵絲用完了"}
+
+# --- the campus map -------------------------------------------------------------------------------------------------
+const MAP := {
+	"title": "校園地圖", "floor": "{0} 樓", "you": "你在{0}", "goal": "現在：", "home": "基地",
+	"people": "同伴最後的消息", "with": "在你旁邊", "legend": "記號", "ring": "現在的目標", "tick": "翻過了", "lock": "試過，鎖著", "stairs": "樓梯", "door": "門",
+	"searched": "翻過 {0}／{1} 處", "rooms": "這層有", "shut": "鎖著：{0}", "here": "{0}最後在這裡", "single": "這裡沒有 {0} 樓", "near": "看近一點", "far": "看全部",
+	"move": "移動", "pick": "選地方", "level": "樓層", "close": "收起來", "up": "在 {0} 樓",
+}
+## Shorter names for a small sketch.
+const MAP_SHORT := {
+	"teach": "教學大樓", "union": "活動中心", "biz": "商學院", "ee": "電學大樓", "lib": "圖書館", "sport": "體育中心", "old": "舊校區", "stadium": "大操場",
+	"avenue": "椰林大道", "pond": "映月池", "main_gate": "正門",
+}
+
+## Things and recipes that Lines may not describe yet.
+const ITEM_MORE := {
+	"pick": ["開鎖鐵絲", "撬開置物櫃和上鎖的門。太急會折斷。"], "plate": ["硬塑膠板", "從運動用品拆下來的，只能拿來做護具。"],
+}
+const MAKE_MORE := {
+	"pad": ["運動護具", "塑膠板綁上布條，擋得住兩口。"], "pick": ["開鎖鐵絲", "把零件磨細。"],
+}
 const CREDITS := {
 	"title": "關於",
 	"text": [
@@ -291,8 +355,10 @@ const CREDITS := {
 }
 const DOWN := {
 	"title": "你倒在{0}", "text": "眼前黑了一下，地板很冰。", "text2": "點名簿還抱在手上，名字都還在。",
-	"load": "讀取停電前", "again": "重新佈置", "title_screen": "標題", "load_note": "回到 17:59，校慶佈置照舊", "again_note": "回到 16:06，同一個下午",
+	"load": "讀取進度", "again": "重新佈置", "title_screen": "標題", "again_note": "回到 16:06，同一個下午",
 	"load_none": "沒有可以讀的紀錄",
+	"to_first": "回到停電前", "to_dawn": "回到早上", "to_dusk": "回到天黑前",
+	"first_note": "{0}，校門剛出事", "dawn_note": "{0}，還有一整天可以準備", "dusk_note": "{0}，天快黑了",
 }
 
 
@@ -301,4 +367,24 @@ static func fill(s: String, a: Variant = "", b: Variant = "", c: Variant = "") -
 
 
 static func name_of(id: String) -> String:
-	return Lines.NAMES.get(id, id)
+	return Lines.NAMES.get(id, WHO.get(id, id))
+
+
+static func item(kind: String) -> Array:
+	## [name, one line about it]
+	return Lines.ITEM.get(kind, ITEM_MORE.get(kind, [kind, ""]))
+
+
+static func plan_name(what: String) -> String:
+	## Title of a line on the blackboard, for news about it. Empty when it is not one.
+	if Lines.NAMES.has(what):
+		return fill(PLAN.find, name_of(what))
+	return Lines.PLAN.get(what, PLAN.get(what, ""))
+
+
+static func make(id: String) -> Array:
+	return Lines.MAKE.get(id, MAKE_MORE.get(id, item(id)))
+
+
+static func count(n: int) -> String:
+	return COUNT[n] if n >= 0 and n < COUNT.size() else str(n)

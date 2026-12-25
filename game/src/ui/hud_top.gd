@@ -19,6 +19,7 @@ var _leap_t := 99.0
 var _mark_t := 99.0
 var quiet := false              ## the player is lying down: no objectives
 var fast := false               ## a safe wait runs faster while the key is held
+var shy := false                ## the player is at a window: only the clock
 var goal_hold := false          ## keep the objective up (tutorial steps, pushing the speaker)
 
 
@@ -133,10 +134,11 @@ func clear() -> void:
 	quiet = false
 
 
-func title(phase: String, time := "") -> void:
+func title(phase: String, time := "", arg := "") -> void:
 	var q: Array = Words.TITLE.get(phase, []).duplicate()
 	if q.is_empty():
 		return
+	q[1] = Words.fill(q[1], arg)
 	if time != "":
 		q[0] = time
 	_card.time = q[0]
@@ -217,7 +219,7 @@ func frame(w: World, view: Node, dt: float) -> void:
 			_goal_t = 0.0
 	if g in ["place", "test"] and _goal_t > 24.0:
 		_goal_t = 0.0
-	_goal.want = 1.0 if g != "" and not quiet and (_goal_t < 6.0 or goal_hold) and _card_t > 2.6 else 0.0
+	_goal.want = 1.0 if g != "" and not quiet and not shy and (_goal_t < 6.0 or goal_hold) and _card_t > 2.6 else 0.0
 	if _goal.want > 0.0 and _goal.says(tag):
 		_goal.parts = UiLook.parts(Lines.GOAL.get(g, ""), arg)
 		_goal.w = UiLook.parts_width(_goal.parts) + 21

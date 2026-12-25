@@ -1,6 +1,6 @@
 extends UiPage
 ## The player went down. Nothing here says anybody died: the roll book is still in their
-## arms and there are two ways to go on.
+## arms and there are ways to go on.
 
 var w: World
 var _note := ""
@@ -12,12 +12,22 @@ func _init() -> void:
 
 
 func layout() -> void:
-	var y := extent.y / 2 + 22
+	var d := Words.DOWN
 	var x := extent.x / 2 - 158
-	var ready := UiFiles.readable("crisis")
-	spot("load:crisis", x, y, 118, 21, "button", {"label": Words.DOWN.load, "note": Words.DOWN.load_note if ready else Words.DOWN.load_none, "on": ready})
-	spot("again", x, y + 28, 118, 21, "button", {"label": Words.DOWN.again, "note": Words.DOWN.again_note})
-	spot("to_title", x, y + 56, 118, 21, "button", {"label": Words.DOWN.title_screen, "note": ""})
+	var y := extent.y / 2 + 22
+	var saves := UiFiles.retries(w) if w != null else ([] as Array[Dictionary])
+	if saves.is_empty():
+		spot("load:crisis", x, y, 118, 21, "button", {"label": d.load, "note": d.load_none, "on": false})
+		y += 28
+	for q in saves:
+		var kind := "dawn" if String(q.slot).ends_with("dawn") else ("dusk" if q.phase == "dawn" else "first")      # the dusk of a later day is still phase "dawn"
+		var when := Lines.clock(float(q.clock))
+		if UiFiles.day(q) > 1:
+			when = Words.fill(Words.DAY, Words.count(UiFiles.day(q))) + " " + when
+		spot("load:" + String(q.slot), x, y, 118, 21, "button", {"label": d["to_" + kind], "note": Words.fill(d[kind + "_note"], when), "tell": saves.size() > 1})
+		y += 28
+	spot("again", x, y, 118, 21, "button", {"label": d.again, "note": d.again_note})
+	spot("to_title", x, y + 28, 118, 21, "button", {"label": d.title_screen, "note": ""})
 
 
 func press(s: Dictionary) -> void:
@@ -33,7 +43,7 @@ func _draw() -> void:
 	var pen := UiPen.new(self)
 	pen.box(-4, -20, extent.x + 8, extent.y + 40, Color(UiLook.INK, 0.8))
 	var y := extent.y / 2 - 98
-	var place: Variant = w.flags.get("down_place", "") if w != null else ""
+	var place: Variant = w.flags.get("down_place", w.campus.zone_id(w.player.pos)) if w != null else ""
 	var name := w.campus.zone_name(String(place)) if w != null and String(place) != "" else ""
 	pen.hand_middle(Words.fill(Words.DOWN.title, name), extent.x / 2.0, y, UiLook.PAPER, 30)
 	var clock: float = w.flags.get("down_clock", w.clock) if w != null else 0.0
@@ -44,5 +54,5 @@ func _draw() -> void:
 	for i in spots.size():
 		strip(pen, spots[i], i)
 	if _note != "":
-		pen.rimmed(_note, spots[0].r.position.x, spots[2].r.end.y + 10, UiLook.ORANGE1, UiLook.INK)
+		pen.rimmed(_note, spots[0].r.position.x, spots[-1].r.end.y + 10, UiLook.ORANGE1, UiLook.INK)
 	foot(pen, [["=↑ ↓", Words.PICK], ["use", Words.MENU.yes]])

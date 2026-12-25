@@ -15,6 +15,24 @@ static func zone(w: World, id: Variant) -> String:
 	return w.campus.zone_name(String(id))
 
 
+static func spot(w: World, id: Variant) -> String:
+	## For sheets with little room: a room with a long name goes by the name of its building.
+	var name := zone(w, id)
+	if name.length() <= 6:
+		return name
+	var r := on_plan(w, String(id))
+	if r.is_empty():
+		return name
+	return Words.MAP_SHORT.get(place_of(w, (r.r as Rect2).get_center() * 16.0), name)
+
+
+static func called(w: World, id: String) -> String:
+	## The students of 102 are strangers with a look until the player has met them ("met_stu" is stu_a).
+	if id.begins_with("stu_") and w != null and not w.is_set("met_" + id) and not (id == "stu_a" and w.is_set("met_stu")):
+		return Words.WHO.get(id, Words.name_of(id))
+	return Words.name_of(id)
+
+
 static func home(w: World, m: Mate) -> bool:
 	return w.home(m.id)
 
@@ -92,11 +110,16 @@ static func line(w: World, e: Dictionary) -> String:
 		"breakfast":
 			return t.breakfast_none if e.get("from", "none") == "none" else Words.fill(t.breakfast, Words.name_of(e.from))
 		"plan":
-			return t.plan_supplies if e.get("what", "") == "supplies" else Words.fill(t.plan_find, Words.name_of(e.get("what", "")))
+			var what := String(e.get("what", ""))
+			if what == "supplies":
+				return t.plan_supplies
+			return Words.fill(t.plan_find, Words.name_of(what)) if Lines.NAMES.has(what) else Words.fill(t.plan_on, Words.plan_name(what))
 		"done":
 			var how := String(e.get("how", "end"))
 			if how.begins_with("lost_"):
 				return Words.fill(t.done_lost, Words.name_of(how.trim_prefix("lost_")))
+			if how == "days":
+				return ""
 			return t["done_" + how] if t.has("done_" + how) else Words.fill(t.done_find, Words.name_of(how))
 		"took_battery", "battery_home":
 			return Words.fill(t[key], int(ceil(float(e.get("left", 0.0)))))
@@ -106,6 +129,21 @@ static func line(w: World, e: Dictionary) -> String:
 			return t.wrapped_lamp if e.get("lamp", false) else t.wrapped
 		"cen_hid":
 			return t.cen_hid_song if e.get("song", false) else t.cen_hid
+	if key.begins_with("plan_"):
+		var what := String(e.get("what", ""))
+		if what.begins_with("lost_"):
+			return Words.fill(t.done_lost, Words.name_of(what.trim_prefix("lost_")))
+		return Words.fill(t.done_on, Words.plan_name(what)) if not Lines.NAMES.has(what) else ""      # finding somebody has a line already
+	if who.is_valid_int():                 # one of the later days
+		match key.trim_suffix("_" + who):
+			"night":
+				return Words.fill(t.night, Words.count(int(who)))
+			"slept":
+				return Words.fill(t.slept_on, Words.count(int(who)))
+			"rested":
+				return t.rested
+			"roll":
+				return Words.fill(t.roll, int(e.get("n", 0)) + 1)
 	for lead: String in ["down_", "silent_", "dead_", "saved_"]:
 		if key.begins_with(lead) and Lines.NAMES.has(who):
 			return Words.fill(t[lead.trim_suffix("_")], Words.name_of(who), zone(w, e.get("place", "")))
@@ -130,7 +168,7 @@ static func pairs(w: World) -> Array:
 	var loud := entry(w, "chorus")
 	var night: String = p.no_chorus
 	if not loud.is_empty():
-		night = p.chorus_clear if w.noted("corridor_cleared") else Words.fill(p.chorus, zone(w, loud.get("place", "")))
+		night = p.chorus_clear if w.noted("corridor_cleared") else Words.fill(p.chorus, spot(w, loud.get("place", "")))
 	out.append([p[place], night])
 
 	var cen: Mate = w.mates.cen
@@ -143,13 +181,13 @@ static func pairs(w: World) -> Array:
 		elif cen.known_dead:
 			now = p.cen_lost
 		elif cen.mode == "dead":
-			now = Words.fill(p.cen_silent, zone(w, cen.last_place))
+			now = Words.fill(p.cen_silent, spot(w, cen.last_place))
 		elif w.noted("fled_cen"):
-			now = Words.fill(p.cen_fled, zone(w, entry(w, "fled_cen").get("place", "")))
+			now = Words.fill(p.cen_fled, spot(w, entry(w, "fled_cen").get("place", "")))
 		elif w.noted("cen_hid"):
 			now = p.cen_hid
 		else:
-			now = Words.fill(p.cen_out, zone(w, cen.last_place))
+			now = Words.fill(p.cen_out, spot(w, cen.last_place))
 		out.append([p.cen_stay, now])
 
 	var wrap := entry(w, "wrapped")
@@ -172,9 +210,9 @@ static func rest(w: World, most: int) -> PackedStringArray:
 		out.append(p.man_ride if w.noted("carried_man") else (p.man_self if w.noted("sent_home_man") else p.man_walk))
 	for m: Mate in w.mates.values():
 		if m.known_dead:
-			out.append(Words.fill(p.down_lost, Words.name_of(m.id), zone(w, m.last_place)))
+			out.append(Words.fill(p.down_lost, Words.name_of(m.id), spot(w, m.last_place)))
 		elif m.mode == "dead" and m.id != "cen":
-			out.append(Words.fill(p.down_silent, Words.name_of(m.id), zone(w, m.last_place)))
+			out.append(Words.fill(p.down_silent, Words.name_of(m.id), spot(w, m.last_place)))
 		elif w.noted("saved_" + m.id):
 			out.append(Words.fill(p.saved, Words.name_of(m.id)))
 	if w.noted("evacuated"):
@@ -188,3 +226,129 @@ static func rest(w: World, most: int) -> PackedStringArray:
 	if w.noted("slept"):
 		out.append(p.slept)
 	return out.slice(0, most)
+
+
+static func later(w: World, most: int) -> PackedStringArray:
+	## What became of the second day and after, most telling first.
+	var p := Words.LATER_ON
+	var out := PackedStringArray()
+	for m: Mate in w.mates.values():
+		if m.known_dead:
+			out.append(Words.fill(Words.PAIR.down_lost, Words.name_of(m.id), spot(w, m.last_place)))
+		elif w.noted("found_" + m.id):
+			out.append(Words.fill(p.found, Words.name_of(m.id)))
+	if w.is_set("zhe_gone"):
+		out.append(p.zhe_gone)
+	elif w.is_set("zhe_safe"):
+		out.append(p.zhe_safe)
+	elif w.noted("met_zhe"):
+		out.append(p.met_zhe)
+	if w.noted("fed_stu") or w.noted("met_stu"):
+		out.append(p.fed_stu if w.noted("fed_stu") else p.met_stu)
+	if w.noted("bus_story") or w.noted("met_stu_c"):
+		out.append(p.bus_story if w.noted("bus_story") else p.met_stu_c)
+	if w.log_book.any(func(e: Dictionary) -> bool: return String(e.key).begins_with("plan_supplies")):
+		out.append(p.supplies)
+	for key: String in ["made_pad", "boarded", "slept_2"]:
+		if w.noted(key):
+			out.append(p[key])
+	if out.is_empty():
+		out.append(p.none)
+	return out.slice(0, most)
+
+
+# --------------------------------------------------------------------------
+# Doors that would not open
+# --------------------------------------------------------------------------
+static var _tried := {}          ## door ids since this world was loaded; the world keeps "tried_<id>" if it wants to
+
+
+static func fresh() -> void:
+	_tried.clear()
+
+
+static func tried(w: World, e: Dictionary) -> void:
+	var id := String(e.get("id", "")).trim_prefix("door:")
+	if not w.doors.has(id):
+		id = ""
+		for k: String in w.doors:
+			if (w.doors[k] as Door)._mid.distance_squared_to(e.pos) < 4.0:
+				id = k
+				break
+	if id != "":
+		_tried[id] = true
+
+
+static func shut_doors(w: World) -> Array:
+	## Ids of the doors the player knows to be locked: tried, and still shut.
+	return w.doors.keys().filter(func(id: String) -> bool:
+		var d: Door = w.doors[id]
+		return (_tried.has(id) or w.is_set("tried_" + id)) and d.latched and not d.broken and not d.open)
+
+
+# --------------------------------------------------------------------------
+# Places on the campus
+# --------------------------------------------------------------------------
+static func patch(w: World, id: String) -> Rect2:
+	## The largest patch of a zone in tiles; door steps share its id and are smaller.
+	var best := Rect2()
+	for z: Dictionary in w.campus.zones:
+		if z.id == id and float(z.w) * float(z.h) > best.get_area():
+			best = Rect2(z.x, z.y, z.w, z.h)
+	return best
+
+
+static func on_plan(w: World, id: String) -> Dictionary:
+	## {r, level}: a zone as it lies on the plan of the whole campus, in tiles.
+	var r := patch(w, id)
+	if not r.has_area():
+		return {}
+	var q: Dictionary = w.campus.regions[w.campus.region_of(r.get_center() * 16.0)]
+	return {"r": Rect2(r.position + Vector2(q.over[0] - q.x, q.over[1] - q.y) * (0.0 if int(q.level) == 1 else 1.0), r.size), "level": int(q.level)}
+
+
+static func level_of(w: World, p: Vector2) -> int:
+	return int(w.campus.regions[w.campus.region_of(p)].level)
+
+
+static func place_of(w: World, p: Vector2) -> String:
+	## The building or ground (campus.data.places) somebody stands in, or the nearest one.
+	var at := w.campus.under(p) / 16.0
+	var best := ""
+	var small := INF
+	var close := INF
+	for q: Dictionary in w.campus.data.places:
+		var r := Rect2(q.x, q.y, q.w, q.h)
+		var far := at.distance_to(at.clamp(r.position, r.end))
+		if far < close - 0.01 or (far <= close + 0.01 and r.get_area() < small):
+			close = far
+			small = r.get_area()
+			best = q.id
+	return best
+
+
+static func goal_zone(w: World) -> String:
+	## Where the one-line objective asks one to go, as far as the player knows; "" for nowhere.
+	var g := Story.goal(w)
+	match g:
+		"place", "test":
+			return w.campus.zone_id(w.speaker().pos) if g == "test" else "stage"
+		"tasks":
+			return "stage"
+		"look_gate":
+			return w.campus.zone_id(w.anchor("gate_in")) if w.campus.anchors.has("gate_in") else ""
+		"rescue", "hold_missing":
+			for id: String in ["you", "man", "cen"]:
+				if not w.home(id) and not (w.mates[id] as Mate).known_dead:
+					return (w.mates[id] as Mate).last_place
+		"go_base", "hold", "hold_later", "wave", "roll", "eat", "plan", "free", "rest", "dusk", "door":
+			return "base"
+		"supplies", "gear", "lab":
+			for row: Array in Story.plans(w):
+				if row[0] == "plan:" + g:
+					return row[4]
+	if g.begins_with("help_") or g.begins_with("find_"):
+		var id := g.get_slice("_", 1)
+		if w.mates.has(id):
+			return (w.mates[id] as Mate).last_place
+	return ""

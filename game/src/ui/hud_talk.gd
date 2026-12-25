@@ -2,7 +2,6 @@ extends Node2D
 ## Subtitles. Two strips at most; the rest wait their turn, except a cry for help, which
 ## does not wait. Reading time follows the length of the line.
 
-const TONE := {"cen": "cen", "you": "you", "man": "man", "player": "player", "pa": "pa"}
 const URGENT := ["man_grabbed", "man_grabbed2", "man_hurt", "you_hurt", "cen_hurt", "cen_dont_chorus", "cen_hides", "you_evac",
 	"you_crack", "you_knock_no", "cen_flee", "you_flee", "man_flee", "holding", "you_holds_cart"]
 const FLOOR := 60          ## design px kept free under the lowest strip: hints and the remote live there
@@ -25,11 +24,13 @@ class Strip extends UiBit:
 	var y := 0.0
 	var out := 0               ## 0 on screen, otherwise 1 + compass step toward the speaker
 	var tag_w := 0
+	var called := ""           ## the name as the player knows it
 
 	func load_line(d: Dictionary) -> void:
 		who = d.who
 		how = d.how
 		key = d.key
+		called = d.called
 		t = 0.0
 		out = 0
 		measure()
@@ -37,7 +38,7 @@ class Strip extends UiBit:
 		_said = ""
 
 	func measure() -> void:
-		tag_w = UiLook.width(Lines.NAMES.get(who, who)) + 12
+		tag_w = UiLook.width(called) + 12
 		if how != "near":
 			tag_w += UiLook.icon_size(_face()).x
 		lines = UiLook.wrap(Lines.say(key), mini(UiLook.size.x - 60, 480) - tag_w - 34)
@@ -51,7 +52,7 @@ class Strip extends UiBit:
 
 	func _draw() -> void:
 		var pen := UiPen.new(self)
-		var tone: Array = UiLook.TAPES[TONE.get(who, "pa")]
+		var tone: Array = UiLook.TAPES[UiLook.tone_of(who)]
 		var ink := UiLook.PAPER
 		match how:
 			"radio":
@@ -62,13 +63,13 @@ class Strip extends UiBit:
 				_screen(pen, Color("2c3444"), Color("9aa9b1"))
 			_:
 				pen.tape(0, 0, box.x, box.y, "black", key.length(), 0.93)
-		pen.tape(-4, -3 if how == "near" else 1, tag_w, 17, TONE.get(who, "pa"), 2)
+		pen.tape(-4, -3 if how == "near" else 1, tag_w, 17, UiLook.tone_of(who), 2)
 		var x := 3
 		if how != "near":
 			var z := UiLook.icon_size(_face())
 			pen.icon(_face(), 0, 9 - z.y / 2 - (1 if how == "radio" else 0))
 			x = z.x + 3
-		pen.text(Lines.NAMES.get(who, who), x, 0 if how == "near" else 4, tone[3])
+		pen.text(called, x, 0 if how == "near" else 4, tone[3])
 		pen.lines(lines, tag_w + 4, 4, ink, 14)
 		if out > 0:
 			var d := Vector2.from_angle((out - 1) * TAU / 16.0)
@@ -107,7 +108,7 @@ func clear() -> void:
 	_mouth.snap(0.0)
 
 
-func hear(who: String, key: String, how: String) -> void:
+func hear(who: String, key: String, how: String, called := "") -> void:
 	for r in rows:
 		if r.key == key and r.who == who:
 			r.t = minf(r.t, 0.6)
@@ -115,7 +116,7 @@ func hear(who: String, key: String, how: String) -> void:
 	for q in _queue:
 		if q.key == key and q.who == who:
 			return
-	var d := {"who": who, "key": key, "how": how, "wait": 0.0}
+	var d := {"who": who, "key": key, "how": how, "wait": 0.0, "called": called if called != "" else Words.name_of(who)}
 	if key in URGENT:
 		_queue.push_front(d)
 		if rows.size() >= 2:      # make room now
@@ -139,7 +140,12 @@ func box_of(list: Array[Rect2]) -> void:
 			list.append(Rect2(r.position, Vector2(r.box) * UiLook.u))
 
 
-func frame(w: World, view: Node, dt: float) -> void:
+func frame(w: World, view: Node, dt: float, corner := Vector2i(0, 9999)) -> void:
+	## While the picture is somewhere else, what was being said at home waits.
+	var here := 0.0 if w.flags.has("cut") else 1.0
+	modulate.a = move_toward(modulate.a, here, dt * 6.0)
+	if here == 0.0:
+		return
 	for q in _queue:
 		q.wait += dt
 	var i := 0
@@ -162,6 +168,8 @@ func frame(w: World, view: Node, dt: float) -> void:
 		var r := rows[k]
 		if r.says("%s %d" % [r.key, r.out]):
 			r.measure()
+		if (UiLook.size.x - r.box.x) / 2 - 24 < corner.x:      # a long one goes above the bars in the corner
+			foot = mini(foot, corner.y)
 		var goal := float(foot - r.box.y)
 		r.y = goal if r.y <= 0.0 else move_toward(r.y, goal, dt * 160.0)
 		r.put((UiLook.size.x - r.box.x) / 2, r.y)

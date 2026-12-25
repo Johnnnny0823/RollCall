@@ -12,6 +12,7 @@ const KIND := {
 	"step": ["ui_snd_step", 1, 1.3, false], "song": ["ui_snd_song", 4, 1.6, false], "siren": ["ui_snd_horn", 8, 3.2, true],
 	"phone": ["phone1", 3, 2.4, true], "growl": ["snd_growl", 6, 1.8, true], "cook": ["snd_cook", 3, 1.6, true],
 	"hit": ["ui_snd_bang", 4, 1.3, false], "fall": ["ui_snd_bang", 4, 1.4, true], "ring": ["ui_snd_can", 7, 1.7, true],
+	"scream": ["ui_snd_scream", 8, 1.8, false], "bell": ["ui_snd_bell", 7, 3.0, true], "odd": ["ui_ear", 7, 2.6, true],
 }
 
 var marks: Array[Mark] = []
@@ -74,6 +75,12 @@ func clear() -> void:
 	marks.clear()
 
 
+func box_of(list: Array[Rect2]) -> void:
+	for m in marks:
+		if m.shown > 0.3:
+			list.append(Rect2(m.position - Vector2(m.span / 2.0, 11.0) * UiLook.u, Vector2(m.span, 22) * UiLook.u))
+
+
 func hear(w: World, view: Node, kind: String, at: Vector2, level: float, src: String) -> void:
 	if level < 0.7 or not KIND.has(kind):
 		return
@@ -81,6 +88,8 @@ func hear(w: World, view: Node, kind: String, at: Vector2, level: float, src: St
 		return          # their own hands and feet are no news
 	if not Settings.on("captions") and not Settings.on("sound_icons"):
 		return
+	if w.campus.region_of(at) != w.campus.region_of(w.player.pos):
+		at = w.campus.under(at)          # another storey is somewhere else on the sheet, but over or under here
 	var seen := _in_view(view, at)
 	var spec: Array = KIND[kind]
 	if seen and not spec[3]:

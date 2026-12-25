@@ -7,6 +7,7 @@ const LIFT := {"speaker": 24.0, "cart": 14.0, "table": 13.0, "mate": 22.0, "door
 const HALF := {"speaker": 17.0, "cart": 24.0, "table": 19.0, "mate": 13.0, "door": 15.0, "spot": 15.0, "small": 9.0}
 
 var rect := Rect2()        ## where it is now, output px; empty while hidden
+var mute := false          ## something else has the key for now
 
 var _rows: Array = []      ## {parts, tone, h, w}
 var _tick := -1
@@ -19,18 +20,21 @@ var _bar := -1.0
 var _row := 0              ## which strip fills up
 var _many := false
 var _slow := 0
+var _was_mute := false
 
 
 func clear() -> void:
 	_rows = []
 	_id = ""
+	_said = ""               # else the same offer after loading would count as already written
 	_tick = -1
 	rect = Rect2()
 	snap(0.0)
 
 
 func frame(w: World, view: Node, dt: float, busy_rects: Array[Rect2]) -> void:
-	if w.tick_n != _tick or _stamp != UiLook.stamp:
+	if w.tick_n != _tick or _stamp != UiLook.stamp or mute != _was_mute:
+		_was_mute = mute
 		_tick = w.tick_n
 		_read(w)
 	want = 0.0 if _rows.is_empty() else 1.0
@@ -54,7 +58,7 @@ func _read(w: World) -> void:
 	var key := ""
 	var rows: Array = []
 	_row = 0
-	if p.hp <= 0 or w.is_set("resting"):
+	if p.hp <= 0 or w.is_set("resting") or mute:
 		id = ""
 	elif p.grab != "":
 		var th: Thing = w.things[p.grab]
@@ -108,7 +112,7 @@ func _read(w: World) -> void:
 			"brace":
 				rows.append(_strip(Words.BRACING))
 			"busy":
-				rows.append(_strip(Words.BUSY.get(p.busy, "")))
+				rows.append(_strip(Words.BUSY.get(p.busy, Words.BUSY_ANY)))
 		_rows = rows
 		_resize()
 	if id != _id:
@@ -193,13 +197,14 @@ func _place(w: World, view: Node, busy_rects: Array[Rect2]) -> void:
 	var best := 0
 	var cost := INF
 	var spot := Vector2.ZERO
-	for i in 4:
+	for i in 5:
 		var q := a
 		match i:
 			0: q = Vector2(a.x + gx, a.y - ROW * u * 0.5)
 			1: q = Vector2(a.x - gx - b.x, a.y - ROW * u * 0.5)
 			2: q = Vector2(a.x - b.x * 0.5, a.y - gy - b.y)
 			3: q = Vector2(a.x - b.x * 0.5, a.y + gy)
+			4: q = Vector2(me.x - b.x * 0.5, body.position.y - b.y - 3.0 * u)      # in a corner, over the player's head
 		var c := q.clamp(safe.position, safe.end - b)
 		var r := Rect2(c, b)
 		var v := q.distance_to(c) * 2.0
@@ -207,7 +212,7 @@ func _place(w: World, view: Node, busy_rects: Array[Rect2]) -> void:
 		for o in busy_rects:
 			v += _overlap(r, o)
 		if i >= 2:
-			v += 60.0
+			v += 60.0 if i < 4 else 160.0
 		if (i == 0) != (a.x >= me.x) and i < 2:
 			v += 90.0
 		if i != _side:

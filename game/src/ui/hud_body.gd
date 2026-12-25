@@ -139,6 +139,18 @@ func box_of(list: Array[Rect2]) -> void:
 		list.append(Rect2(_need.position, Vector2(160, 10) * UiLook.u))
 
 
+func corner() -> Vector2i:
+	## How far right and how high the two bars reach (design px); subtitles keep clear of them.
+	var out := Vector2i(0, UiLook.size.y)
+	for bit: UiBit in [_state, _need]:
+		if bit.want > 0.0 or bit.shown > 0.3:
+			var wide := 122 + _state.guard * 11
+			if bit == _need:
+				wide = 124 + (UiLook.width(Words.BAG.can_learn) + 26 if _need.points > 0 else (24 if _need.plus > 0 else 0))
+			out = Vector2i(maxi(out.x, 12 + wide), mini(out.y, int(bit.position.y / UiLook.u) - 5))
+	return out
+
+
 func frame(w: World, dt: float) -> void:
 	var p := w.player
 	var foot := UiLook.size.y - 12

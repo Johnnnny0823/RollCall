@@ -1,43 +1,31 @@
 extends UiPage
 ## The blackboard: what to do with the day, in chalk.
 
-const ROW := 40
+const MAP_X := 380
 
 var w: World
 var who := ""
+var _row := 34
 
 
 func _init() -> void:
-	extent = Vector2i(560, 300)
+	extent = Vector2i(580, 318)
 
 
 func layout() -> void:
-	var y := 56
-	for r: Array in _rows():
-		spot(r[0], 26, y, 318, ROW - 5, "note", {"on": r[3], "title": r[1], "more": r[2], "place": r[4]})
-		y += ROW
-	spot("close", 446, 246, 90, 21)
+	var rows := _rows()
+	_row = clampi(236 / maxi(1, rows.size()), 22, 36)
+	for i in rows.size():
+		var r: Array = rows[i]
+		spot(r[0], 26, 54 + i * _row, 338, _row - 4, "note", {"on": r[3], "title": r[1], "more": r[2], "place": r[4]})
+	spot("close", 466, 264, 90, 21)
 
 
 func _rows() -> Array:
-	var p := Words.PLAN
-	var out := []
-	for id: String in ["cen", "you", "man"]:
-		var m: Mate = w.mates[id]
-		if not w.home(id) and not m.known_dead:
-			out.append(["plan:" + id, Words.fill(p.find, Words.name_of(id)), UiFacts.where(w, id).text, true, m.last_place])
-	var crate: Thing = w.things.get("crate")
-	var note: String = p.supplies_key if w.is_set("has_key") else p.supplies_far
-	var open := true
-	if crate != null:
-		var spot_at := w.cart().pos if crate.at == "cart" else crate.pos
-		open = not w.campus.in_zone(spot_at, "base")
-		note = p.supplies_out if open else p.supplies_done
-	out.append(["plan:supplies", p.supplies, note, open, "coop"])
-	if w.is_set("goal_done"):
-		out.append(["recap", p.end, p.again, true, "base"])
-	else:
-		out.append(["plan:end", p.end, p.end_note, true, "base"])
+	## The board is the simulation's; reading the last sheet again is all this page adds.
+	var out: Array = Story.plans(w).duplicate()
+	if w.is_set("goal_done") and not out.any(func(r: Array) -> bool: return r[0] == "plan:end"):
+		out.append(["recap", Words.PLAN.end, Words.PLAN.again, true, "base"])
 	return out
 
 
@@ -47,9 +35,9 @@ func _draw() -> void:
 	var x := base.x
 	var y := base.y
 	pen.box(x + 5, y + 8, extent.x, extent.y, Color(UiLook.INK, 0.45))
-	pen.tex(UiLook.made("plan", func() -> Texture2D: return UiArt.board(560, 300, 12).tex()), x, y)
+	pen.tex(UiLook.made("plan", func() -> Texture2D: return UiArt.board(580, 318, 12).tex()), x, y)
 	pen.hand(Words.PLAN.title, x + 26, y + 19, UiLook.CHALK, 24)
-	pen.right(Lines.clock(w.clock), x + 534, y + 28, UiLook.CHALK1)
+	pen.right(Lines.clock(w.clock), x + 554, y + 28, UiLook.CHALK1)
 	var now: String = w.flags.get("plan", "")
 	for i in spots.size():
 		var s := spots[i]
@@ -62,17 +50,32 @@ func _draw() -> void:
 			ink = UiLook.YELLOW
 			_scribble(pen, r)
 		var bx := r.position.x + 5
-		var by := r.position.y + 10
+		var by := r.position.y + (r.size.y - 13) / 2
 		pen.edge(bx, by, 13, 13, ink)
-		if s.id == "plan:" + now or not s.on:
+		var chosen_now: bool = s.id == "plan:" + now
+		if chosen_now or not s.on:
 			_tick(pen, bx, by)
-		pen.hand(s.title, bx + 24, r.position.y + 5, ink, 20)
-		pen.hand(s.more, bx + 34 + UiLook.hand_width(s.title, 20), r.position.y + 11, UiLook.CHALK1 if not hot else UiLook.CHALK, 13)
-	UiMap.draw(pen, w, x + 364, y + 74, UiLook.CHALK, Color(UiLook.CHALK1, 0.75), _place())
-	if w.home_mates().size() == 3:
-		pen.hand(Words.PLAN.full, x + 30, y + 246, UiLook.CHALK1, 14)
+		var px := 20 if _row >= 32 else 17
+		var ty := r.position.y + (r.size.y - px) / 2 - 1
+		var x1 := bx + 23 + pen.hand(s.title, bx + 23, ty, ink, px) + 9
+		var note := _fit_in(Words.PLAN.today if chosen_now else String(s.more), r.end.x - 4 - x1, 12)
+		pen.hand(note, x1, ty + px - 14, UiLook.YELLOW if chosen_now else (UiLook.CHALK if hot else Color(UiLook.CHALK1, 0.9 if s.on else 0.5)), 12)
+	UiMap.draw(pen, w, x + MAP_X, y + 66, UiLook.CHALK, Color(UiLook.CHALK1, 0.75), _place())
+	if at < spots.size() and spots[at].kind == "note":         # the whole note, for whoever is choosing it
+		pen.hand(spots[at].title, x + MAP_X + 2, y + 172, UiLook.YELLOW, 16)
+		pen.hand_lines(UiLook.block(spots[at].more, 172, 14), x + MAP_X + 2, y + 193, UiLook.CHALK, 14, 18)
+	elif w.home_mates().size() == 3:
+		pen.hand(Words.PLAN.full, x + MAP_X + 2, y + 174, UiLook.CHALK1, 14)
 	tab(pen, find("close"), Words.PLAN.close, "cream", 7)
 	foot(pen, [["use", Words.MENU.yes], ["pause", Words.PLAN.close]])
+
+
+static func _fit_in(s: String, room: int, px: int) -> String:
+	if UiLook.hand_width(s, px) <= room:
+		return s
+	while s.length() > 1 and UiLook.hand_width(s + "…", px) > room:
+		s = s.left(-1)
+	return s + "…"
 
 
 func _place() -> String:

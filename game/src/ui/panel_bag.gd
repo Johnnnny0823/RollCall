@@ -6,6 +6,7 @@ extends UiPage
 const CELL := 36
 const ACROSS := 6
 const SLOTS := ["weapon", "body", "back"]
+const BOX := ["cloth", "tape", "wood", "scrap", "plate"]     ## what the box at home takes
 const EMPTY := {"weapon": "ui_fist", "body": "ui_shield", "back": "item_pack"}
 
 var w: World
@@ -13,10 +14,11 @@ var who := ""
 var _said := ""              ## what the sheet showed last, to notice changes
 var _no := ""                ## why the last press did nothing
 var _no_t := 0.0
+var _home := false           ## the box is within reach
 
 
 func open() -> void:
-	extent = Vector2i(592, 300 if Items.open(w) else 214)
+	extent = Vector2i(592, 318 if Items.open(w) else 214)
 	super()
 	for s in spots:
 		if String(s.id).begins_with("item:"):
@@ -26,11 +28,12 @@ func open() -> void:
 
 func layout() -> void:
 	var tall := Items.open(w)
-	var top := 154 if tall else 82
-	var step := 41 if tall else 39
+	_home = tall and w.campus.in_zone(w.player.pos, "base")
+	var top := 160 if tall else 82
+	var step := 43 if tall else 39
 	for i in SLOTS.size():
 		var th := Items.worn(w, SLOTS[i])
-		spot("unwear:" + SLOTS[i], 22, top + i * step, 34, 34, "gear", {"on": th != null, "kind_of": th.kind if th != null else "", "slot": SLOTS[i]})
+		spot("unwear:" + SLOTS[i], 22, top + i * step, 34, 34, "gear", {"on": th != null or (tall and SLOTS[i] == "body"), "bare": th == null, "kind_of": th.kind if th != null else "", "slot": SLOTS[i]})
 	var n := 0
 	for tid: String in w.player.bag:
 		var th: Thing = w.things[tid]
@@ -42,12 +45,30 @@ func layout() -> void:
 		n += 1
 	if not tall:
 		return
+	var y := 158
+	if _home:
+		var box := Items.stashed(w)
+		for i in BOX.size():
+			if int(box.get(BOX[i], 0)) > 0:
+				spot("unstash:" + BOX[i], 218 + i * 27, 123, 26, 28, "box", {"kind_of": BOX[i], "n": int(box[BOX[i]])})
+		spot("stash:all", 356, 128, 48, 18, "stow", {"some": _loose() > 0})
+		y = 175
+	var row := mini(18, (extent.y - 14 - y) / Items.RECIPES.size())
 	for i in Items.RECIPES.size():
 		var id: String = Items.RECIPES[i].id
-		spot("make:" + id, 180, 158 + i * 18, 224, 17, "make", {"make": id})
+		spot("make:" + id, 180, y + i * row, 224, row - 1, "make", {"make": id})
 	for i in Items.SKILLS.size():
 		var id: String = Items.SKILLS[i]
-		spot("learn:" + id, 426, 194 + i * 23, 146, 21, "learn", {"learn": id})
+		spot("learn:" + id, 426, 212 + i * 23, 146, 21, "learn", {"learn": id})
+
+
+func _loose() -> int:
+	## Pieces of material in the bag that the box would take.
+	var n := 0
+	for tid: String in w.player.bag:
+		var th: Thing = w.things[tid]
+		n += th.n if th.kind in BOX else 0
+	return n
 
 
 func tick(dt: float) -> void:
@@ -56,6 +77,7 @@ func tick(dt: float) -> void:
 	var now := "%s %s %d %d %s" % [p.bag, p.gear, p.points, p.level, p.skill]
 	for tid: String in p.bag:
 		now += " %d" % (w.things[tid] as Thing).n
+	now += str(Items.stashed(w)) if _home else ""
 	if now != _said:
 		if _said != "":
 			_refit()
@@ -74,7 +96,19 @@ func press(s: Dictionary) -> void:
 	var p := w.player
 	match s.kind:
 		"gear":
+			if s.bare:                 # nothing to take off, but one can be made
+				focus("make:" + ("pad" if Items.why_not(w, "sleeve") != "" else "sleeve"))
+				moved()
+			else:
+				chosen.emit(s.id)
+		"box":
 			chosen.emit(s.id)
+		"stow":
+			if s.some:
+				chosen.emit(s.id)
+			else:
+				_no = Words.STASH.nothing
+				_no_t = 1.8
 		"item":
 			var kind: String = s.kind_of
 			if Items.WEAR.has(kind):
@@ -125,12 +159,14 @@ func _draw() -> void:
 	_me(pen, x + 12, y + 12, tall)
 	_bag(pen, x + 174, y + 12)
 	if tall:
-		_making(pen, x + 174, y + 134)
-		_learning(pen, x + 420, y + 170)
+		if _home:
+			_box(pen, x + 174, y + 120)
+		_making(pen, x + 174, y + (156 if _home else 135))
+		_learning(pen, x + 420, y + 188)
 	else:
 		pen.tex(UiLook.made("bag_note", func() -> Texture2D: return UiArt.slip(236, 58, UiLook.PAPER, 23).tex()), x + 174, y + 136)
 		pen.hand_lines(UiLook.block(Words.BAG.first, 210, 15), x + 188, y + 147, UiLook.BLUE, 15, 20)
-	_card(pen, x + 420, y + 12, 150 if tall else 182)
+	_card(pen, x + 420, y + 12, 170 if tall else 182)
 	if at < spots.size() and spots[at].on:
 		frame_focus(pen, spots[at])
 	foot(pen, ([["use", _verb()]] if _verb() != "" else []) + ([["drop", Words.BAG.drop]] if at < spots.size() and spots[at].kind == "item" else []) + [["bag", Words.BAG.close]])
@@ -141,7 +177,9 @@ func _verb() -> String:
 		return ""
 	var s := spots[at]
 	match s.kind:
-		"gear": return Words.BAG.unwear
+		"gear": return Words.BAG.unwear if not s.bare else Words.STASH.make_body
+		"box": return Words.STASH.out
+		"stow": return Words.STASH.all_verb
 		"make": return Words.BAG.make
 		"learn": return Words.BAG.learn
 	var kind: String = s.kind_of
@@ -152,7 +190,7 @@ func _verb() -> String:
 
 func _me(pen: UiPen, x: int, y: int, tall: bool) -> void:
 	var p := w.player
-	var high := 276 if tall else 190
+	var high := 294 if tall else 190
 	pen.tex(UiLook.made("bag_me%d" % high, func() -> Texture2D: return UiArt.slip(152, high, UiLook.PAPER, 31).tex()), x, y)
 	(preload("res://src/ui/panel_book.gd") as GDScript).call("photo", pen, "player", "calm" if p.hp > 1 else "tense", x + 10, y + 12)
 	pen.hand(Words.name_of("player"), x + 72, y + 8, UiLook.INK1, 18)
@@ -173,15 +211,18 @@ func _me(pen: UiPen, x: int, y: int, tall: bool) -> void:
 	for i in SLOTS.size():
 		var s := spots[i]
 		var r: Rect2i = s.r
-		_cell(pen, r, s.kind_of, s.on)
+		_cell(pen, r, s.kind_of, s.on and not s.bare)
 		var tx := r.end.x + 8
 		pen.text(Words.BAG[s.slot], tx, r.position.y + 2, UiLook.INK4)
-		if not s.on:
+		if s.bare:
 			pen.icon_mid(EMPTY[s.slot], r.position.x + 17, r.position.y + 17, Color(1, 1, 1, 0.22))
 			pen.text(Words.BAG["no_" + String(s.slot)], tx, r.position.y + 17, UiLook.INK4)
+			if s.on:
+				pen.tape(tx + 31, r.position.y - 1, UiLook.width(Words.STASH.make_body) + 12, 15, "yellow", 4)
+				pen.text(Words.STASH.make_body, tx + 37, r.position.y + 1, UiLook.INK1)
 			continue
 		var th := Items.worn(w, s.slot)
-		pen.text(Lines.ITEM[th.kind][0], tx, r.position.y + 17, UiLook.INK1)
+		pen.text(Words.item(th.kind)[0], tx, r.position.y + 17, UiLook.INK1)
 		if s.slot == "weapon":
 			_wear(pen, tx, r.position.y + 31, 84, th.hp / Items.full(th.kind))
 
@@ -210,7 +251,8 @@ func _cell(pen: UiPen, r: Rect2i, kind: String, on: bool) -> void:
 
 
 func _bag(pen: UiPen, x: int, y: int) -> void:
-	pen.tex(UiLook.made("bag_cloth", _cloth), x, y)
+	var high := 105 if _home else 114          # the box needs some of the room below
+	pen.tex(UiLook.made("bag_cloth%d" % high, _cloth.bind(high)), x, y)
 	var most := Items.slots(w)
 	pen.text(Words.BAG.title, x + 12, y + 9, UiLook.PAPER)
 	pen.text("%d/%d" % [Items.used(w), most], x + 18 + UiLook.width(Words.BAG.title), y + 9, UiLook.YELLOW if Items.used(w) >= most else UiLook.CHALK1)
@@ -243,27 +285,63 @@ func _bag(pen: UiPen, x: int, y: int) -> void:
 			_wear(pen, r.position.x + 3, r.end.y - 6, 28, th.hp / Items.full(th.kind))
 
 
-static func _cloth() -> Texture2D:
+static func _cloth(high: int) -> Texture2D:
 	## Navy canvas with a line of stitching, the flap folded back.
-	var c := UiCanvas.new(236, 114, 17)
-	c.round_rect(0, 0, 236, 114, UiLook.INK, 3)
-	c.round_rect(1, 1, 234, 112, UiLook.BLUE, 3)
-	c.flecks(3, 3, 230, 108, [Color("354b74"), Color("2b3d60")], 520, 2)
+	var c := UiCanvas.new(236, high, 17)
+	c.round_rect(0, 0, 236, high, UiLook.INK, 3)
+	c.round_rect(1, 1, 234, high - 2, UiLook.BLUE, 3)
+	c.flecks(3, 3, 230, high - 6, [Color("354b74"), Color("2b3d60")], 520, 2)
 	c.rect(3, 1, 230, 1, UiLook.BLUE1)
 	c.rect(3, 25, 230, 1, Color("22314f"))
 	c.rect(3, 26, 230, 1, UiLook.BLUE1)
 	for i in range(6, 228, 6):
 		c.rect(i, 4, 3, 1, Color("8aa2c2"))
-		c.rect(i, 109, 3, 1, Color("8aa2c2"))
-	for i in range(8, 106, 6):
+		c.rect(i, high - 5, 3, 1, Color("8aa2c2"))
+	for i in range(8, high - 8, 6):
 		c.rect(4, i, 1, 3, Color("8aa2c2"))
 		c.rect(231, i, 1, 3, Color("8aa2c2"))
 	return c.tex()
 
 
+func _box(pen: UiPen, x: int, y: int) -> void:
+	## The tool box by the wall, lid open: what is in it counts for making things.
+	pen.tex(UiLook.made("bag_box", _tray), x, y)
+	pen.text(Words.STASH.title, x + 9, y + 12, UiLook.PAPER)
+	var any := false
+	for s in spots:
+		if s.kind == "stow":
+			var r: Rect2i = s.r
+			var hot := is_on(s.id)
+			pen.tape(r.position.x, r.position.y - (1 if hot else 0), r.size.x, r.size.y, "yellow" if s.some else "cream", 5, 1.0 if s.some else 0.55)
+			pen.middle(Words.STASH.all, r.get_center().x, r.position.y + (3 if hot else 4), UiLook.INK1 if s.some else UiLook.INK3)
+		elif s.kind == "box":
+			any = true
+			var r: Rect2i = s.r
+			pen.box(r.position.x, r.position.y, r.size.x, r.size.y, UiLook.INK)
+			pen.box(r.position.x + 1, r.position.y + 1, r.size.x - 2, r.size.y - 2, UiLook.PAPER1)
+			pen.icon_mid("item_" + String(s.kind_of), r.position.x + 13, r.position.y + 13)
+			pen.rimmed(str(s.n), r.end.x - 3 - UiLook.width(str(s.n)), r.end.y - 13, UiLook.PAPER, UiLook.INK)
+	if not any:
+		pen.text(Words.STASH.none, x + 46, y + 12, Color(UiLook.PAPER2, 0.8))
+
+
+static func _tray() -> Texture2D:
+	var c := UiCanvas.new(236, 34, 19)
+	c.round_rect(0, 0, 236, 34, UiLook.INK, 2)
+	c.round_rect(1, 1, 234, 32, Color("b54e2a"), 2)
+	c.rect(3, 1, 230, 2, Color("ef7a30"))
+	c.rect(4, 5, 228, 25, UiLook.INK)
+	c.rect(5, 6, 226, 23, Color("2f3f63"))
+	c.rect(5, 6, 226, 3, Color("22304d"))
+	c.flecks(6, 9, 224, 19, [Color("364872"), Color("2a3959")], 90, 3)
+	c.rect(41, 6, 1, 23, UiLook.INK)
+	return c.tex()
+
+
 func _making(pen: UiPen, x: int, y: int) -> void:
-	pen.tex(UiLook.made("bag_make", func() -> Texture2D: return UiArt.slip(236, 154, UiLook.PAPER1, 43).tex()), x, y)
-	pen.hand(Words.BAG.making, x + 10, y + 5, UiLook.INK1, 16)
+	var high := extent.y - 6 - (y - base.y)
+	pen.tex(UiLook.made("bag_make%d" % high, func() -> Texture2D: return UiArt.slip(236, high, UiLook.PAPER1, 43).tex()), x, y)
+	pen.hand(Words.BAG.making, x + 10, y + (0 if _home else 4), UiLook.INK1, 14 if _home else 16)
 	for s in spots:
 		if s.kind != "make":
 			continue
@@ -271,15 +349,16 @@ func _making(pen: UiPen, x: int, y: int) -> void:
 		var can := Items.why_not(w, s.make) == ""
 		if at < spots.size() and spots[at] == s:
 			pen.box(r.position.x, r.position.y, r.size.x, r.size.y, Color(UiLook.YELLOW, 0.5))
-		pen.text(Lines.MAKE[s.make][0], r.position.x + 6, r.position.y + 3, UiLook.INK1 if can else UiLook.INK4)
+		var ty := r.position.y + (r.size.y - 11) / 2
+		pen.text(Words.make(s.make)[0], r.position.x + 6, ty, UiLook.INK1 if can else UiLook.INK4)
 		var right := r.end.x - 6
 		var need: Dictionary = Items.recipe(s.make).need
 		var kinds := need.keys()
 		kinds.reverse()
 		for k: String in kinds:
-			var enough: bool = Items.have(w, k) >= int(need[k])
-			var say := "%s%d" % [Lines.ITEM[k][0], need[k]]
-			right -= pen.right(say, right, r.position.y + 3, UiLook.GREEN if enough else UiLook.INK4) + 7
+			var enough: bool = Items.at_hand(w, k) >= int(need[k])
+			var say := "%s%d" % [Words.item(k)[0], need[k]]
+			right -= pen.right(say, right, ty, UiLook.GREEN if enough else UiLook.INK4) + 7
 		pen.box(r.position.x + 4, r.end.y, r.size.x - 8, 1, Color(UiLook.PAPER3, 0.6))
 
 
@@ -306,9 +385,16 @@ func _card(pen: UiPen, x: int, y: int, high: int) -> void:
 	## About whatever is under the cursor.
 	pen.tex(UiLook.made("bag_card%d" % high, func() -> Texture2D: return UiArt.slip(158, high, UiLook.PAPER, 71).tex()), x, y)
 	pen.tape(x + 56, y - 5, 46, 11, "cream", 5)
-	if at >= spots.size() or not spots[at].on:
-		var bare: bool = at < spots.size() and spots[at].kind == "gear"
-		pen.hand_lines(UiLook.block(Words.BAG.bare if bare else Words.BAG.empty, 134, 15), x + 12, y + 22, UiLook.INK4, 15, 20)
+	if at >= spots.size() or not spots[at].on or spots[at].get("bare", false) or spots[at].kind == "stow":
+		var say: String = Words.BAG.empty
+		if at < spots.size():
+			match spots[at].kind:
+				"gear":
+					say = Words.STASH.armour if spots[at].on else Words.BAG.bare
+				"stow":
+					say = Words.STASH.empty
+		pen.hand_lines(UiLook.block(say, 134, 15), x + 12, y + 22, UiLook.INK3, 15, 20)
+		_sorry(pen, x, y, high)
 		return
 	var s := spots[at]
 	var icon := ""
@@ -316,13 +402,13 @@ func _card(pen: UiPen, x: int, y: int, high: int) -> void:
 	match s.kind:
 		"make":
 			icon = "item_" + String(s.make)
-			said = Lines.MAKE[s.make]
+			said = Words.make(s.make)
 		"learn":
 			icon = "ui_star"
 			said = Lines.SKILL[s.learn]
 		_:
 			icon = "item_" + String(s.kind_of)
-			said = Lines.ITEM[s.kind_of]
+			said = Words.item(s.kind_of)
 	pen.box(x + 10, y + 12, 52, 52, UiLook.PAPER2)
 	pen.edge(x + 10, y + 12, 52, 52, UiLook.INK3)
 	pen.icon_mid(icon, x + 36, y + 38, Color.WHITE, 2.0)
@@ -330,12 +416,17 @@ func _card(pen: UiPen, x: int, y: int, high: int) -> void:
 	var top := pen.hand_lines(UiLook.block(said[1], 136, 14), x + 11, y + 71, UiLook.INK2, 14, 17) + 3
 	if s.kind == "make":
 		var why := Items.why_not(w, s.make)
-		pen.text(Lines.WHY.get(why, "") if why != "" else Words.BAG.ready, x + 11, top, UiLook.RED0 if why != "" else UiLook.GREEN)
+		var say: String = Words.BAG.ready if why == "" else Lines.WHY.get(why, "")
+		if why == "mats":
+			say = Words.fill(Words.STASH.lack, "、".join(_lack(s.make)))
+		pen.lines(UiLook.block(say, 138), x + 11, top + 1, UiLook.RED0 if why != "" else UiLook.GREEN, 14)
 		return
 	if s.kind == "learn":
 		var now := int(w.player.skill[s.learn])
 		pen.text(Words.fill(Words.BAG.rank, now, Items.SKILL_MAX), x + 11, top, UiLook.INK4)
 		top += 15
+	elif s.kind == "box":
+		pen.text(Words.fill(Words.STASH.count, s.n), x + 11, top + 1, UiLook.BLUE)
 	elif s.kind_of in ["can", "ring"]:
 		pen.rich(UiLook.parts(Words.BAG.toss), x + 11, int(top) + 4, UiLook.INK1)
 	elif Items.WEAPON.has(s.kind_of):
@@ -344,9 +435,24 @@ func _card(pen: UiPen, x: int, y: int, high: int) -> void:
 		_dots(pen, x + 11, top + 14, Words.BAG.reach, (m.reach - 20.0) / 18.0)
 		_dots(pen, x + 11, top + 28, Words.BAG.loud, m.loud / 7.0)
 		top += 44
+	_sorry(pen, x, y, high)
+
+
+func _sorry(pen: UiPen, x: int, y: int, high: int) -> void:
 	if _no_t > 0.0:
 		pen.box(x + 8, y + high - 24, 142, 17, UiLook.RED)
 		pen.middle(_no, x + 79, y + high - 21, UiLook.PAPER)
+
+
+func _lack(id: String) -> PackedStringArray:
+	## What is still missing for a recipe, with the box at home counted in.
+	var out := PackedStringArray()
+	var need: Dictionary = Items.recipe(id).need
+	for k: String in need:
+		var n := int(need[k]) - Items.at_hand(w, k)
+		if n > 0:
+			out.append("%s %d" % [Words.item(k)[0], n])
+	return out
 
 
 func _dots(pen: UiPen, x: int, y: int, label: String, k: float) -> void:

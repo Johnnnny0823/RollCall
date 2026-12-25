@@ -19,7 +19,13 @@ func zoom() -> int:
 
 func _origin() -> Vector2:
 	var half := get_viewport().get_visible_rect().size / zoom() * 0.5
-	return (at.clamp(half, Vector2(1408, 800) - half) - half).floor()
+	var room := Rect2(Vector2.ZERO, Vector2(1408, 800))
+	if w != null:
+		room = w.campus.region_rect(w.campus.region_of(at))
+	var a := at
+	for i in 2:            # a storey smaller than the window stands in the middle of it
+		a[i] = clampf(at[i], room.position[i] + half[i], room.end[i] - half[i]) if room.size[i] > half[i] * 2.0 else room.position[i] + room.size[i] * 0.5
+	return (a - half).floor()
 
 
 func to_screen(p: Vector2) -> Vector2:
@@ -50,8 +56,10 @@ func _draw() -> void:
 	draw_set_transform(-o * z, 0.0, Vector2(z, z))
 	draw_texture(_sheet("ground"), Vector2.ZERO)
 	var list: Array = []
+	var win := Rect2(o, get_viewport().get_visible_rect().size / z).grow(60.0)
 	for p: Dictionary in w.campus.data.props:
-		list.append([p.y, "prop", p.s, Vector2(p.x, p.y)])
+		if win.has_point(Vector2(p.x, p.y)):
+			list.append([p.y, "prop", p.s, Vector2(p.x, p.y)])
 	for t: Thing in w.things.values():
 		if t.at != "":
 			continue

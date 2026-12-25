@@ -242,6 +242,214 @@ func shot_night() -> void:
 	await snap("night_why")
 
 
+func _talk(id: String, args := {}) -> void:
+	w.events.append({"e": "dialog", "id": id, "args": args, "pos": Vector2.ZERO})
+	await still(0.5)
+
+
+func shot_dialog() -> void:
+	teach()
+	use(Scenes.day(3, "a", 1.0), Vector2(640, 520))
+	await _talk("start")
+	await snap("dialog_typing")
+	await still(1.6)
+	await snap("dialog_line")
+	(hud.panel as UiPage).call("forward")
+	(hud.panel as UiPage).call("forward")
+	await still(2.2)
+	(hud.panel as UiPage).call("forward")
+	await still(2.0)
+	await snap("dialog_answer")
+	# one line in each of the three moods, and the longest line of all
+	var found := {}
+	for id: String in Talks.T:
+		for q: Array in Talks.lines(id):
+			if q[0] in ["cen", "you", "man"] and not found.has(q[1]) and String(q[2]).length() > 12:
+				found[q[1]] = id
+			if String(q[2]).length() > String(found.get("words", "")).length():
+				found.words = q[2]
+				found.long = id
+	for mood: String in ["calm", "glad", "tense", "long"]:
+		if not found.has(mood):
+			continue
+		hud._drop_panel()
+		await _talk(found[mood])
+		var p: UiPage = hud.panel
+		for i in p.pages.size():
+			if (mood == "long" and p.pages[i].text == found.words) or (mood != "long" and p.pages[i].mood == mood and p.pages[i].who != "player"):
+				p.page = i
+				break
+		p._start()
+		await still(2.6)
+		await snap("dialog_" + mood)
+	hud._drop_panel()
+	use(Scenes.dawn(3), Vector2(640, 520))
+	await _talk("zhe_first")
+	await still(1.6)
+	await snap("dialog_voice")
+	for i in 3:
+		(hud.panel as UiPage).call("forward")
+		(hud.panel as UiPage).call("forward")
+	await still(3.0)
+	await snap("dialog_choice")
+
+
+func shot_canteen() -> void:
+	## The girl in the canteen kitchen: her scene, her face and what she can be asked.
+	teach()
+	use(Scenes.dawn(3))
+	w.day = 2
+	Cuts.start(w, "canteen")
+	await play(1.6)
+	await snap("canteen_scene")
+	Cuts.stop(w)
+	use(Scenes.dawn(3))
+	w.flags.met_stu_c = true
+	w.player.pos = w.anchor("kit_hide") + Vector2(-22, 10)
+	look(w.player.pos)
+	await _talk("can_found")
+	var p: UiPage = hud.panel
+	p.page = p.pages.size() - 1
+	p._left = "stu_c"
+	p._right = "player"
+	p._start()
+	await still(2.6)
+	await snap("canteen_choice")
+	hud._drop_panel()
+
+
+func shot_mutter() -> void:
+	teach()
+	use(Scenes.day(3, "a", 1.0))
+	w.flags.tested = true
+	for q: Dictionary in w.campus.data.places:       # out in the open, where everybody can be seen
+		if q.id == "avenue":
+			w.player.pos = Vector2(q.x + q.w * 0.5, q.y + q.h * 0.72) * 16.0
+	look(w.player.pos)
+	w.crowd.sort_custom(func(a: Passer, b: Passer) -> bool: return a.pos.distance_squared_to(w.player.pos) < b.pos.distance_squared_to(w.player.pos))
+	var at := [Vector2(-130, -14), Vector2(-60, 26), Vector2(60, -26), Vector2(20, 34), Vector2(140, 14)]
+	var say := [["what0", "mutter"], ["wail1", "wail"], ["scream1", "scream"], ["chat4", "mutter"], ["scream0", "scream"]]
+	for i in 5:
+		w.crowd[i].pos = w.player.pos + at[i]
+		w.crowd[i].gone = false
+		w.events.append({"e": "mutter", "who": w.crowd[i].id, "key": say[i][0], "tone": say[i][1], "pos": w.crowd[i].pos})
+	await play(0.35, null, false)
+	await snap("mutter")
+
+
+func shot_scene() -> void:
+	teach()
+	use(Scenes.dawn(3))
+	w.clock = 1123.0
+	Cuts.start(w, "t102")
+	await play(1.0)
+	await snap("scene_caption")
+	hud.hurried = true
+	await play(0.8)
+	w.events.append({"e": "say", "who": "cen", "key": "cen_down", "radio": true, "pos": Vector2.ZERO})
+	await play(0.5)
+	await snap("scene_hurried")
+	hud.hurried = false
+
+
+func shot_look() -> void:
+	teach()
+	use(Scenes.dawn(3))
+	var q: Dictionary = w.campus.looks[0]
+	w.player.pos = q.pos
+	w.flags.look = q.id
+	await play(1.0, null, false)
+	await snap("look")
+
+
+func shot_lock() -> void:
+	teach()
+	use(Scenes.dawn(3))
+	var all := Items.spots(w)
+	for id: String in all:
+		if all[id].kind == "locker":
+			var at: Vector2 = all[id].pos
+			w.player.pos = at + Vector2(-6, 16)
+			w.flags.lock = {"id": id, "pins": 4, "set": 1, "at": 0.1, "speed": 0.5, "gap": 0.42, "width": 0.13, "left": 3, "x": at.x, "y": at.y}
+			break
+	w.events.append({"e": "lock_start", "id": w.flags.lock.id, "pos": w.player.pos})
+	await still(0.6)
+	await snap("lock")
+	w.flags.lock.at = 0.42
+	w.flags.lock.set = 2
+	w.events.append({"e": "lock_set", "id": w.flags.lock.id, "n": 2, "pos": w.player.pos})
+	await still(0.1)
+	await snap("lock_hit")
+	w.flags.lock.at = 0.7
+	w.events.append({"e": "lock_miss", "id": w.flags.lock.id, "broke": true, "left": 2, "pos": w.player.pos})
+	await still(0.2)
+	await snap("lock_break")
+
+
+func shot_map() -> void:
+	teach()
+	use(Scenes.dawn(3))
+	w.day = 2
+	w.flags.rolled = true
+	w.flags.ate = true
+	w.flags.planned = true
+	w.flags.plan = "lab"
+	w.player.pos = w.anchor("socket_b") + Vector2(20, 30)
+	w.mates.you.mode = "wait"
+	w.mates.you.pos = Vector2(150, 78) * 16.0
+	w.mates.you.last_place = "lib_hall"
+	w.mates.you.last_clock = 700.0
+	var k := 0
+	for id: String in Items.spots(w):
+		if k % 3 == 0:
+			w.flags["searched_" + id] = true
+		k += 1
+	w.flags.tried_lib_desk = true
+	w.flags.tried_e202 = true
+	hud.toggle_map()
+	await still(0.9)
+	await snap("map")
+	hud.panel.focus("place:lib")
+	hud.panel.moved()
+	await still(0.2)
+	await snap("map_pick")
+	hud.panel.call("closer", Vector2(172, 90))
+	await still(0.4)
+	await snap("map_near")
+	hud.panel.call("turn", 2)
+	hud.panel.call("closer", Vector2(100, 108))
+	await still(0.4)
+	await snap("map_near2")
+	hud.panel.call("away")
+	await still(0.2)
+	await snap("map_floor2")
+	hud._drop_panel()
+
+
+func shot_days() -> void:
+	teach()
+	use(Scenes.dawn(3))
+	w.day = 2
+	w.events.append({"e": "day_start", "day": 2, "pos": Vector2.ZERO})
+	await play(0.6, null, false)
+	await snap("day_start")
+	hud.top.clear()
+	w.clock = 1040.0
+	w.events.append({"e": "dusk", "pos": Vector2.ZERO})
+	await play(0.6, null, false)
+	await snap("dusk")
+	hud.top.clear()
+	w.phase = "night"
+	w.clock = 1080.0
+	w.events.append({"e": "nightfall", "day": 2, "pos": Vector2.ZERO})
+	await play(0.6, null, false)
+	await snap("nightfall")
+	hud.top.clear()
+	w.events.append({"e": "wave", "n": 1, "of": 3, "pos": Vector2.ZERO})
+	await play(0.6, null, false)
+	await snap("wave")
+
+
 func shot_hands() -> void:
 	teach()
 	use(Scenes.night(5, "b", false, 20.0))
@@ -301,19 +509,40 @@ func shot_bag() -> void:
 	await still(0.2)
 	await snap("bag_refuse")
 	hud._drop_panel()
+	# the box at home: empty, then filled and counted in
+	w.sick.clear()
+	hud.toggle_bag()
+	hud.panel.focus("stash:all")
+	await still(0.4)
+	await snap("box_empty")
+	Items.stow(w)
+	for k: String in ["plate", "wood", "tape"]:
+		var th := Items.spawn(w, k, w.anchor("stash"), 4)
+		th.at = "stash"
+	_fill(["pick", "plate"])
+	w.player.gear.body = ""
+	hud.panel._refit()
+	hud.panel.focus("make:pad")
+	await still(0.3)
+	await snap("box_pad")
+	hud.panel.focus("unwear:body")
+	await still(0.2)
+	await snap("box_armour")
+	hud._drop_panel()
 
 
 func shot_fixes() -> void:
 	## What the independent check of 0.2 found, set up again.
 	teach()
-	# the corner the visitors leave by, in the afternoon and during the siren
+	# the corner the visitors leave by, in the afternoon and during the panic
 	use(Scenes.day(1, "a", 1.0), Vector2(400, 690))
 	w.player.pos = Vector2(420, 680)
 	await play(0.6)
 	await snap("fix_side_gate_day")
 	w.flags.tested = true
-	Story._start_siren(w)
-	await play(9.0)
+	Cuts.start(w, "gate")
+	Cuts.stop(w)
+	await play(5.0)
 	await snap("fix_side_gate_siren")
 	# captions over a fight
 	use(Scenes.night(2, "a", false, 0.0), Vector2(320, 520))
@@ -402,6 +631,21 @@ func shot_down() -> void:
 	w.mates.you.bleed = 22.0
 	await play(4.0)
 	await snap("down_far")
+	# the player's own fall, with each of the two saves the newest one
+	for q: Array in [["crisis", 1, 1075.0, "night"], ["dawn", 2, 440.0, "dawn"], ["crisis", 3, 1040.0, "dawn"]]:
+		for slot: String in Saves.SLOTS:
+			Saves.discard(slot)
+		var d := Scenes.night(5, "b", false, 20.0) if q[3] == "night" else Scenes.dawn(5, ["you"], "b")
+		d.day = q[1]
+		d.clock = q[2]
+		if q[1] == 3:              # both saves of the day
+			Saves.write("dawn", Scenes.dawn(5, ["you"], "b"))
+		Saves.write(q[0], d)
+		w.day = q[1]
+		menu.open_down(w)
+		await wait(40)
+		await snap("fallen_%s_%d" % [q[0], q[1]])
+		menu.close()
 
 
 func shot_keys() -> void:
@@ -521,6 +765,19 @@ func shot_plan() -> void:
 	w.flags.plan = "cen"
 	await _panel("plan", "")
 	await snap("plan")
+	hud._drop_panel()
+	_later(2, ["you"])
+	w.mates.cen.last_place = "biz_1f"
+	await _panel("plan", "")
+	hud.panel.focus(hud.panel.spots[1].id)
+	await still(0.3)
+	await snap("plan_day2")
+	for i in hud.panel.spots.size():
+		if hud.panel.spots[i].get("place", "") == "e201":
+			hud.panel.focus(hud.panel.spots[i].id)
+			break
+	await still(0.3)
+	await snap("plan_far")
 
 
 func shot_intercom() -> void:
@@ -538,6 +795,34 @@ func shot_recap() -> void:
 	await _panel("recap", "")
 	await still(2.0)
 	await snap("recap")
+	hud._drop_panel()
+	_later(3, ["cen", "you", "man"])
+	for q: Array in [["found_cen", {}], ["met_zhe", {}], ["fed_stu", {}], ["made_pad", {}], ["plan_supplies_2", {"what": "supplies"}], ["slept_2", {}], ["boarded", {}]]:
+		w.note(q[0], q[1])
+	w.flags.zhe_safe = true
+	w.flags.ending = "days"
+	await _panel("recap", "")
+	await still(2.6)
+	await snap("recap_days")
+	hud._drop_panel()
+	_later(3, ["man"])
+	w.mates.cen.mode = "dead"
+	w.mates.cen.known_dead = true
+	w.flags.zhe_gone = true
+	w.note("met_stu")
+	w.flags.ending = "days"
+	await _panel("recap", "")
+	await still(2.6)
+	await snap("recap_days_few")
+
+
+func _later(day: int, home: Array) -> void:
+	## A later morning, the roll called.
+	_dawn(home)
+	w.day = day
+	w.clock = 520.0
+	w.flags.rolled = true
+	w.flags.erase("plan")
 
 
 func _write_saves() -> void:

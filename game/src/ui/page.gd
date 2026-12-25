@@ -378,8 +378,8 @@ func strip(pen: UiPen, s: Dictionary, salt: int) -> void:
 	if hot:
 		pen.icon_mid("ui_magnet0", x - 7, r.position.y + r.size.y / 2)
 	var note: String = s.get("note", "")
-	if note != "" and (hot or not s.on):
-		pen.rimmed(note, x + r.size.x + 10, r.position.y + 5, UiLook.PAPER if s.on else UiLook.INK4, UiLook.INK)
+	if note != "" and (hot or not s.on or s.get("tell", false)):       # "tell": the notes are what sets two choices apart
+		pen.rimmed(note, r.end.x + 18, r.position.y + 5, UiLook.PAPER if hot else (UiLook.CHALK1 if s.on else UiLook.INK4), UiLook.INK)
 
 
 func shade(pen: UiPen, wide: int, a: float) -> void:

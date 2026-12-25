@@ -14,9 +14,14 @@ var good := 0
 var bad := 0
 var loads := true                ## whether a load request succeeds
 var flash := 0                   ## times the pause menu came up
+var pilot := Pilot.new()
+var orders := Orders.new()
+var acts: Array = []             ## what the world would have been told to do
+var _was := false
 
 
 func _ready() -> void:
+	get_tree().root.size = Vector2i(1280, 720)        # without a screen the window would be 64 pixels wide
 	DirAccess.make_dir_recursive_absolute(KEEP)
 	Settings.path = KEEP + "/settings.json"
 	DirAccess.remove_absolute(Settings.path)
@@ -57,6 +62,21 @@ func _process(dt: float) -> void:
 				menu.open_pause()
 		elif Input.is_action_just_pressed("book"):
 			hud.toggle_book()
+		elif Input.is_action_just_pressed("bag"):
+			hud.toggle_bag()
+		elif Input.is_action_just_pressed("map"):
+			hud.toggle_map()
+	var blocked := hud.blocks_game()
+	if blocked != _was:
+		_was = blocked
+		pilot.reset()
+	if not blocked and not menu.is_open():
+		pilot.read(orders, view, dt)
+		for q: Array in [["use", orders.use_hit], ["use held", orders.use], ["strike", orders.strike], ["shove", orders.shove], ["throw", orders.throw], ["remote", orders.remote], ["heal", orders.heal], ["drop", orders.drop]]:
+			if q[1]:
+				acts.append(q[0])
+		orders.clear_edges()
+	hud.hurried = w.flags.has("cut") and (Input.is_action_pressed("use") or Input.is_physical_key_pressed(KEY_ENTER))
 	var ev := w.events.duplicate()
 	w.events.clear()
 	hud.consume(ev, w, view)
@@ -89,6 +109,16 @@ func key(code: Key, times := 1) -> void:
 			Input.parse_input_event(e)
 			await get_tree().process_frame
 			await get_tree().process_frame
+
+
+func press(code: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.keycode = code
+	e.pressed = down
+	Input.parse_input_event(e)
+	await get_tree().process_frame
+	await get_tree().process_frame
 
 
 func move(at: Vector2) -> void:
@@ -125,6 +155,8 @@ func middle(p: UiPage, id: String) -> Vector2:
 func use(world: World) -> void:
 	w = world
 	w.events.clear()
+	out.clear()
+	acts.clear()
 	hud.bind(w)
 	await wait(0.05)
 
@@ -143,9 +175,10 @@ func shut(what: String) -> void:
 
 func _all() -> void:
 	await get_tree().process_frame
+	check(get_viewport().get_visible_rect().size == Vector2(1280, 720), "the window is %s" % get_viewport().get_visible_rect().size)
 	for m in get_script().get_script_method_list():
 		var n: String = m.name
-		if n.begins_with("test_"):
+		if n.begins_with("test_") and (OS.get_cmdline_user_args().is_empty() or n.trim_prefix("test_") in OS.get_cmdline_user_args()[0].split(",")):
 			var before := bad
 			await call(n)
 			print("%-12s %s" % [n.trim_prefix("test_"), "ok" if bad == before else "FAILED"])
@@ -267,8 +300,15 @@ func test_plan() -> void:
 	check(out == ["pick plan:supplies"], "second line with a walking key")
 	await shut("the blackboard")
 	await sheet("plan")
+	check(hud.panel.find("plan:end").is_empty(), "nobody calls it a day before the third one")
+	await click(middle(hud.panel, "plan:gear"))
+	check(out == ["pick plan:gear"], "a later line by mouse")
+	await shut("the blackboard")
+	w.day = Days.LAST
+	await sheet("plan")
+	check(hud.panel.spots.size() == Story.plans(w).size() + 1, "every line of the plan is on the board")
 	await click(middle(hud.panel, "plan:end"))
-	check(out == ["pick plan:end"], "end of the day by mouse")
+	check(out == ["pick plan:end"], "end of the story by mouse")
 	await shut("the blackboard")
 	await sheet("plan")
 	await key(KEY_ESCAPE)
@@ -281,6 +321,400 @@ func test_plan() -> void:
 	check(hud.panel_name == "recap" and out.is_empty(), "after the end the board leads back to the summary")
 	await key(KEY_ESCAPE)
 	await shut("the summary")
+
+
+# --------------------------------------------------------------------------
+# Conversations
+# --------------------------------------------------------------------------
+func talk(id: String, args := {}) -> void:
+	var e := {"e": "dialog", "id": id, "pos": Vector2.ZERO}
+	if not args.is_empty():
+		e.args = args
+	w.events.append(e)
+	await wait(0.12)
+	check(hud.panel_name == "talk" and hud.blocks_game(), "talk %s opens and stops the world" % id)
+	out.clear()
+	acts.clear()
+
+
+func _long_one() -> String:
+	## Several lines and nothing to answer.
+	for id: String in Talks.T:
+		if Talks.lines(id).size() >= 4 and Talks.choices(id).is_empty():
+			return id
+	return ""
+
+
+func test_talk() -> void:
+	await use(Scenes.day(3, "a", 1.0))
+	var id := _long_one()
+	check(id != "", "there is a conversation of several lines")
+	# every key first finishes the line, then goes on
+	for how: String in ["enter", "e", "space", "click"]:
+		await talk(id)
+		var p: UiPage = hud.panel
+		var n: int = p.pages.size()
+		var steps := 0
+		while hud.panel == p and p.leaving < 0.0 and steps < n * 2 + 4:
+			var was: int = p.page
+			var full: bool = p.complete()
+			var sure: bool = full or p._all - p._n > 6.0       # a line about to finish by itself proves nothing
+			match how:
+				"enter": await key(KEY_ENTER)
+				"e": await key(KEY_E)
+				"space": await key(KEY_SPACE)
+				"click": await click(Vector2(400, 200))
+			steps += 1
+			if not is_instance_valid(p) or p.leaving >= 0.0:
+				break
+			if sure:
+				check(p.page == was + (1 if full else 0), "%s: one press %s" % [how, "goes on" if full else "only finishes the line"])
+		check(steps >= n and steps <= n * 2, "%s: %d presses for %d pages" % [how, steps, n])
+		await wait(0.4)
+		check(hud.panel == null and not hud.blocks_game(), how + ": the page is gone")
+		check(acts.is_empty(), "%s: the closing press does nothing in the world %s" % [how, acts])
+		check(out.is_empty(), how + ": a plain end asks for nothing")
+
+
+func test_talk_hold() -> void:
+	## Keeping the key down runs through, and letting it linger afterwards still does nothing.
+	await use(Scenes.day(3, "a", 1.0))
+	var id := _long_one()
+	for code: Key in [KEY_ENTER, KEY_E]:
+		await talk(id)
+		var n: int = hud.panel.pages.size()
+		var from := Time.get_ticks_msec()
+		await press(code, true)
+		while hud.panel != null and Time.get_ticks_msec() - from < 6000:
+			await get_tree().process_frame
+		var took := (Time.get_ticks_msec() - from) / 1000.0
+		check(took < 0.8 + n * 0.25, "held down, %d pages run through in %.1f s" % [n, took])
+		check(hud.blocks_game() and acts.is_empty(), "still held, the world waits for the key to come up")
+		await press(code, false)
+		await wait(0.1)
+		check(not hud.blocks_game() and acts.is_empty(), "let go, it goes on and nothing happened %s" % [acts])
+
+
+func test_talk_queue() -> void:
+	await use(Scenes.day(3, "a", 1.0))
+	acts.clear()
+	w.events.append({"e": "dialog", "id": "cen_talk1", "pos": Vector2.ZERO})
+	w.events.append({"e": "dialog", "id": "no_such_talk", "pos": Vector2.ZERO})
+	w.events.append({"e": "dialog", "id": "you_talk1" if Lines.SAY.has("you_talk1") else _long_one(), "pos": Vector2.ZERO})
+	await wait(0.15)
+	var first: UiPage = hud.panel
+	check(first != null and first.pages[0].who == "cen", "small talk by its line id, first of three")
+	await key(KEY_ENTER, 2)
+	await wait(0.4)
+	check(hud.panel != null and hud.panel != first and hud.panel_name == "talk", "the next one follows, the unknown one is skipped")
+	check(acts.is_empty(), "no gap in between for the world to move in")
+	var guard := 0
+	while hud.panel != null and guard < 40:
+		guard += 1
+		await key(KEY_ENTER)
+		await wait(0.05)
+	await wait(0.4)
+	check(not hud.blocks_game(), "and then the world goes on")
+
+
+func test_talk_words() -> void:
+	## {name}-style parts are filled from the event and from the key settings.
+	check((load("res://src/ui/panel_talk.gd") as GDScript).fill("{who} 還有 {n} 個，按 {use}", {"who": "阿岑", "n": 3}) == "阿岑 還有 3 個，按 " + UiLook.key("use"), "args and keys are filled in")
+
+
+func test_talk_names() -> void:
+	## A stranger is called by her looks until she has been met.
+	await use(Scenes.dawn(3, ["you"], "a"))
+	for q: Array in [["stu_c", "met_stu_c", "辮子女生", "小昀"], ["stu_a", "met_stu", "短髮女生", "阿妤"]]:
+		w.flags.erase(q[1])
+		check(UiFacts.called(w, q[0]) == q[2], "before: " + q[2])
+		w.flags[q[1]] = true
+		check(UiFacts.called(w, q[0]) == q[3], "after: " + q[3])
+	w.note("met_stu_c")
+	check(Words.LATER_ON.met_stu_c in UiFacts.later(w, 6), "finding her is on the closing sheet")
+	w.note("bus_story")
+	check(Words.LATER_ON.bus_story in UiFacts.later(w, 6) and not Words.LATER_ON.met_stu_c in UiFacts.later(w, 6), "and what she told takes its place")
+	for key: String in ["met_stu_c", "bus_story"]:
+		check(UiFacts.line(w, {"key": key, "clock": 700.0}) != "", "the roll book has a line for " + key)
+
+
+func _to_answers() -> UiPage:
+	var guard := 0
+	while hud.panel != null and not hud.panel.asking_now() and guard < 60:
+		guard += 1
+		await key(KEY_ENTER)
+	await wait(0.4)             # answers only listen after a moment
+	check(hud.panel != null and hud.panel.asking_now() and out.is_empty(), "the answers are up and none is given yet")
+	return hud.panel
+
+
+func test_talk_answers() -> void:
+	await use(Scenes.dawn(3, ["you"], "a"))
+	var numbers := [KEY_1, KEY_2, KEY_3]
+	for id: String in Talks.ASK:
+		var list := Talks.choices(id)
+		for i in list.size():
+			for how: String in ["number", "mouse", "arrows", "walking"]:
+				await talk(id)
+				var p := await _to_answers()
+				if p == null:
+					return
+				check(p.answers[i][1] == list[i][1], "answers[i][1] is the pick")
+				match how:
+					"number": await key(numbers[i])
+					"mouse": await click(middle(p, "say:" + String(list[i][1])))
+					"arrows":
+						await key(KEY_DOWN, i)
+						await key(KEY_ENTER)
+					"walking":
+						await key(KEY_S, i)
+						await key(KEY_E)
+				check(out == ["pick " + String(list[i][1])], "%s answer %d by %s gives %s" % [id, i + 1, how, list[i][1]])
+				await wait(0.35)
+				check(not hud.blocks_game() and acts.is_empty(), "and the press does nothing else %s" % [acts])
+	# holding the key stops at the question, and Esc is no answer
+	await talk("zhe_first")
+	await press(KEY_ENTER, true)
+	await wait(2.5)
+	check(hud.panel != null and hud.panel.asking_now() and out.is_empty(), "running through stops at the answers")
+	await press(KEY_ENTER, false)
+	flash = 0
+	await key(KEY_ESCAPE)
+	check(menu.is_open() and flash == 1 and hud.panel != null and out.is_empty(), "Esc pauses and answers nothing")
+	menu.close()
+	await wait(0.2)
+	check(hud.panel_name == "talk" and hud.panel.asking_now(), "after the pause the question is still there")
+	await key(KEY_TAB)
+	await key(KEY_M)
+	check(hud.panel_name == "talk", "no sheet opens over a conversation")
+	await key(KEY_2)
+	check(out == ["pick " + String(Talks.choices("zhe_first")[1][1])], "and can be answered")
+	await wait(0.4)
+
+
+# --------------------------------------------------------------------------
+# Map, bag, book
+# --------------------------------------------------------------------------
+func test_map() -> void:
+	await use(Scenes.dawn(3, ["you"], "a"))
+	w.day = 2
+	w.flags.rolled = true
+	acts.clear()
+	var from := Time.get_ticks_usec()
+	hud.toggle_map()
+	var took := (Time.get_ticks_usec() - from) / 1000.0
+	check(took < 60.0, "the map is there at once (%.1f ms)" % took)
+	await wait(0.15)
+	check(hud.panel_name == "map" and hud.blocks_game(), "the map opens and stops the world")
+	await key(KEY_M)
+	await shut("the map after M")
+	await key(KEY_M)
+	await wait(0.15)
+	var p: UiPage = hud.panel
+	check(hud.panel_name == "map", "M opens it")
+	var places := 0
+	for s in p.spots:
+		places += 1 if String(s.id).begins_with("place:") else 0
+	check(places >= 8, "%d places can be picked" % places)
+	await key(KEY_2)
+	check(p._level == 2, "2 shows the second storey")
+	await key(KEY_3)
+	check(p._level == 3, "3 the third")
+	await click(middle(p, "floor:1"))
+	check(p._level == 1, "and a click the first again")
+	p.focus("place:lib")
+	await key(KEY_ENTER)
+	check(p._near, "Enter looks closer")
+	await wait(0.4)
+	var eye: Vector2 = p._eye
+	await press(KEY_LEFT, true)
+	await wait(0.3)
+	await press(KEY_LEFT, false)
+	check(p._eye.x < eye.x - 2.0, "the arrow pans")
+	eye = p._eye
+	await press(KEY_D, true)
+	await wait(0.3)
+	await press(KEY_D, false)
+	check(p._eye.x > eye.x + 2.0, "a walking key pans back")
+	await key(KEY_ESCAPE)
+	check(not p._near and hud.panel == p, "Esc first steps back")
+	await button(Vector2(400, 300), MOUSE_BUTTON_WHEEL_UP, true)
+	check(p._near, "the wheel looks closer")
+	await button(Vector2(400, 300), MOUSE_BUTTON_WHEEL_DOWN, true)
+	check(not p._near, "and back")
+	await key(KEY_ESCAPE)
+	await shut("the map after Esc")
+	# from sheet to sheet without closing in between
+	for q: Array in [[KEY_TAB, "book"], [KEY_B, "bag"], [KEY_M, "map"], [KEY_TAB, "book"]]:
+		await key(q[0])
+		await wait(0.12)
+		check(hud.panel_name == q[1], "one key, one page: " + q[1])
+	await key(KEY_TAB)
+	await shut("the last sheet")
+	check(out.is_empty() and acts.is_empty(), "looking things up does nothing in the world %s" % [acts])
+	w.flags.cut = {"id": "gate", "t": 0.0}
+	await key(KEY_M)
+	await wait(0.1)
+	check(hud.panel == null, "no map during a scene")
+	w.flags.erase("cut")
+
+
+func test_box() -> void:
+	## The bag at home: material into the box and out of it, and what can be made from both.
+	await use(Scenes.dawn(3, ["you"], "a"))
+	Items.settle(w)
+	w.player.pos = w.anchor("base_center")
+	for tid: String in w.player.bag.duplicate():
+		w.things.erase(tid)
+	w.player.bag.clear()
+	for q: Array in [["plate", 2], ["cloth", 2], ["bandage", 1]]:
+		Items.give(w, q[0], q[1])
+	var tape := Items.spawn(w, "tape", w.anchor("stash"), 3)
+	tape.at = "stash"
+	out.clear()
+	await key(KEY_B)
+	await wait(0.12)
+	var p: UiPage = hud.panel
+	check(hud.panel_name == "bag" and not p.find("stash:all").is_empty(), "at home the box is on the page")
+	check(Items.why_not(w, "pad") == "" and p._lack("pad").is_empty(), "bag and box together are enough for the pad")
+	await click(middle(p, "make:pad"))
+	check(out == ["pick make:pad"], "the pad by mouse")
+	await shut("the bag, so that the hands can work,")
+	await key(KEY_B)
+	await wait(0.12)
+	p = hud.panel
+	out.clear()
+	await click(middle(p, "stash:all"))
+	check(out == ["pick stash:all"], "everything into the box")
+	Items.choice(w, "stash", "all")
+	await wait(0.1)
+	check(Items.stashed(w).get("plate", 0) == 2 and not p.find("unstash:plate").is_empty(), "the page shows what went in")
+	out.clear()
+	await click(middle(p, "stash:all"))
+	check(out.is_empty() and p._no_t > 0.0, "nothing left to put away: it says so")
+	await click(middle(p, "unstash:plate"))
+	check(out == ["pick unstash:plate"], "and out again")
+	Items.choice(w, "unstash", "plate")
+	await wait(0.1)
+	check(Items.have(w, "plate") == 2 and p.find("unstash:plate").is_empty(), "the pile is back in the bag")
+	out.clear()
+	p.focus("unwear:body")
+	await key(KEY_ENTER)
+	check(p.focused().begins_with("make:") and out.is_empty(), "no armour on: the page leads to making some (%s)" % p.focused())
+	check(hud.panel == p, "the bag stays open all the while")
+	await key(KEY_B)
+	await shut("the bag")
+	w.player.pos = w.anchor("socket_b")
+	await key(KEY_B)
+	await wait(0.12)
+	check(hud.panel.find("stash:all").is_empty(), "outside there is no box")
+	await key(KEY_B)
+	await shut("the bag outside")
+
+
+func test_recap_days() -> void:
+	await use(Scenes.dawn(3, ["cen", "you", "man"], "a"))
+	w.day = 3
+	w.flags.rolled = true
+	w.flags.goal_done = true
+	w.flags.ending = "days"
+	for q: Array in [["stay", "ask stay"], ["title", "ask title"]]:
+		await sheet("recap")
+		check(hud.panel.spots.size() == 2 and hud.panel.focused() == "stay", "staying is the first choice")
+		await click(middle(hud.panel, q[0]))
+		check(out == [q[1]], "after three days: " + q[0])
+		await shut("the closing sheet")
+	await sheet("recap")
+	await key(KEY_ESCAPE)
+	await shut("the closing sheet after Esc")
+	check(out.is_empty(), "Esc just goes on living there")
+
+
+# --------------------------------------------------------------------------
+# Over the world
+# --------------------------------------------------------------------------
+func test_mutter() -> void:
+	await use(Scenes.day(3, "a", 1.0))
+	view.look(w, w.player.pos)
+	var near: Array[Passer] = []
+	for q in w.crowd:
+		if near.size() < 8:
+			q.pos = w.player.pos + Vector2(18 * (near.size() % 4) - 27, 14 * (near.size() / 4) - 8)
+			near.append(q)
+	check(near.size() == 8, "eight people to talk at once")
+	var tones := ["mutter", "wail", "scream"]
+	for i in near.size():
+		w.events.append({"e": "mutter", "who": near[i].id, "key": "scream0" if i % 3 == 2 else "wail1", "tone": tones[i % 3], "pos": near[i].pos})
+	await wait(0.25)
+	check(hud.mutter.bits.size() <= 5 and hud.mutter.bits.size() > 0, "at most five at once (%d)" % hud.mutter.bits.size())
+	var seen := {}
+	for i in hud.mutter.bits.size():
+		seen[hud.mutter.bits[i].tone] = true
+		for k in i:
+			var a: Node2D = hud.mutter.bits[i]
+			var b: Node2D = hud.mutter.bits[k]
+			if a.modulate.a > 0.05 and b.modulate.a > 0.05 and a.visible and b.visible:
+				check(not a.rect().intersects(b.rect()), "two mutters never overlap")
+	check(seen.has("scream"), "a scream is not crowded out")
+	check(not hud.blocks_game(), "nobody has to press anything")
+	await wait(3.0)
+	check(hud.mutter.bits.is_empty(), "after three seconds it is quiet again")
+	w.events.append({"e": "mutter", "who": "nobody", "key": "wail0", "tone": "wail", "pos": Vector2.ZERO})
+	await wait(0.1)
+	check(hud.mutter.bits.all(func(b: UiBit) -> bool: return b.who != "nobody"), "nobody mutters without a body")
+
+
+func test_scene() -> void:
+	await use(Scenes.day(3, "a", 1.0))
+	await wait(0.3)
+	w.flags.cut = {"id": "gate", "t": 0.0}
+	w.events.append({"e": "cut_start", "id": "gate", "pos": w.player.pos})
+	w.events.append({"e": "caption", "key": "gate", "pos": w.player.pos})
+	await wait(0.7)
+	check(hud.scene.running(w) and not hud._calm.visible, "in a scene the clock, goal and prompts are gone")
+	check(not hud.blocks_game(), "and the world runs")
+	await press(KEY_E, true)
+	check(hud.hurried, "holding E hurries")
+	await press(KEY_E, false)
+	await press(KEY_ENTER, true)
+	check(hud.hurried, "and so does Enter")
+	await press(KEY_ENTER, false)
+	w.events.append({"e": "dialog", "id": _long_one(), "pos": Vector2.ZERO})
+	await wait(0.2)
+	check(hud.panel_name == "talk", "people can talk in a scene")
+	var guard := 0
+	while hud.panel != null and guard < 40:
+		guard += 1
+		await key(KEY_ENTER)
+	await wait(0.3)
+	w.flags.erase("cut")
+	w.events.append({"e": "cut_end", "id": "gate", "pos": w.player.pos})
+	await wait(0.8)
+	check(hud._calm.visible and hud._calm.modulate.a > 0.99, "afterwards everything is back")
+
+
+func test_lock() -> void:
+	await use(Scenes.dawn(3, ["you"], "a"))
+	view.look(w, w.player.pos)
+	var at := w.player.pos + Vector2(10, -14)
+	w.flags.lock = {"id": "x", "pins": 3, "set": 0, "at": 0.1, "speed": 0.5, "gap": 0.4, "width": 0.13, "left": 2, "x": at.x, "y": at.y}
+	w.events.append({"e": "lock_start", "id": "x", "pos": at})
+	await wait(0.35)
+	check(hud.lock.shown > 0.9 and hud.lock.rect.has_area(), "the dial is up")
+	check(not hud.blocks_game(), "and is not a page")
+	check(Rect2(Vector2.ZERO, UiLook.size * UiLook.u).encloses(hud.lock.rect), "it is on the screen %s" % hud.lock.rect)
+	acts.clear()
+	await key(KEY_E)
+	check("use" in acts, "E reaches the simulation")
+	w.flags.lock.set = 1
+	w.events.append({"e": "lock_set", "id": "x", "n": 1, "pos": at})
+	await wait(0.1)
+	w.events.append({"e": "lock_miss", "id": "x", "broke": true, "left": 1, "pos": at})
+	await wait(0.1)
+	w.flags.erase("lock")
+	w.events.append({"e": "lock_open", "id": "x", "pos": at})
+	await wait(1.6)
+	check(hud.lock.shown < 0.05, "opened, it goes away")
 
 
 func test_intercom() -> void:
@@ -598,6 +1032,30 @@ func test_pause_over_sheet() -> void:
 	await shut("the blackboard")
 
 
+func _stamp(slot: String, at: int) -> void:
+	## Two saves of one test second have the same time; this sets them apart.
+	Saves.settle()
+	var path := "%s/%s.json" % [Saves.dir, slot]
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	d.saved_at = at
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+
+
+func _offer(world: World) -> Array:
+	## What the page after falling offers to load, top to bottom.
+	menu.open_down(world)
+	await wait(0.1)
+	var said := []
+	for s: Dictionary in menu.page.spots:
+		if String(s.id).begins_with("load:") and s.on:
+			said.append([s.id, s.label])
+	check(said.is_empty() or menu.page.focused() == said[0][0], "the first save is under the cursor")
+	menu.close()
+	return said
+
+
 func test_down() -> void:
 	await use(Scenes.night(21, "a", false, 3.0))
 	w.player.hp = 0
@@ -616,6 +1074,50 @@ func test_down() -> void:
 			await click(middle(menu.page, q[0]))
 		check(out == [q[1]], "after falling: " + q[0])
 		menu.close()
+	# from the second day on both saves of this run, the newest first
+	var d := Words.DOWN
+	var older := Scenes.dawn(21, ["you"], "a")
+	Saves.write("dawn", older)
+	_stamp("crisis", 1000)
+	_stamp("dawn", 500)
+	check(await _offer(w) == [["load:crisis", d.to_first]], "on the first day only the one from before the blackout")
+	var later := Scenes.dawn(21, ["you", "man"], "a")
+	later.day = 2
+	Saves.write("dawn", later)
+	_stamp("dawn", 2000)
+	check(await _offer(later) == [["load:dawn", d.to_dawn], ["load:crisis", d.to_first]], "after the roll call that morning comes first")
+	later.clock = Days.DUSK
+	Saves.write("crisis", later)
+	_stamp("crisis", 3000)
+	check(await _offer(later) == [["load:crisis", "回到天黑前"], ["load:dawn", "回到早上"]], "after dusk the dusk comes first and the morning second")
+	menu.open_down(later)
+	await wait(0.1)
+	check(String(menu.page.spots[1].note).contains("還有一整天可以準備"), "the morning says there is a whole day left")
+	out.clear()
+	await key(KEY_DOWN)
+	await key(KEY_ENTER)
+	check(out == ["load dawn"], "the second button loads the morning")
+	menu.open_down(later)
+	await wait(0.1)
+	out.clear()
+	await key(KEY_DOWN)
+	await key(KEY_UP)
+	await key(KEY_ENTER)
+	check(out == ["load crisis"], "the first button loads the dusk")
+	menu.open_down(later)
+	await wait(0.1)
+	out.clear()
+	await click(middle(menu.page, "load:dawn"))
+	check(out == ["load dawn"], "and so does the mouse")
+	menu.close()
+	later.day = 3
+	Saves.write("dawn", later)
+	_stamp("dawn", 4000)
+	check((await _offer(later))[0][0] == "load:dawn", "and the next morning the new one leads again")
+	# a world taken from the game before this one
+	Saves.new_run()
+	Saves.write("crisis", Scenes.night(27, "b", true, 1.0))
+	check(await _offer(later) == [["load:last_dawn", d.to_dawn], ["load:last_crisis", d.to_dusk]], "a save of another run is never offered")
 	for slot: String in Saves.SLOTS:
 		Saves.discard(slot)
 	menu.open_down(w)

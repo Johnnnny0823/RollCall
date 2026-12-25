@@ -2,6 +2,7 @@ class_name UiMap
 extends RefCounted
 ## A plan of the campus the way someone would sketch it for a friend: rooms, the stage, the
 ## track, and a ring around the place a person was last seen. It never knows more than that.
+## A place outside the old part of the campus is shown on a sketch of the whole of it instead.
 
 const T := 2                          ## design pixels per tile
 const SIZE := Vector2i(88 * T, 46 * T)
@@ -10,15 +11,14 @@ const OPEN := {"courtyard": "中庭", "canopy": "雨棚", "corridor": "走廊", 
 
 
 static func area(w: World, id: String) -> Rect2i:
-	## The largest patch of a zone; door steps share its id and are smaller.
-	var best := Rect2i()
-	for z: Dictionary in w.campus.data.zones:
-		if z.id == id and int(z.w) * int(z.h) > best.get_area():
-			best = Rect2i(z.x, z.y, z.w, z.h)
-	return best
+	return Rect2i(UiFacts.patch(w, id))
 
 
 static func draw(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, ring := "") -> void:
+	var at := UiFacts.on_plan(w, ring) if ring != "" else {}
+	if not at.is_empty() and not Rect2(0, 0, SIZE.x / T, SIZE.y / T + 3).encloses(at.r):
+		_all(pen, w, x, y, ink, soft, at)
+		return
 	var o := Vector2i(x, y - 3 * T)
 	var f := area(w, "field")
 	var oval := Rect2i(o + Vector2i(f.position.x + 3, f.position.y + 9) * T, Vector2i(f.size.x - 10, f.size.y - 9) * T)
@@ -27,8 +27,8 @@ static func draw(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, 
 	for id: String in OPEN:
 		var r := area(w, id)
 		_dashed(pen, Rect2i(o + r.position * T, r.size * T), soft)
-		var at := o + r.position * T + r.size * T / 2
-		pen.hand_middle(OPEN[id], at.x, at.y - (10 if id == "corridor" else 5), soft, 9)
+		var mid := o + r.position * T + r.size * T / 2
+		pen.hand_middle(OPEN[id], mid.x, mid.y - (10 if id == "corridor" else 5), soft, 9)
 	for id: String in WALLED:
 		var r := area(w, id)
 		var q := Rect2i(o + r.position * T, r.size * T)
@@ -47,6 +47,40 @@ static func draw(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, 
 			var half := UiLook.icon_size("ui_circle") / 2
 			c = c.clamp(Vector2i(x, y) + half - Vector2i(5, 5), Vector2i(x, y) + SIZE - half + Vector2i(5, 5))
 			pen.icon_mid("ui_circle", c.x, c.y)
+
+
+static func _all(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, ring: Dictionary) -> void:
+	var tiles := Vector2(UiMapArt.size(w.campus))
+	var k := minf(SIZE.x / tiles.x, SIZE.y / tiles.y)
+	var o := Vector2(x, y) + ((Vector2(SIZE) - tiles * k) * 0.5).floor()
+	for q: Dictionary in w.campus.data.places:
+		var r := Rect2i(Rect2(o + Vector2(q.x, q.y) * k, Vector2(q.w, q.h) * k))
+		var name: String = Words.MAP_SHORT.get(q.id, q.name)
+		if q.id in ["pond", "main_gate"]:
+			continue
+		if q.id in ["avenue", "stadium"]:
+			if q.id == "avenue":                 # too narrow at this size to carry its name
+				_dashed(pen, r, soft)
+			else:
+				_track(pen, r.position, r.size, soft)
+				pen.hand_middle(name, r.get_center().x, r.get_center().y - 5, soft, 9)
+			continue
+		var short := UiLook.hand_width(name, 9) + 5 - r.size.x
+		if short > 0:
+			r = r.grow_individual(short / 2, 0, (short + 1) / 2, 0)
+		pen.edge(r.position.x, r.position.y, r.size.x, r.size.y, ink)
+		pen.box(r.position.x + 1, r.end.y, r.size.x, 1, Color(ink, 0.4))
+		pen.hand_middle(name, r.get_center().x, r.get_center().y - 5, ink, 9)
+	var c := o + (ring.r as Rect2).get_center() * k
+	var half := Vector2(UiLook.icon_size("ui_circle")) / 2.0
+	c = c.clamp(Vector2(x, y) + half - Vector2(5, 5), Vector2(x, y) + Vector2(SIZE) - half + Vector2(5, 5)).round()
+	pen.icon_mid("ui_circle", c.x, c.y)
+	if int(ring.level) > 1:
+		var s := Words.fill(Words.MAP.floor, ring.level)
+		var wide := UiLook.width(s) + 6
+		var tx := c.x + half.x - 6 if c.x + half.x + wide < x + SIZE.x + 6 else c.x - half.x - wide + 6
+		pen.box(tx, c.y + 5, wide, 13, UiLook.RED)
+		pen.text(s, tx + 3, c.y + 6, UiLook.PAPER)
 
 
 static func _dashed(pen: UiPen, r: Rect2i, ink: Color) -> void:

@@ -16,10 +16,17 @@ const Hint := preload("res://src/ui/hud_hint.gd")
 const Roll := preload("res://src/ui/hud_roll.gd")
 const Rest := preload("res://src/ui/hud_rest.gd")
 const Down := preload("res://src/ui/hud_down.gd")
-const STAY := ["wear", "unwear", "drop", "learn"]     ## bag choices that leave the sheet open
+const Mutter := preload("res://src/ui/hud_mutter.gd")
+const Scene := preload("res://src/ui/hud_scene.gd")
+const Lock := preload("res://src/ui/hud_lock.gd")
+const TalkPage := preload("res://src/ui/panel_talk.gd")
+const STAY := ["wear", "unwear", "drop", "learn", "stash", "unstash"]     ## bag choices that leave the sheet open
+const SHEETS := ["book", "bag", "map"]      ## opened by a key of their own, and by it changed for each other
+const LET_GO := 0.45         ## the world waits this long at most for the key that closed a talk to come up
 const PANELS := {
 	"book": preload("res://src/ui/panel_book.gd"),
 	"bag": preload("res://src/ui/panel_bag.gd"),
+	"map": preload("res://src/ui/panel_map.gd"),
 	"duty": preload("res://src/ui/panel_duty.gd"),
 	"clue": preload("res://src/ui/panel_clue.gd"),
 	"breakfast": preload("res://src/ui/panel_breakfast.gd"),
@@ -42,8 +49,15 @@ var talk := Talk.new()
 var roll := Roll.new()
 var rest := Rest.new()
 var fallen := Down.new()
+var mutter := Mutter.new()
+var scene := Scene.new()
+var lock := Lock.new()
 
 var _play := Node2D.new()    ## everything that steps aside for a panel
+var _calm := Node2D.new()    ## the part of it that a scene has no use for
+var _talks: Array[Dictionary] = []     ## conversations waiting for their turn
+var _wait_up := 0.0          ## seconds left to wait for the key to be let go
+var _waves := 0              ## how many groups come tonight
 var _later: Array = []       ## [seconds, event] panels that open after a pause
 var _busy: Array[Rect2] = []
 var _hear := {}
@@ -52,7 +66,9 @@ var _hear := {}
 func _init() -> void:
 	layer = 10
 	add_child(_play)
-	for n: Node2D in [ears, body, remote, rest, fallen, top, hint, talk, prompt, roll]:
+	for n: Node2D in [ears, body, remote, rest, fallen, top, hint, prompt, lock, roll]:
+		_calm.add_child(n)
+	for n: Node2D in [_calm, scene, mutter, talk]:
 		_play.add_child(n)
 	_hear = {
 		"say": _say, "announce": _announce, "heard": _heard, "panel": _panel,
@@ -66,6 +82,10 @@ func _init() -> void:
 		"wear": _wear, "gear_broken": _broke, "make_no": _why, "heal_no": _why, "made": _made, "found": _found, "xp": _xp, "level": _level, "learned": _learned,
 		"hurt": _hurt, "plank_broken": _simple, "pried": _simple, "hungry": _hungry, "settled": _settled,
 		"mate_down": _mate, "mate_silent": _mate, "mate_up": _mate, "mate_dead": _mate,
+		"dialog": _dialog, "mutter": _mutter, "caption": _caption, "scream": _scream, "bell": _bell, "odd": _odd, "panic": _panic,
+		"lock_start": _lock, "lock_set": _lock, "lock_miss": _lock, "lock_open": _lock, "lock_stop": _lock, "locked": _locked,
+		"stash": _stash, "stash_no": _simple, "stairs_no": _why,
+		"day_start": _day, "dusk": _dusk, "nightfall": _nightfall, "wave": _wave, "wave_over": _wave_over, "plan_done": _plan_done,
 	}
 
 
@@ -84,10 +104,18 @@ func bind(w: World) -> void:
 	world = w
 	_drop_panel()
 	_later.clear()
-	for n in [ears, prompt, body, remote, rest, fallen, top, hint, talk, roll]:
+	_talks.clear()
+	_wait_up = 0.0
+	_waves = 0
+	_calm.modulate.a = 1.0
+	body.modulate.a = 1.0
+	remote.modulate.a = 1.0
+	UiFacts.fresh()
+	for n in [ears, prompt, body, remote, rest, fallen, top, hint, talk, roll, mutter, scene, lock]:
 		n.clear()
 	if w.phase == "day" and w.phase_t < 1.0:
 		top.title("day")
+	UiMapArt.warm()
 
 
 func consume(events: Array[Dictionary], w: World, view: Node) -> void:
@@ -101,12 +129,18 @@ func consume(events: Array[Dictionary], w: World, view: Node) -> void:
 func frame(w: World, view: Node, dt: float) -> void:
 	_fit()
 	if panel != null:
+		panel.visible = dt > 0.0           # under a menu it is neither seen nor listening
 		panel.step(dt)
 		if panel.gone():
+			_wait_up = LET_GO if panel_name == "talk" and not scene.running(w) else 0.0
 			_drop_panel()
+	elif _wait_up > 0.0:
+		_wait_up = _wait_up - dt if _held() else 0.0
+	if panel == null and not _talks.is_empty():
+		_next_talk()
 	for i in range(_later.size() - 1, -1, -1):
 		_later[i][0] -= dt
-		if _later[i][0] <= 0.0 and panel == null:
+		if _later[i][0] <= 0.0 and panel == null and _talks.is_empty():
 			var e: Dictionary = _later[i][1]
 			_later.remove_at(i)
 			_open(e.name, e)
@@ -118,19 +152,38 @@ func frame(w: World, view: Node, dt: float) -> void:
 		_play.visible = show
 	if blocks_game() or dt <= 0.0:
 		return             # the world is holding its breath, so nothing here may run on
-	talk.frame(w, view, dt)
+	talk.frame(w, view, dt, body.corner())
+	scene.frame(w, dt, hurried)
+	var cut := scene.running(w)
+	var calm := 0.0 if cut else 1.0
+	if _calm.modulate.a != calm:
+		_calm.modulate.a = move_toward(_calm.modulate.a, calm, dt * (9.0 if cut else 3.5))
+	if _calm.visible != (_calm.modulate.a > 0.01):
+		_calm.visible = not _calm.visible
+	if cut:                # the rest stands where it was, so nothing jumps when it comes back
+		_busy.clear()
+		mutter.frame(w, view, dt, _busy)
+		return
+	var look := w.flags.has("look")
+	var near := 0.0 if look else 1.0
+	if body.modulate.a != near:          # hands and pockets are on this side of the window
+		body.modulate.a = move_toward(body.modulate.a, near, dt * 6.0)
+		remote.modulate.a = body.modulate.a
 	ears.frame(w, view, dt)
 	body.frame(w, dt)
 	fallen.frame(w, view, dt)
 	remote.frame(w, dt)
 	rest.frame(w, dt)
 	top.quiet = w.is_set("resting")
+	top.shy = look
 	top.fast = hurried
 	if hurried:
 		hint.done("hurry")
 	top.goal_hold = w.phase == "day" and w.player.grab == "speaker" and not w.is_set("tested")
 	top.frame(w, view, dt)
+	hint.mute = look
 	hint.frame(w, dt)
+	lock.frame(w, view, dt)
 	roll.frame(dt)
 	_busy.clear()
 	talk.box_of(_busy)
@@ -140,13 +193,19 @@ func frame(w: World, view: Node, dt: float) -> void:
 	top.box_of(_busy)
 	hint.box_of(_busy)
 	roll.box_of(_busy)
+	lock.box_of(_busy)
+	prompt.mute = look or lock.shown > 0.05
 	prompt.frame(w, view, dt, _busy)
+	if prompt.shown > 0.3:
+		_busy.append(prompt.rect)
+	ears.box_of(_busy)
+	mutter.frame(w, view, dt, _busy)
 
 
 func blocks_game() -> bool:
 	## Stays true until the sheet has left the screen, so the key that closed it is not
-	## also taken as an order in the world.
-	return panel != null
+	## also taken as an order in the world. After a talk it waits for that key to come up.
+	return panel != null or not _talks.is_empty() or _wait_up > 0.0
 
 
 func toggle_book() -> void:
@@ -157,10 +216,16 @@ func toggle_bag() -> void:
 	_toggle("bag")
 
 
+func toggle_map() -> void:
+	_toggle("map")
+
+
 func _toggle(what: String) -> void:
-	if world == null or (what == "bag" and world.player.hp <= 0):
+	if world == null or (what == "bag" and world.player.hp <= 0) or world.flags.has("cut") or not _talks.is_empty():
 		return
-	if panel == null or (panel_name != what and panel_name in ["book", "bag"] and panel.live):
+	if not PANELS.has(what):
+		return
+	if panel == null or (panel_name != what and panel_name in SHEETS and panel.live):
 		hint.done(what)
 		if what == "bag" and Items.open(world):
 			hint.done("settled")
@@ -172,7 +237,9 @@ func _toggle(what: String) -> void:
 
 
 func back() -> bool:
-	if panel == null:
+	## False lets the caller open the pause menu: with nothing open, and also over a talk,
+	## which must not be skipped by accident.
+	if panel == null or panel_name == "talk":
 		return false
 	if panel.leaving < 0.0 and not panel.back():
 		panel.leave()
@@ -200,6 +267,26 @@ func _open(name: String, e: Dictionary) -> void:
 	panel.open()
 
 
+func _next_talk() -> void:
+	## Opens the first conversation that has anything to say.
+	while panel == null and not _talks.is_empty():
+		var e: Dictionary = _talks.pop_front()
+		var page: UiPage = TalkPage.new()
+		page.set("w", world)
+		if not page.call("begin", String(e.get("id", "")), e.get("args", e)):
+			page.free()
+			continue
+		panel = page
+		panel_name = "talk"
+		add_child(panel)
+		panel.chosen.connect(_chosen)
+		panel.open()
+
+
+func _held() -> bool:
+	return TalkPage._pressed() or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+
+
 func _drop_panel() -> void:
 	if panel != null:
 		panel.queue_free()
@@ -210,8 +297,12 @@ func _drop_panel() -> void:
 func _chosen(id: String) -> void:
 	if panel == null or panel.leaving >= 0.0:
 		return
-	if id == "close":
+	if id == "close" or id == "end":
 		panel.leave()
+	elif id.begins_with("say:"):
+		panel.leave()
+		if id.length() > 4:          # an answer that changes nothing has no pick
+			pick.emit(id.substr(4))
 	elif id == "recap":
 		_later.append([0.0, {"name": "recap"}])
 		panel.leave()
@@ -231,8 +322,86 @@ func _panel(e: Dictionary, _w: World, _v: Node) -> void:
 # --------------------------------------------------------------------------
 # Events
 # --------------------------------------------------------------------------
-func _say(e: Dictionary, _w: World, _v: Node) -> void:
-	talk.hear(e.who, e.key, "radio" if e.get("radio", false) else "near")
+func _dialog(e: Dictionary, _w: World, _v: Node) -> void:
+	_talks.append(e)
+	if panel == null:
+		_next_talk()
+
+
+func _mutter(e: Dictionary, w: World, _v: Node) -> void:
+	mutter.hear(w, String(e.get("who", "")), String(e.get("key", "")), String(e.get("tone", "mutter")))
+
+
+func _caption(e: Dictionary, w: World, _v: Node) -> void:
+	scene.caption(w, String(e.get("key", "")))
+
+
+func _scream(e: Dictionary, w: World, view: Node) -> void:
+	if not scene.running(w):
+		ears.hear(w, view, "scream", e.pos, 12.0, String(e.get("who", "")))
+
+
+func _bell(e: Dictionary, w: World, view: Node) -> void:
+	ears.hear(w, view, "bell", e.pos, 12.0, "bell")
+	top.news(Words.NOTICE.bell, "red")
+
+
+func _odd(e: Dictionary, w: World, view: Node) -> void:
+	ears.hear(w, view, "odd", e.pos, 6.0, "gate")
+
+
+func _panic(_e: Dictionary, w: World, _v: Node) -> void:
+	top.title("siren", Lines.clock(w.clock))
+
+
+func _lock(e: Dictionary, _w: World, _v: Node) -> void:
+	lock.hear(e)
+	if e.e == "lock_set":
+		hint.done("lock")
+
+
+func _locked(e: Dictionary, w: World, _v: Node) -> void:
+	UiFacts.tried(w, e)
+
+
+func _stash(e: Dictionary, _w: World, _v: Node) -> void:
+	hint.done("stash")
+	if int(e.get("n", 0)) > 0 and panel == null:
+		top.near(Words.fill(Words.STASHED, int(e.n)))
+
+
+func _day(e: Dictionary, w: World, _v: Node) -> void:
+	top.title("morning", Lines.clock(w.clock), Words.count(int(e.get("day", w.day))))
+
+
+func _dusk(_e: Dictionary, w: World, _v: Node) -> void:
+	top.title("dusk", Lines.clock(w.clock))
+
+
+func _nightfall(e: Dictionary, w: World, _v: Node) -> void:
+	_waves = 0
+	top.title("nightfall", Lines.clock(w.clock), Words.count(int(e.get("day", w.day))))
+	top.goal_hold = false
+
+
+func _wave(e: Dictionary, _w: World, _v: Node) -> void:
+	_waves = int(e.get("of", 1))
+	var left := _waves - int(e.get("n", 1))
+	top.news(Words.WAVE.only if _waves <= 1 else (Words.WAVE.last if left <= 0 else Words.fill(Words.WAVE.more, left)), "red")
+
+
+func _wave_over(e: Dictionary, _w: World, _v: Node) -> void:
+	top.news(Words.WAVE.held if _waves > 0 and int(e.get("n", 0)) >= _waves else Words.WAVE.over, "yellow")
+
+
+func _plan_done(e: Dictionary, _w: World, _v: Node) -> void:
+	var s := Words.plan_name(String(e.get("what", "")))
+	if s != "":
+		top.news(Words.fill(Words.PLAN_DONE, s), "yellow")
+
+
+func _say(e: Dictionary, w: World, _v: Node) -> void:
+	talk.hear(e.who, e.key, "radio" if e.get("radio", false) else "near", UiFacts.called(w, e.who))
 
 
 func _announce(e: Dictionary, _w: World, _v: Node) -> void:
@@ -240,7 +409,8 @@ func _announce(e: Dictionary, _w: World, _v: Node) -> void:
 
 
 func _heard(e: Dictionary, w: World, view: Node) -> void:
-	ears.hear(w, view, e.kind, e.pos, e.level, e.get("src", ""))
+	if not scene.running(w):
+		ears.hear(w, view, e.kind, e.pos, e.level, e.get("src", ""))
 
 
 func _simple(e: Dictionary, _w: World, _v: Node) -> void:
@@ -317,7 +487,7 @@ func _dawn(_e: Dictionary, w: World, _v: Node) -> void:
 	talk.clear()
 	ears.clear()
 	top.clear()
-	top.title("dawn")
+	top.title("morning" if w.day > 1 else "dawn", Lines.clock(w.clock), Words.count(w.day))
 	top.goal_hold = false
 	hint.clear()
 	hint._from = w.player.walked
@@ -366,9 +536,9 @@ func _roll_end(e: Dictionary, _w: World, _v: Node) -> void:
 
 
 func _plan_set(e: Dictionary, _w: World, _v: Node) -> void:
-	var what := String(e.get("what", ""))
-	var s: String = Words.PLAN.supplies if what == "supplies" else Words.fill(Words.PLAN.find, Words.name_of(what))
-	top.news(Words.fill(Words.PLAN_SET, s), "yellow")
+	var s := Words.plan_name(String(e.get("what", "")))
+	if s != "":
+		top.news(Words.fill(Words.PLAN_SET, s), "yellow")
 
 
 func _horn(e: Dictionary, _w: World, _v: Node) -> void:
@@ -390,21 +560,21 @@ func _why(e: Dictionary, _w: World, _v: Node) -> void:
 
 func _wear(e: Dictionary, _w: World, _v: Node) -> void:
 	if panel == null:          # picked up and put on at once
-		top.near(Words.fill(Words.PUT_ON, Lines.ITEM[e.kind][0]))
+		top.near(Words.fill(Words.PUT_ON, Words.item(e.kind)[0]))
 
 
 func _broke(e: Dictionary, _w: World, _v: Node) -> void:
-	top.news(Words.fill(Words.BROKE, Lines.ITEM[e.kind][0]), "red")
+	top.news(Words.fill(Words.BROKE, Words.item(e.kind)[0]), "red")
 
 
 func _made(e: Dictionary, _w: World, _v: Node) -> void:
-	top.near(Words.fill(Words.MADE, Lines.MAKE[e.id][0]))
+	top.near(Words.fill(Words.MADE, Words.make(e.id)[0]))
 
 
 func _found(e: Dictionary, _w: World, _v: Node) -> void:
 	var list := PackedStringArray()
 	for k: String in e.items:
-		list.append(Lines.ITEM[k][0] + (" %d" % e.items[k] if e.items[k] > 1 else ""))
+		list.append(Words.item(k)[0] + (" %d" % e.items[k] if e.items[k] > 1 else ""))
 	top.near(Words.fill(Words.GOT, "、".join(list)))
 
 

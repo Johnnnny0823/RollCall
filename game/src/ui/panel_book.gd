@@ -106,7 +106,7 @@ static func photo(pen: UiPen, id: String, mood: String, x: int, y: int) -> void:
 	pen.box(x + 1, y + 1, 53, 51, Color(UiLook.INK, 0.28))
 	pen.box(x, y, 52, 50, UiLook.PAPER)
 	pen.edge(x, y, 52, 50, UiLook.INK3)
-	var back: Color = (UiLook.TAPES[id] as Array)[1]
+	var back: Color = (UiLook.TAPES[UiLook.tone_of(id)] as Array)[1]
 	pen.box(x + 2, y + 2, 48, 46, back)
 	pen.box(x + 2, y + 34, 48, 14, back.darkened(0.08))
 	var s := UiLook.sprite("%s_%s" % [id, mood])

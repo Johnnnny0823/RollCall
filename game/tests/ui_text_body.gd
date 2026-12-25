@@ -2,7 +2,7 @@ extends Node
 ## Every sheet, menu page and HUD line with the longest words the game can put there, once
 ## with the normal keys and once with long key names. Looks for text that leaves the window or
 ## its sheet, text on top of other text, prompts that cover the player, and characters a font
-## does not have. "++ odd" checks four unusual window sizes instead of the usual ones.
+## does not have. "++ odd" checks four unusual window sizes instead of the usual ones, "++ 1920" one.
 
 const USUAL := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
 const ODD := [Vector2i(1366, 768), Vector2i(1280, 700), Vector2i(1920, 1200), Vector2i(3440, 1440)]
@@ -30,7 +30,10 @@ func _ready() -> void:
 
 func _all() -> void:
 	_glyphs()
-	for size: Vector2i in (ODD if "odd" in OS.get_cmdline_user_args() else USUAL):
+	var said := OS.get_cmdline_user_args()
+	for size: Vector2i in (ODD if "odd" in said else USUAL):
+		if not said.is_empty() and said[0] != "odd" and not str(size.x) in said:
+			continue
 		for longest: bool in [false, true]:
 			await _build(size, longest)
 			for m in get_script().get_script_method_list():
@@ -96,8 +99,10 @@ func shoot(frames := 1) -> Array:
 	var out: Array = []
 	var known := {}
 	for q: Array in UiPen.seen:
+		if not is_instance_valid(q[0]):
+			continue
 		var n: CanvasItem = q[0]
-		if n == null or not n.is_visible_in_tree() or String(q[1]).strip_edges() == "":
+		if not n.is_visible_in_tree() or String(q[1]).strip_edges() == "" or _faint(n):
 			continue
 		var r: Rect2 = q[2]
 		r.position += n.get_global_transform().origin / UiLook.u
@@ -108,6 +113,15 @@ func shoot(frames := 1) -> Array:
 	UiPen.seen.clear()
 	drawn += out.size()
 	return out
+
+
+func _faint(n: Node) -> bool:
+	## Faded out, by itself or with whatever it hangs from.
+	var a := 1.0
+	while n is CanvasItem:
+		a *= (n as CanvasItem).modulate.a
+		n = n.get_parent()
+	return a < 0.05
 
 
 func _again(n: Node) -> void:
@@ -146,11 +160,12 @@ func _glyphs() -> void:
 	where = "fonts"
 	box = SubViewport.new()
 	var all := {}
-	for file: String in ["res://src/ui/words.gd", "res://src/core/lines.gd"]:
+	for file: String in ["res://src/ui/words.gd", "res://src/core/lines.gd", "res://src/core/talks.gd"]:
 		_collect((load(file) as GDScript).get_script_constant_map(), all)
 	var campus := World.fresh(1).campus
 	for z: Dictionary in campus.data.zones:
 		_collect(campus.zone_name(z.id), all)
+	_collect(campus.data.places, all)
 	for a: String in Settings.BINDS:
 		_collect(Settings.label(a), all)
 	var pix := ""
@@ -210,7 +225,7 @@ func _hard(home: Array) -> World:
 	var keys := ["placed", "did_clear", "did_cen", "did_power", "finished_early", "home_cen", "home_you", "home_man", "cen_asked", "chorus", "storm", "corridor_cleared",
 		"evacuated", "rested", "slept", "got_key", "breakfast", "plan", "horn", "found_cen", "found_you", "found_man", "done", "took_battery",
 		"fetched_cen", "fetched_you", "fetched_man", "battery_home", "cooked", "side_door", "used_key", "carried_man", "hot_meal", "bandaged", "used_kit",
-		"found_supplies", "sent_home_cen", "sent_home_you", "sent_home_man", "you_pushed", "fled_cen", "fled_you", "fled_man", "wrapped", "cen_hid"]
+		"found_supplies", "gate_opened", "made_pad", "met_zhe", "zhe_dark", "zhe_light", "met_stu", "fed_stu", "met_stu_c", "bus_story", "night_2", "slept_2", "roll_3", "plan_gear_2", "plan_lost_cen_2", "sent_home_cen", "sent_home_you", "sent_home_man", "you_pushed", "fled_cen", "fled_you", "fled_man", "wrapped", "cen_hid"]
 	for i in keys.size():
 		var e := {"key": keys[i], "clock": 1080.0 + i * 7}
 		e.merge(args)
@@ -260,6 +275,222 @@ func look_sheets() -> void:
 		where += " all home"
 		judge(await shoot(), sheet_of(hud.panel))
 	hud._drop_panel()
+
+
+func look_dialogs() -> void:
+	## Every line anybody says to the player's face, and every set of answers.
+	var w := hard([])
+	hud.bind(w)
+	var ids := Talks.T.keys() + Talks.ASK.keys()
+	for k: String in Lines.SAY:
+		if k.contains("_talk"):
+			ids.append(k)
+	var longest := 0
+	for id: String in ids:
+		hud.panel = null
+		hud._talks.clear()
+		hud._talks.append({"id": id})
+		hud._next_talk()
+		var p: UiPage = hud.panel
+		if p == null:
+			wrong("talk %s has nothing to say" % id)
+			continue
+		p.t = 5.0
+		for page: int in p.pages.size():
+			p.page = page
+			p._start()
+			p._n = p._all
+			p._written()
+			p._hop = 1.0
+			where = "talk %s %d" % [id, page]
+			longest = maxi(longest, p._all)
+			var all := await shoot(0)
+			judge(all)
+			var sheet := Rect2(p.base, p.extent)
+			for q: Array in all:         # the name and the answers sit above the page, the words on it
+				var t: Rect2 = q[1]
+				if t.position.y > sheet.position.y + 12 and not sheet.grow(-4.0).encloses(t):
+					wrong("\"%s\" leaves the page" % q[0])
+		if not Talks.choices(id).is_empty() and p.spots.size() != Talks.choices(id).size():
+			wrong("not every answer is shown")
+		p.free()
+	hud.panel = null
+	hud.panel_name = ""
+	if longest < 20:
+		wrong("no long line was among them")
+
+
+func look_map() -> void:
+	var w := hard([])
+	w.day = 2
+	w.flags.plan = "lab"
+	w.flags.planned = true
+	for id: String in w.doors:
+		w.flags["tried_" + id] = true
+	for id: String in Items.spots(w):
+		w.flags["searched_" + id] = true
+	open(w, "map")
+	var p: UiPage = hud.panel
+	for level: int in [1, 2, 3]:
+		p._near = false
+		p.turn(level)
+		for q: Dictionary in w.campus.data.places:
+			if p.find("place:" + String(q.id)).is_empty():
+				continue
+			p.focus("place:" + String(q.id))
+			p.moved()
+			where = "map %d %s" % [level, q.id]
+			var list := (await shoot(0)).filter(func(t: Array) -> bool: return not _in_plan(p, t[1]))
+			judge(list, Rect2(p.base, p.extent))
+			p.closer(Vector2(q.x + q.w / 2.0, q.y + q.h / 2.0))
+			p._eye = p._to
+			where += " close"
+			judge(await shoot(0), Rect2(p.base, p.extent))
+			p.away()
+	for g: String in Lines.GOAL:
+		if UiLook.width(Lines.GOAL[g]) > 380:
+			wrong("goal %s is too long for the line under the map" % g)
+	hud._drop_panel()
+	for id: String in w.doors:
+		w.flags.erase("tried_" + id)
+
+
+func _in_plan(p: UiPage, r: Rect2) -> bool:
+	## Marks and faces on the overview may lie on a name's edge; the names are checked by themselves.
+	return Rect2(Vector2(p.base) + Vector2(12, 34), Vector2(424, 254)).intersects(r)
+
+
+func look_bag() -> void:
+	var w := hard(["cen", "you", "man"])
+	Items.settle(w)
+	w.player.pos = w.anchor("base_center")
+	w.player.points = 3
+	for k: String in ["cloth", "tape", "wood", "scrap", "plate"]:
+		var th := Items.spawn(w, k, w.anchor("stash"), 48)
+		th.at = "stash"
+	for k: String in Lines.ITEM:
+		if Items.used(w) < Items.slots(w):
+			Items.give(w, k, 1)
+	for home: bool in [true, false]:
+		w.player.pos = w.anchor("base_center") if home else w.anchor("socket_b")
+		open(w, "bag")
+		var p: UiPage = hud.panel
+		for s: Dictionary in p.spots.duplicate():
+			p.focus(s.id)
+			where = "bag %s%s" % [s.id, " home" if home else ""]
+			judge(_no_counts(await shoot(0)), Rect2(p.base, p.extent))
+		# every card there is, whether or not it is carried
+		for k: String in Lines.ITEM:
+			for s: Dictionary in p.spots:
+				if s.kind == "item":
+					s.kind_of = k
+					p.focus(s.id)
+					break
+			where = "bag card " + k
+			judge(_no_counts(await shoot(0)), Rect2(p.base, p.extent))
+		p._refit()
+		for why: String in Lines.WHY:
+			p._refuse(why)
+			where = "bag why " + why
+			judge(_no_counts(await shoot(0)), Rect2(p.base, p.extent))
+	hud._drop_panel()
+
+
+func _no_counts(list: Array) -> Array:
+	## The small numbers lie on their pictures on purpose.
+	return list.filter(func(q: Array) -> bool: return not String(q[0]).is_valid_int())
+
+
+func look_later() -> void:
+	## The blackboard and the closing sheet with everything that can be on them.
+	for home: Array in [[], ["cen", "you", "man"]]:
+		var w := hard(home)
+		w.day = Days.LAST
+		w.flags.erase("goal_done")
+		w.flags.erase("ending")
+		open(w, "plan")
+		var p: UiPage = hud.panel
+		if p.spots.size() != Story.plans(w).size() + 1:
+			wrong("%d rows for %d plans" % [p.spots.size() - 1, Story.plans(w).size()])
+		for s: Dictionary in p.spots.duplicate():
+			p.focus(s.id)
+			where = "plan " + s.id
+			judge((await shoot(0)).filter(func(t: Array) -> bool: return not Rect2(Vector2(p.base) + Vector2(376, 60), Vector2(190, 100)).intersects(t[1])), Rect2(p.base, p.extent))
+		w.flags.goal_done = true
+		w.flags.ending = "days"
+		w.flags.zhe_gone = true
+		w.note("slept_2")
+		open(w, "recap")
+		where = "recap days %d" % home.size()
+		judge(await shoot(), Rect2(hud.panel.base, hud.panel.extent))
+		w.flags.erase("goal_done")
+		w.flags.erase("ending")
+	hud._drop_panel()
+
+
+func look_scenes() -> void:
+	var w := calm()
+	for k: String in Lines.CAPTION:
+		w.flags.cut = {"id": k, "t": 0.0}
+		hud.scene.clear()
+		w.events.append({"e": "cut_start", "id": k, "pos": w.player.pos})
+		w.events.append({"e": "caption", "key": k, "pos": w.player.pos})
+		w.events.append({"e": "say", "who": "cen", "key": "cen_dusk", "radio": true, "pos": w.player.pos})
+		run(w, 5.0)
+		where = "scene " + k
+		judge(await shoot(0))
+	w.flags.erase("cut")
+	hud.talk.clear()
+	run(w, 1.0)
+	for q: Dictionary in w.campus.data.looks:
+		w.flags.look = String(q.id)
+		run(w, 0.8)
+		where = "look-out " + String(q.id)
+		judge(await shoot(0))
+	w.flags.erase("look")
+	run(w, 0.8)
+
+
+func look_mutters() -> void:
+	var w := calm("day")
+	var some: Array[Passer] = []
+	for q in w.crowd:
+		if some.size() < 3:
+			some.append(q)
+	var keys := Lines.MUTTER.keys()
+	for tone: String in ["mutter", "wail", "scream"]:
+		for i in range(0, keys.size(), 3):
+			hud.mutter.clear()
+			for k in 3:            # one in the middle, one at either edge of the window
+				some[k].pos = w.player.pos + Vector2([0, -300, 300][k], [0, -10, 40][k])
+				hud.mutter.hear(w, some[k].id, keys[mini(i + k, keys.size() - 1)], tone)
+			run(w, 0.3)
+			where = "%s %s" % [tone, keys[i]]
+			judge((await shoot(0)).filter(func(t: Array) -> bool: return t[0] in Lines.MUTTER.values()))
+	hud.mutter.clear()
+
+
+func look_lock() -> void:
+	## The dial next to lockers everywhere, with every word it can say.
+	var w := calm()
+	var n := 0
+	for id: String in Items.spots(w):
+		var at: Vector2 = Items.spots(w)[id].pos
+		w.player.pos = at + Vector2(0, 14)
+		view.look(w)
+		w.flags.lock = {"id": id, "pins": 4, "set": 2, "at": 0.3, "speed": 0.5, "gap": 0.6, "width": 0.13, "left": 12, "x": at.x, "y": at.y}
+		w.events.append({"e": "lock_start", "id": id, "pos": at})
+		w.events.append({"e": ["lock_miss", "lock_set"][n % 2], "id": id, "broke": true, "n": 2, "left": 12, "pos": at})
+		run(w, 0.4)
+		where = "lock " + id
+		judge(await shoot(0))
+		if not Rect2(Vector2.ZERO, UiLook.size * UiLook.u).encloses(hud.lock.rect):
+			wrong("the dial leaves the window %s" % hud.lock.rect)
+		n += 1
+		if n >= 24:
+			break
+	w.flags.erase("lock")
+	hud.lock.clear()
 
 
 func _slip() -> Rect2:
@@ -369,7 +600,7 @@ func look_talk() -> void:
 
 func look_top() -> void:
 	var w := calm()
-	var texts: Array = Words.NOTICE.values() + Words.SLOT.values() + Words.SAVED_BAD.values() + [Words.LOADED_BACKUP, Words.SLOT_NONE,
+	var texts: Array = Words.WAVE.values() + Words.PLAN.values().map(func(s: String) -> String: return Words.fill(Words.PLAN_DONE, s)) + [Words.fill(Words.STASHED, 48)] + Words.NOTICE.values() + Words.SLOT.values() + Words.SAVED_BAD.values() + [Words.LOADED_BACKUP, Words.SLOT_NONE,
 		Words.fill(Words.SLOT_LEFT, 2), Words.fill(Words.PLAN_SET, Words.PLAN.supplies), Words.fill(Words.HORN_ON, "雨棚"), Words.fill(Words.DOOR_BROKEN, "教室側門")]
 	for s: String in texts:
 		w.clock += 6.0
@@ -389,7 +620,7 @@ func look_top() -> void:
 			wrong("objective %s reaches the clock" % g)
 	for phase: String in Words.TITLE:
 		hud.top.clear()
-		hud.top.title(phase)
+		hud.top.title(phase, "18:00", Words.count(12))
 		run(w, 0.5)
 		where = "title card " + phase
 		judge(await shoot(0))
@@ -432,6 +663,53 @@ func look_hints() -> void:
 	hud.hint.clear()
 
 
+func look_doors() -> void:
+	## The simulation's own offer at every door of the campus, from both sides.
+	var w := Scenes.dawn(9999, ["you"], "a") if not _worlds.has("doors") else (_worlds.doors as World)
+	_worlds.doors = w
+	hud.bind(w)
+	hud._drop_panel()
+	w.sick.clear()
+	var idle := Orders.new()
+	var none := []
+	var wide := {}
+	for id: String in w.doors:
+		var d: Door = w.doors[id]
+		var got := 0
+		for way: Vector2 in [Vector2(0, 16), Vector2(0, -12), Vector2(16, 0), Vector2(-16, 0)]:
+			var at := d._mid + way
+			w.player.pos = at
+			w.player.face = -way.normalized()
+			w.player._focus = ""
+			w.tick(idle)
+			w.events.clear()
+			var f := Act.focus_info(w)
+			if f.is_empty() or f.id != id:
+				continue
+			got += 1
+			wide[w.campus.region_of(at)] = true
+			view.look(w)
+			hud.prompt.clear()
+			hud.prompt.mute = false       # the lock dial before this had silenced it
+			for i in 12:
+				hud.prompt.frame(w, view, 1.0 / 30.0, [] as Array[Rect2])
+			where = "door %s" % id
+			if hud.prompt.shown < 0.5:
+				wrong("the prompt does not come up: %s rows, want %.1f, mute %s, id '%s', resting %s, busy '%s'" % [hud.prompt._rows.size(), hud.prompt.want, hud.prompt.mute, hud.prompt._id, w.is_set("resting"), w.player.busy])
+			if not Rect2(Vector2.ZERO, UiLook.size * UiLook.u).encloses(hud.prompt.rect):
+				wrong("the prompt leaves the window %s" % hud.prompt.rect)
+			if hud.prompt.position.distance_to(view.to_screen(d._mid)) > 330.0 * UiLook.u:
+				wrong("the prompt is nowhere near it")
+			judge(await shoot(0))
+		if got == 0:
+			none.append(id)
+	hud.prompt.clear()
+	if box.size.x == 1280:
+		print("%d doors, %d storeys; the simulation offers nothing at: %s" % [w.doors.size(), wide.size(), none])
+	if none.size() > w.doors.size() / 4:
+		wrong("too many doors without an offer")
+
+
 func look_prompts() -> void:
 	## Every prompt with the player and the target anywhere on the campus: on screen, and
 	## never on top of the player.
@@ -442,7 +720,8 @@ func look_prompts() -> void:
 	for key: String in Lines.ACT:
 		for far: Vector2 in [Vector2(14, 0), Vector2(-14, 0), Vector2(0, 14), Vector2(0, -16)]:
 			n += 1
-			w.player.pos = Vector2(40 + (n * 137) % 1330, 60 + (n * 211) % 710)
+			var z0: Dictionary = w.campus.regions[n % w.campus.regions.size()]      # upper storeys lie beside the ground on the map
+			w.player.pos = Vector2(z0.x * 16 + 24 + (n * 137) % (int(z0.w) * 16 - 48), z0.y * 16 + 40 + (n * 211) % (int(z0.h) * 16 - 56))
 			view.look(w)
 			var hold: bool = key in ["push_speaker", "push_cart", "push_table", "brace", "sleep", "sleep_away"]
 			var info := {"id": "bed", "pos": w.player.pos + far, "tap": "" if hold else "x", "hold": "x", "text": "" if hold else key,
