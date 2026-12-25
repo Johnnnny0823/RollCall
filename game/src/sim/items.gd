@@ -443,7 +443,7 @@ static func learn(w: World, id: String) -> void:
 # --------------------------------------------------------------------------
 static func choice(w: World, k: String, v: String) -> void:
 	var p := w.player
-	if p.hp <= 0 or k in ["duty", "plan", "horn", "zhe", "stu"]:
+	if p.hp <= 0 or k in ["duty", "plan", "horn", "zhe", "stu", "can"]:
 		return
 	if p.grab != "":           # both hands are needed
 		Gear.release(w, p)

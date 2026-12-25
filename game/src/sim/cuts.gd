@@ -122,6 +122,47 @@ const SCENES := {
 		free shower_1
 		free shower_2
 	""",
+	"canteen": """
+		put stu_c stu_c kit_hide
+		anim stu_c cower
+		sick kit_1 kit_far
+		sick kit_2 kit_far2
+		swing kitchen 1
+		cam cut_canteen cut
+		caption canteen
+		wait 1.6
+		mutter stu_c can0 mutter
+		wait 1.5
+		go stu_c kit_rack 34
+		at stu_c 7.0
+		face stu_c kit_far
+		wait 0.6
+		cue trays
+		wait 0.5
+		sgo kit_1 kit_out 46
+		sgo kit_2 kit_out2 38
+		go stu_c kit_hide 92
+		at stu_c 4.0
+		anim stu_c cower
+		mutter stu_c breath0 mutter
+		sat kit_1 5.0
+		sgo kit_1 kit_door 26
+		sat kit_1 5.0
+		sgo kit_1 kit_near 22
+		sat kit_1 6.0
+		wait 2.4
+		cue odd_far
+		wait 0.9
+		sgo kit_1 kit_door 30
+		sgo kit_2 kit_far2 30
+		sat kit_1 5.0
+		sgo kit_1 kit_far 30
+		sat kit_1 2.4
+		mutter stu_c can1 mutter
+		wait 2.0
+		free kit_1
+		free kit_2
+	""",
 	"lab_dark": """
 		put zhe zhe zhe
 		sick lab_1 e201_far

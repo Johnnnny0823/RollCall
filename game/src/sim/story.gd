@@ -684,7 +684,7 @@ static func _choice(w: World, pick: String) -> void:
 				w.note("horn", {"place": v})
 				w.cue("horn", w.anchor("horn_" + v), {"place": v})
 				w.noise(w.anchor("horn_" + v), Tune.L_HORN, "horn", "horn")
-		"zhe", "stu":
+		"zhe", "stu", "can":
 			Days.picked(w, k, v)
 		_:
 			Items.choice(w, k, v)

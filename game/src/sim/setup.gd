@@ -60,6 +60,7 @@ static func grown(w: World) -> void:
 		Cuts.cast(w, "zhe", "zhe", w.anchor("zhe")).anim = "work"
 	if w.phase == "dawn":
 		Cuts.cast(w, "stu_a", "stu_a", w.anchor("shower_in")).anim = "cower"
+		Cuts.cast(w, "stu_c", "stu_c", w.anchor("kit_hide")).anim = "cower"
 		w.doors.e201.latched = true
 		overnight(w)
 

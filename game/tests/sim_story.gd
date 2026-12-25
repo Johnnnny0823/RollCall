@@ -185,6 +185,35 @@ func _scenes() -> void:
 		else:
 			_check(not (w.doors.e201 as Door).broken and w.is_set("zhe_safe") and w.passer("zhe") != null, "the door held")
 		_check(w.sick.size() >= left, "those three stay in the building", str(w.sick.size()))
+	# the canteen, while the player sleeps through the second afternoon
+	w = Scenes.dawn(1)
+	w.flags.rolled = true
+	_calm(w)
+	w.player.pos = w.anchor("base_center")
+	w.flags.resting = true
+	w._after_load()
+	for id: String in ["base_e", "base_s"]:
+		(w.doors[id] as Door).open = false
+	w._dirty = true
+	w.settle()
+	t = _run(w, 20.0, null, func() -> bool: return w.flags.has("cut"))
+	_check(w.flags.has("cut") and w.flags.cut.id == "canteen", "an afternoon on the bedroll shows the canteen", "after %.1f s" % t)
+	var girl := w.passer("stu_c")
+	t = _run(w, 60.0, null, func() -> bool: return not w.flags.has("cut"))
+	_check(t > 14.0 and t < 40.0, "it ends", "%.1f s" % t)
+	_check(girl != null and not girl.gone and girl.mode == "act" and girl.anim == "cower" and girl.pos.distance_to(w.anchor("kit_hide")) < 6.0, "she got back behind the counter unseen", "%s %s" % [girl.mode, girl.pos / 16.0])
+	_check(w.phase == "dawn" and w.is_set("resting") and w.clock < Days.DUSK, "and the player sleeps on", "%s %.0f" % [w.phase, w.clock])
+	w.flags.erase("resting")
+	for q in w.sick:
+		q.delay = 1e6
+	w.player.pos = girl.pos + Vector2(-12, 0)
+	Days.meet(w, "stu_c")
+	_check(w.is_set("met_stu_c"), "she can be found there")
+	var had := Items.have(w, "bread")
+	Days.picked(w, "can", "bus")
+	_check(Items.have(w, "bread") == had + 2 and w.noted("bus_story"), "and she shares what she has and what she saw")
+	Days.picked(w, "can", "bus")
+	_check(Items.have(w, "bread") == had + 2, "once")
 
 
 func _stairs() -> void:

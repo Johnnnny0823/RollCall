@@ -155,17 +155,13 @@ static func scene_safe(b: Bot) -> void:
 	b.check(await _until_frame(b, func() -> bool: return w.flags.has("cut"), 3600), "in safety the picture wanders off")
 	var hp := w.player.hp
 	var at := w.player.pos
-	b._hand("use", true)               # holding the key makes it go faster
+	b.o.use = true               # holding the key makes it go faster
 	var t0 := w.time
 	var n := 0
 	while w.flags.has("cut") and n < 3000:
 		n += 0 if _talking(b) else 1
-		if _talking(b):
-			b._hand("use", false)
-		elif not b._held.get("use", false):
-			b._hand("use", true)
 		await b.framed
-	b._hand("use", false)
+	b.o.use = false
 	b.check(not w.flags.has("cut"), "it ends")
 	b.check(w.time - t0 > n / 60.0 * 1.5, "and can be hurried along", "%.1f s in %.1f s" % [w.time - t0, n / 60.0])
 	b.check(w.player.hp == hp and w.player.pos.distance_to(at) < 1.0, "the player was safe the whole time")

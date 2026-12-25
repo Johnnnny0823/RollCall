@@ -23,13 +23,15 @@ static func morning(w: World) -> void:
 		var q := w.crowd[i]
 		if q.mode in ["hit", "down"]:
 			Outbreak.rise(w, q)
-		if q.gone or not q.role in ["zhe", "stu_a"]:
+		if q.gone or not q.role in ["zhe", "stu_a", "stu_c"]:
 			w.crowd.remove_at(i)
 	if w.day == 2:               # whatever happened in 102, this one ran and did not look back
 		Cuts.cast(w, "stu_a", "stu_a", w.anchor("shower_in"))
-	var stu := w.passer("stu_a")
-	if stu != null:
-		stu.anim = "cower"
+		Cuts.cast(w, "stu_c", "stu_c", w.anchor("kit_hide"))
+	for id: String in ["stu_a", "stu_c"]:
+		var stu := w.passer(id)
+		if stu != null:
+			stu.anim = "cower"
 	var zhe := w.passer("zhe")
 	if zhe != null:
 		zhe.anim = "work"
@@ -65,6 +67,8 @@ static func step(w: World) -> void:
 				break
 	if w.clock >= DARK:
 		nightfall(w)
+	elif w.is_set("resting") and w.clock < DUSK - 60.0:
+		scenes(w)
 
 
 static func can_wait(w: World) -> String:
@@ -98,8 +102,9 @@ static func nightfall(w: World) -> void:
 # Later nights
 # --------------------------------------------------------------------------
 static func waves(w: World) -> Array:
-	## [seconds after dark, how many]. A lamp left burning elsewhere draws part of them away.
-	var more := mini(w.day - 2, 4)
+	## [seconds after dark, how many]. They come for the voices, so fewer people in the classroom
+	## bring fewer of them, and a lamp left burning elsewhere draws part of them away.
+	var more := mini(w.day - 2, 4) - maxi(0, 2 - w.home_mates().size())
 	var out := [[40.0, 5 + more], [130.0, 7 + more]]
 	if w.day > 2:
 		out.append([215.0, 8 + more])
@@ -196,11 +201,13 @@ static func scenes(w: World) -> void:
 	if w.flags.has("cut") or w.tick_n % 10 != 0 or not Items.open(w):
 		return
 	var next := ""
-	if not w.is_set("seen_t102"):
+	if w.day == 1 and not w.is_set("seen_t102"):
 		next = "t102"
 	elif w.day == 1 and not w.is_set("seen_showers") and w.is_set("resting"):
 		next = "showers"
-	elif w.day == 2 and not w.is_set("seen_lab_lit") and not w.is_set("seen_lab_dark") and int(w.flags.get("wave_n", 0)) >= 1 and not w.is_set("wave_on") and w.passer("zhe") != null:
+	elif w.day == 2 and not w.is_set("seen_canteen") and w.passer("stu_c") != null and (w.phase == "dawn" or w.phase_t < 12.0):
+		next = "canteen"
+	elif w.day == 2 and w.phase == "night" and not w.is_set("seen_lab_lit") and not w.is_set("seen_lab_dark") and int(w.flags.get("wave_n", 0)) >= 1 and not w.is_set("wave_on") and w.passer("zhe") != null:
 		next = "lab_dark" if w.flags.get("zhe", "") == "dark" else "lab_lit"
 	var p := w.player
 	var still := next != "" and w.campus.in_zone(p.pos, "base") and Story.sealed(w) and p.busy == "" and p.grab == "" and p.brace == "" and not w.flags.has("lock") and not w.flags.has("look") and not _talking(w) and not Cuts.pressed(w)
@@ -300,6 +307,15 @@ static func meet(w: World, id: String) -> void:
 		"stu_a", "stu_b", "stu_c":
 			if w.phase == "day":
 				w.talk("stu_day")
+			elif id == "stu_c":
+				if w.is_set("stu_c_told"):
+					w.talk("can_again")
+				elif not w.is_set("met_stu_c"):
+					w.flags.met_stu_c = true
+					w.note("met_stu_c")
+					w.talk("can_found")
+				else:
+					w.talk("can_back")
 			elif w.is_set("stu_fed"):
 				w.talk("stu_again")
 			elif not w.is_set("met_stu"):
@@ -345,6 +361,14 @@ static func picked(w: World, k: String, v: String) -> void:
 				w.flags.zhe = "light"
 				w.note("zhe_light")
 				w.talk("zhe_light")
+		"can":
+			if v != "bus" or w.is_set("stu_c_told"):
+				return
+			w.flags.stu_c_told = true
+			w.note("bus_story")
+			Items.give(w, "bread", 2)
+			Items.give(w, "plate", 1)
+			w.talk("can_bus")
 		"stu":
 			if v != "bread" or w.is_set("stu_fed"):
 				return
