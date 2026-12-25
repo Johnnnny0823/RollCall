@@ -14,13 +14,48 @@ const RUN := ["crisis", "dawn", "quick"]     ## the game being played; last_* is
 static var dir := "user://saves"
 static var fail_at := ""     ## test hook: stop after "temp", "verify", "backup" or "rename"
 
+static var _task := -1
+static var _done: Array[Dictionary] = []
+
 
 static func write(slot: String, w: World) -> String:
+	settle()
+	return _put(slot, w.to_dict())
+
+
+static func write_later(slot: String, w: World) -> void:
+	## The snapshot is taken now; writing and reading it back happen on another thread, so
+	## the night does not stop for it. `finished` says how it went.
+	settle()
+	_task = WorkerThreadPool.add_task(_work.bind(slot, w.to_dict()), true, "save")
+
+
+static func finished() -> Array[Dictionary]:
+	## [{slot, why}] of the background writes that ended since the last call.
+	if _task < 0 or not WorkerThreadPool.is_task_completed(_task):
+		return []
+	settle()
+	var out := _done
+	_done = []
+	return out
+
+
+static func settle() -> void:
+	## Waits for a write that is still going on. Everything that touches the files does this first.
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+static func _work(slot: String, state: Dictionary) -> void:
+	_done.append({"slot": slot, "why": _put(slot, state)})
+
+
+static func _put(slot: String, state: Dictionary) -> String:
 	if not slot in SLOTS:
 		return "unwritable"
 	if DirAccess.make_dir_recursive_absolute(dir) != OK:
 		return "unwritable"
-	var state := w.to_dict()
 	var body := JSON.stringify(state, "", false, true)
 	var fixes := []
 	var back: Variant = _parse(body)
@@ -62,6 +97,7 @@ static func write(slot: String, w: World) -> String:
 static func new_run() -> void:
 	## Called when a new game starts. The saves of the previous one move aside, so trying
 	## again never writes over them. A game that never saved leaves them where they are.
+	settle()
 	var any := false
 	for slot: String in RUN:
 		any = any or FileAccess.file_exists(_file(slot, "json")) or FileAccess.file_exists(_file(slot, "bak"))
@@ -77,6 +113,7 @@ static func new_run() -> void:
 
 
 static func read(slot: String) -> Dictionary:
+	settle()
 	var main := _open(_file(slot, "json"))
 	if main.ok:
 		return main
@@ -100,6 +137,7 @@ static func _open(file: String) -> Dictionary:
 
 
 static func list() -> Array[Dictionary]:
+	settle()
 	var out: Array[Dictionary] = []
 	for slot: String in SLOTS:
 		var r := _load(_file(slot, "json"))
@@ -118,6 +156,7 @@ static func list() -> Array[Dictionary]:
 
 static func discard(slot: String) -> void:
 	## For tests only.
+	settle()
 	for ext: String in ["json", "bak", "tmp"]:
 		DirAccess.remove_absolute(_file(slot, ext))
 

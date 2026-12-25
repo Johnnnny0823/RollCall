@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays whole games through the real program: main scene, key and mouse events, panels.
 ## Nothing here writes to the world.
-##   sbx.py NAME -- --headless --fixed-fps 60 -s res://tests/play_keys.gd ++ PLAN --play --seed 1 --unattended [--shots DIR]
+##   sbx.py NAME -- --headless --fixed-fps 60 -s res://tests/play_keys.gd ++ PLAN --play --seed 1 --unattended [--shots DIR] [--until GAME_SECONDS]
 ## With --shots (and a window instead of --headless) a picture is saved at each story beat.
 
 const BEATS := {"slot_used": 0.4, "gate_first": 1.2, "siren": 1.0, "blackout": 2.0, "song_start": 6.0, "section": 1.0, "on_cart": 0.8,
@@ -16,6 +16,7 @@ var _n := 0
 var _frames := 0
 var _t0 := 0
 var _shown := 0
+var _until := INF
 
 
 func _initialize() -> void:
@@ -28,6 +29,8 @@ func _run() -> void:
 	shots = a[i + 1] if i >= 0 else ""
 	if shots != "":
 		DirAccess.make_dir_recursive_absolute(shots)
+	i = a.find("--until")
+	_until = float(a[i + 1]) if i >= 0 else INF
 	main = (load("res://main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	await process_frame
@@ -52,6 +55,10 @@ func _process(dt: float) -> bool:
 	if bot == null:
 		return false
 	_frames += 1
+	if main.world.time > _until:
+		print("stopped at %.0f s: %s, %d frames in %.1f s" % [main.world.time, bot.brief() if bot.has_method("brief") else "", _frames, (Time.get_ticks_msec() - _t0) / 1000.0])
+		quit()
+		return false
 	if main.world != bot.w:
 		bot.w = main.world
 	if main.world.tick_n != _last:

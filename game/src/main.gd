@@ -186,18 +186,16 @@ func _react(ev: Array[Dictionary]) -> void:
 	for e in ev:
 		match e.e:
 			"save":
-				more.append(_save(e.slot))
+				Saves.write_later(e.slot, world)
 			"say":
 				_listen = LISTEN
 			"down":
 				_down = DOWN_WAIT
 		if STOPS.has(e.e):
 			_stop = maxf(_stop, STOPS[e.e] * Settings.num("shake"))
+	for r in Saves.finished():
+		more.append({"e": "saved", "pos": world.player.pos, "slot": r.slot, "why": r.why})
 	ev.append_array(more)
-
-
-func _save(slot: String) -> Dictionary:
-	return {"e": "saved", "pos": world.player.pos, "slot": slot, "why": Saves.write(slot, world)}
 
 
 func _keys() -> void:
@@ -230,3 +228,5 @@ func _notification(what: int) -> void:
 		pause()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		pilot.reset()
+	elif what == NOTIFICATION_EXIT_TREE:
+		Saves.settle()

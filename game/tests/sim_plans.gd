@@ -181,12 +181,16 @@ static func morning(b: Bot, plan: String) -> bool:
 			return false
 	elif plan in w.mates:
 		var m: Mate = w.mates[plan]
-		if not await b.travel(m.pos, 26.0, 120.0) or not await b.tap(plan):
-			return b.fail("did not reach " + plan)
-		b.say("found " + plan)
-		if not await b.travel(w.anchor("base_center"), 20.0, 150.0):
-			return false
-		await b.until(func() -> bool: return w.campus.in_zone(m.pos, "base"), 12.0)
+		for tries in 4:
+			if not await b.travel(m.pos, 26.0, 120.0) or not await b.tap(plan):
+				return b.fail("did not reach " + plan)
+			b.say("found %s, try %d" % [plan, tries + 1])
+			if not await b.travel(w.anchor("base_center"), 20.0, 150.0):
+				return false
+			if await b.until(func() -> bool: return w.campus.in_zone(m.pos, "base"), 12.0):
+				break
+			b.say("%s had to hide on the way: %s" % [plan, m.mode])
+			await b.wait(8.0)       # the infected tire quickly in daylight
 		await b.until(func() -> bool: return _count_in(w, "base") == 0, 20.0)
 		await seal(b)
 	if not await b.until(func() -> bool: return w.is_set("goal_done"), 40.0):

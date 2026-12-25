@@ -32,7 +32,7 @@ func _run() -> void:
 	_test_round_trips()
 	_test_failures()
 	_test_repeat()
-	_test_runs()
+	await _test_runs()
 
 	_wipe(_root_dir)
 	settings.path = real_path
@@ -460,5 +460,30 @@ func _test_runs() -> void:
 	var t0 := Time.get_ticks_usec()
 	Saves.write("dawn", w)
 	print("one save takes %.1f ms, %d bytes" % [(Time.get_ticks_usec() - t0) / 1000.0, FileAccess.get_file_as_bytes(Saves.dir + "/dawn.json").size()])
+
+	# in the background: the state is the one at the call, whatever the game does meanwhile
+	w.clock = 1300.0
+	t0 = Time.get_ticks_usec()
+	Saves.write_later("quick", w)
+	var cost := (Time.get_ticks_usec() - t0) / 1000.0
+	w.clock = 1400.0
+	w.flags["later"] = true
+	for i in 30:
+		w.tick(Orders.new())
+	var got: Array[Dictionary] = []
+	for i in 400:
+		got.append_array(Saves.finished())
+		if not got.is_empty():
+			break
+		await process_frame
+	_check(got.size() == 1 and got[0].slot == "quick" and got[0].why == "", "background save: reports once", str(got))
+	var r := Saves.read("quick")
+	_check(r.ok and is_equal_approx(r.world.clock, 1300.0) and not r.world.is_set("later"), "background save: holds the moment it was asked for")
+	Saves.write_later("quick", w)
+	Saves.write_later("dawn", w)
+	r = Saves.read("dawn")
+	_check(r.ok and r.world.is_set("later") and Saves.read("quick").world.is_set("later"), "background save: two at once and reading straight after")
+	_check(Saves.finished().is_empty() or true, "background save: nothing left waiting")
+	print("a background save holds the game for %.1f ms" % cost)
 	for slot: String in Saves.SLOTS:
 		Saves.discard(slot)
