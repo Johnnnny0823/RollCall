@@ -385,7 +385,7 @@ locker("lk_sport2", 104.6, 21, ["plate", "cloth", "bread", "scrap"], 2)
 locker("lk_sport3", 107.4, 21, ["plate", "plate", "bandage", "cloth"], 3)
 locker("lk_teach1", 13.6, 74, ["cloth", "bread", "tape", "scrap"], 1)
 locker("lk_teach2", 28.6, 74, ["tape", "cloth", "can", "bread"], 2)
-locker("lk_teach3", 53.6, 74, ["bandage", "cloth", "scrap", "tape"], 2)
+locker("lk_teach3", 54.8, 74, ["bandage", "cloth", "scrap", "tape"], 2)
 locker("lk_t2a", 6.6, 146, ["wood", "tape", "scrap", "cloth"], 1)
 locker("lk_t2b", 48.6, 146, ["bread", "bandage", "tape", "scrap"], 2)
 locker("lk_biz1", 16.6, 114, ["cloth", "bread", "tape", "bread"], 1)
@@ -393,7 +393,7 @@ locker("lk_biz2", 58.6, 114, ["bandage", "tape", "cloth", "scrap"], 2)
 locker("lk_ee1", 82.6, 114, ["scrap", "scrap", "tape", "battery"], 2)
 locker("lk_ee2", 122.6, 114, ["scrap", "tape", "wood", "scrap"], 1)
 locker("lk_club", 114.6, 72, ["cloth", "wood", "tape", "ring"], 2)
-locker("lk_lib", 156.6, 100, ["bread", "cloth", "tape", "bandage"], 1)
+locker("lk_lib", 155.3, 100, ["bread", "cloth", "tape", "bandage"], 1)
 
 
 def cupboard(sid, sprite, x, y, bw, bh, pool, tall=True, lock=0, **kw):

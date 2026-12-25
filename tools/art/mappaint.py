@@ -1,10 +1,10 @@
-"""Paints the campus and exports the matching gameplay data.
+"""Paints the old quad, the north-west block of the campus (1408x800, one texel per world pixel): paint() gives
 
-Outputs (all 1408x800, one texel per world pixel):
-  ground.png    albedo with walls, decals and contact shading
-  sun_day.png   direct sunlight at 16:30, sun_dawn.png direct sunlight at 06:40
-  wet.png       where rain collects
-  map.json      cells, doors, props, tables, items, zones, anchors
+  ground        albedo with walls, decals and contact shading
+  sun day/dawn  direct sunlight at 16:30 and at 06:40
+  wet           where rain collects
+
+campuspaint.py pastes the block into the picture of the whole campus and writes the files the game reads.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 import mapdef as M  # noqa: E402
 import props as PR  # noqa: E402
-from px import ART, INK, Img, dither, fbm, lerp_c, preview, ramp, rgb, rng, shade, text, text_width, write_json  # noqa: E402
+from px import ART, INK, Img, dither, fbm, lerp_c, preview, ramp, rgb, rng, shade, text, text_width  # noqa: E402
 
 T, W, H = M.T, M.W, M.H
 PW, PH = W * T, H * T
@@ -690,22 +690,8 @@ def wet_mask() -> np.ndarray:
     return np.maximum(m * shrink, film)
 
 
-def export() -> None:
-    cells = ["".join(r) for r in M.grid]
-    for y in range(H):
-        for x in range(W):
-            assert len(M.grid[y][x]) == 1
-    data = dict(
-        w=W, h=H, tile=T, cells=cells, floor=["".join(r) for r in M.floor], roof=["".join(str(v) for v in r) for r in M.roof],
-        doors=M.DOORS, props=M.PROPS, tables=M.TABLES, items=M.ITEMS, anchors=M.ANCHORS,
-        zones=[dict(id=z[0], name=z[1], x=z[2], y=z[3], w=z[4], h=z[5]) for z in M.ZONES],
-        sick=M.SICK_SPAWNS, crowd_paths=M.CROWD_PATHS, crowd_stand=M.CROWD_STAND, opening=M.OPENING,
-        awnings=[[sx * T, 24 * T - 2, 1 if sx == 41 else 0] for sx in (33, 37, 41, 45, 49)],
-    )
-    write_json("map.json", data)
-
-
-def build(review: str | None = None) -> None:
+def paint() -> tuple[Img, dict, np.ndarray]:
+    """The old quad as pictures: ground, {day, dawn} sun masks and the wet mask, nothing written to disk."""
     for f in PR.ORDER:
         if not PR.SPRITES or f in (PR.seats, PR.stalls, PR.trees):
             f()
@@ -722,14 +708,19 @@ def build(review: str | None = None) -> None:
     locked_rooms(im)
     # repaint contact under exterior faces only once walls exist
     im.a[:, :, 3] = 255
-    Image.fromarray(im.a[:, :, :3], "RGB").save(os.path.join(ART, "ground.png"), optimize=True)
-    for name, dx, dy in (("day", 0.9, 0.5), ("dawn", -1.25, 0.42)):
-        s = sun_mask(dx, dy, name)
-        Image.fromarray((np.clip(s, 0, 1) * 255).astype(np.uint8), "L").save(os.path.join(ART, f"sun_{name}.png"), optimize=True)
-    Image.fromarray((np.clip(wet_mask(), 0, 1) * 255).astype(np.uint8), "L").save(os.path.join(ART, "wet.png"), optimize=True)
-    export()
-    if review:
-        mock(im, review)
+    suns = {name: sun_mask(dx, dy, name) for name, dx, dy in (("day", 0.9, 0.5), ("dawn", -1.25, 0.42))}
+    return im, suns, wet_mask()
+
+
+def build(review: str) -> None:
+    """The quad alone, for looking at. The game's own files come from campuspaint.py, which pastes this block into the big campus."""
+    os.makedirs(review, exist_ok=True)
+    im, suns, wet = paint()
+    Image.fromarray(im.a[:, :, :3], "RGB").save(os.path.join(review, "ground.png"))
+    for name, s in suns.items():
+        Image.fromarray((np.clip(s, 0, 1) * 255).astype(np.uint8), "L").save(os.path.join(review, f"sun_{name}.png"))
+    Image.fromarray((np.clip(wet, 0, 1) * 255).astype(np.uint8), "L").save(os.path.join(review, "wet.png"))
+    mock(im, review)
 
 
 def mock(im: Img, out: str) -> None:
@@ -753,10 +744,12 @@ def mock(im: Img, out: str) -> None:
     for _, nm, x, y in sorted(things):
         s, px_, py_ = PR.SPRITES[nm]
         w.blit(s, x - px_, y - py_)
-    sun = np.asarray(Image.open(os.path.join(ART, "sun_day.png")), np.float32)[..., None] / 255
+    sun = np.asarray(Image.open(os.path.join(out, "sun_day.png")), np.float32)[..., None] / 255
     lit = w.a[:, :, :3].astype(np.float32) * (np.array([0.62, 0.62, 0.78]) + np.array([0.48, 0.42, 0.20]) * sun)
     Image.fromarray(np.clip(lit, 0, 255).astype(np.uint8), "RGB").save(os.path.join(out, "map_day.png"))
 
 
 if __name__ == "__main__":
-    build(sys.argv[1] if len(sys.argv) > 1 else None)
+    if len(sys.argv) < 2:
+        sys.exit("usage: mappaint.py REVIEW_FOLDER   (the game's pictures are written by campuspaint.py)")
+    build(sys.argv[1])
