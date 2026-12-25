@@ -1,0 +1,416 @@
+class_name ViewPoses
+extends Node
+## Poses the world for pictures and view checks. Simulation and picture run together, so
+## particles, fades and doors are where they would really be. Not proof of anything about play.
+
+const LOCK := Vector2(41, 27) * 16.0
+
+var view: StageView
+var w: World
+
+
+func _init() -> void:
+	view = StageView.new()
+	add_child(view)
+
+
+func all() -> Dictionary:
+	return {"day_stage": day_stage, "night_stage": night_stage, "dawn_base": dawn_base, "corridor": corridor, "clinic": clinic, "cart": cart, "barricade": barricade,
+		"home": home, "yard": yard, "stalls": stalls, "push": push, "shove": shove, "tell": tell, "hurt": hurt, "throw": throw_can, "flicker": flicker,
+		"blackout": blackout, "bolt": bolt, "rest": rest, "roll": roll, "glass": glass, "base_day": base_day, "down": down, "dev": dev, "hidden": hidden, "doors": doors, "lock_day": lock_day, "lock_night": lock_night, "lock_dawn": lock_dawn}
+
+
+func pose(n: String) -> void:
+	view.camera_lock = Vector2.INF
+	view.dev_overlay = false
+	seed(7)
+	(all()[n] as Callable).call()
+
+
+# --------------------------------------------------------------------------
+func bind(world: World) -> void:
+	w = world
+	w.events.clear()
+	view.bind(w)
+
+
+func play(seconds: float, o: Orders = null, keep := "") -> void:
+	## Runs simulation and picture together, so particles and fades are where they would be.
+	if o == null:
+		o = Orders.new()
+	for i in int(seconds * 60.0):
+		w.tick(o)
+		o.clear_edges()
+		if keep != "":           # hold the crowd in one mode, looking at the speaker
+			for s in w.sick:
+				if s.group != "street" and s.delay <= 0.0 and s.mode != keep:
+					s.enter(keep)
+					s.notice = 0.0
+					s.goal = w.speaker().pos
+		var ev := w.events.duplicate()
+		w.events.clear()
+		if keep != "":
+			ev = ev.filter(func(e: Dictionary) -> bool: return e.e != "spotted" and e.get("kind", "") != "growl")
+		view.consume(ev, w)
+		view.frame(w, 1.0, Tune.DT)
+
+
+func place(b: Body, at: Vector2, face := Vector2.DOWN) -> void:
+	b.pos = at
+	b._prev = at
+	b.vel = Vector2.ZERO
+	b.face = face
+	b.drop_path()
+
+
+func ring_of_sick(at: Vector2, spots: Array, mode := "gather") -> void:
+	var i := 0
+	for s in w.sick:
+		if s.group == "street" or i >= spots.size():
+			continue
+		s.delay = 0.0
+		place(s, at + spots[i])
+		s.face = (at - s.pos).normalized()
+		s.home = s.pos
+		s.goal = at
+		s.mem = 12.0
+		s.heat = 20.0
+		s.ear = "song"
+		s.enter(mode)
+		i += 1
+
+
+func day_stage() -> void:
+	bind(Scenes.day(3, "a", 6.0))
+	place(w.player, Vector2(588, 578), Vector2.RIGHT)
+	Gear.toggle_song(w)
+	play(2.2)
+
+
+func home() -> void:
+	## Two came back; no desk lamp, only the lantern.
+	bind(Scenes.night(5, "a", true, 70.0))
+	w.phase_t = 200.0
+	place(w.mates.you, w.anchor("seat_you"))
+	w.mates.you.enter("seat")
+	place(w.player, Vector2(150, 190), Vector2.RIGHT)
+	play(2.6)
+
+
+func yard() -> void:
+	## The same windows from outside.
+	home()
+	place(w.player, Vector2(190, 322), Vector2.UP)
+	play(1.4)
+
+
+func stalls() -> void:
+	## Behind the counters and under the roofs, where somebody could get lost.
+	bind(Scenes.day(3, "a", 1.0))
+	view.camera_lock = LOCK
+	place(w.player, Vector2(560, 384), Vector2.RIGHT)
+	place(w.mates.you, Vector2(596, 378), Vector2.LEFT)
+	w.mates.you.enter("follow")
+	play(1.2)
+
+
+func push() -> void:
+	## The speaker, almost at the socket in front of the stage.
+	bind(Scenes.day(3, "a", 1.0))
+	var sp := w.speaker()
+	sp.pos = w.anchor("socket_a") + Vector2(66, 6)
+	sp._prev = sp.pos
+	sp.socket = ""
+	place(w.player, sp.pos + Vector2(15, 0), Vector2.LEFT)
+	Gear.grab(w, w.player, sp)
+	var o := Orders.new()
+	o.move = Vector2.LEFT
+	o.use = true
+	play(0.7, o)
+
+
+func _yard_fight() -> void:
+	bind(Scenes.night(3, "a", false, 30.0))
+	w.rain = 0.8
+	w.phase_t = 300.0
+	place(w.player, Vector2(604, 640), Vector2.RIGHT)
+	ring_of_sick(w.player.pos, [Vector2(21, 2), Vector2(19, 14), Vector2(-60, -26), Vector2(-92, 20)], "chase")
+	for s in w.sick:
+		s.seen = w.player.pos
+
+
+func shove() -> void:
+	_yard_fight()
+	play(0.2)
+	var o := Orders.new()
+	o.shove = true
+	o.aim = w.player.pos + Vector2(40, 8)
+	o.has_aim = true
+	play(0.17, o)
+
+
+func tell() -> void:
+	## One of them is about to jump.
+	_yard_fight()
+	for s in w.sick:
+		if s.pos.distance_to(w.player.pos) < 30.0:
+			s.enter("windup")
+	play(0.3)
+
+
+func hurt() -> void:
+	_yard_fight()
+	Act.hurt(w, w.player.pos + Vector2(20, 4))
+	play(0.10)
+
+
+func throw_can() -> void:
+	_yard_fight()
+	place(w.player, Vector2(560, 610), Vector2.RIGHT)
+	for t: Thing in w.things.values():
+		if t.kind == "can" and w.player.hands.is_empty():
+			Act.take(w, t)
+	var o := Orders.new()
+	o.throw = true
+	o.aim = w.player.pos + Vector2(150, -20)
+	o.has_aim = true
+	play(0.36, o)
+
+
+func flicker() -> void:
+	bind(Scenes.day(3, "a", 1.0))
+	place(w.player, Vector2(620, 600), Vector2.UP)
+	w.flags.tested = true
+	w.flags.place = "a"
+	Story._start_siren(w)
+	play(4.75)
+
+
+func blackout() -> void:
+	flicker()
+	play(2.2)
+
+
+func bolt() -> void:
+	night_stage()
+	view._light._next_bolt = 0.0
+	play(0.05, null, "gather")
+
+
+func rest() -> void:
+	bind(Scenes.night(5, "a", true, 70.0))
+	w.phase_t = 200.0
+	for id: String in ["you", "man"]:
+		place(w.mates[id], w.anchor("seat_" + id))
+		w.mates[id].post = w.mates[id].pos
+		w.mates[id].enter("seat")
+	for k: String in ["base_e", "base_s"]:
+		w.doors[k].open = false
+		w.doors[k].slide = 0.0
+	for s in w.sick:
+		if s.group != "street":
+			place(s, Vector2(700, 600))
+			s.enter("idle")
+	w.settle()
+	place(w.player, w.anchor("bedroll") + Vector2(6, 12), Vector2.UP)
+	Story.rest(w)
+	play(2.0)
+
+
+func roll() -> void:
+	bind(Scenes.dawn(3, ["cen", "you", "man"], "a"))
+	place(w.player, Vector2(196, 96), Vector2.DOWN)
+	play(1.0)
+	Story.start_roll(w)
+	play(2.9)
+
+
+func glass() -> void:
+	## The desk lamp is lit: whoever is outside shows as a shape on the panes.
+	barricade()
+	place(w.player, Vector2(200, 200), Vector2.DOWN)
+	var i := 0
+	for s in w.sick:
+		if s.group != "street" and s.delay <= 0.0 and s.mode != "bang":
+			place(s, Vector2(100 + i * 34, 296 + (i % 3) * 7), Vector2.UP)
+			s.enter("idle")
+			i += 1
+	play(1.0)
+
+
+func base_day() -> void:
+	bind(Scenes.day(3, "a", 1.0))
+	place(w.player, Vector2(196, 210), Vector2.UP)
+	play(1.0)
+
+
+func down() -> void:
+	_yard_fight()
+	w.player.hp = 1
+	Act.hurt(w, w.player.pos + Vector2(20, 4))
+	play(1.4)
+
+
+func dev() -> void:
+	corridor()
+	view.dev_overlay = true
+	w.noise(w.player.pos, 6.0, "run", "player")
+	play(0.2)
+
+
+func hidden() -> void:
+	## Behind the stage backdrop with company.
+	bind(Scenes.night(3, "a", false, 30.0))
+	view.camera_lock = LOCK
+	place(w.player, Vector2(620, 432), Vector2.RIGHT)
+	place(w.mates.you, Vector2(590, 428), Vector2.RIGHT)
+	w.mates.you.enter("follow")
+	place(w.mates.cen, Vector2(700, 380), Vector2.LEFT)
+	w.mates.cen.enter("follow")
+	play(1.0)
+
+
+func doors() -> void:
+	bind(Scenes.day(3, "a", 1.0))
+	view.camera_lock = Vector2(270, 330)
+	w.doors.base_s.open = true
+	w.doors.coop_s.hp = 30.0
+	w.doors.coop_n.broken = true
+	place(w.player, Vector2(168, 262), Vector2.DOWN)
+	play(1.0)
+
+
+func lock_day() -> void:
+	bind(Scenes.day(3, "a", 6.0))
+	view.camera_lock = LOCK
+	place(w.player, Vector2(588, 578), Vector2.RIGHT)
+	Gear.toggle_song(w)
+	play(2.2)
+
+
+func night_stage() -> void:
+	bind(Scenes.night(3, "a", false, 60.0))
+	w.phase_t = 250.0
+	place(w.player, Vector2(600, 672), Vector2.UP)
+	ring_of_sick(w.speaker().pos, [Vector2(-52, 26), Vector2(-26, 44), Vector2(6, 38), Vector2(36, 50), Vector2(62, 22), Vector2(-88, 50), Vector2(94, 48), Vector2(18, 72), Vector2(-120, 24), Vector2(128, 14)])
+	w.speaker().song = 14.0
+	w.battery_at("speaker").charge = 30.0
+	Gear.toggle_song(w)
+	var o := Orders.new()
+	o.sneak = true
+	play(2.4, o, "gather")
+
+
+func lock_night() -> void:
+	night_stage()
+	view.camera_lock = LOCK
+	play(0.5, null, "gather")
+
+
+func lock_dawn() -> void:
+	bind(Scenes.dawn(3, ["you", "man"], "a"))
+	view.camera_lock = LOCK
+	place(w.mates.cen, w.anchor("cen_hide_a"))
+	place(w.player, Vector2(560, 588), Vector2.RIGHT)
+	w.phase_t = 90.0
+	play(3.0)
+
+
+func dawn_base() -> void:
+	bind(Scenes.dawn(3, ["you", "man"], "a"))
+	place(w.player, Vector2(196, 96), Vector2.DOWN)
+	w.phase_t = 60.0
+	play(2.5)
+
+
+func corridor() -> void:
+	bind(Scenes.night(5, "a", false, 40.0))
+	place(w.player, Vector2(770, 206), Vector2.RIGHT)
+	var spots := [Vector2(956, 170), Vector2(960, 186), Vector2(952, 200), Vector2(900, 190), Vector2(862, 168)]
+	var i := 0
+	for s in w.sick:
+		if s.group != "street" and i < spots.size():
+			s.delay = 0.0
+			place(s, spots[i], Vector2.RIGHT)
+			s.home = s.pos
+			s.enter("bang" if i < 3 else "idle")
+			s.door = "clinic_w" if i < 3 else ""
+			s.calm_post = "clinic_w" if i < 3 else ""
+			s.wait = 9.0
+			i += 1
+	play(1.6)
+
+
+func clinic() -> void:
+	bind(Scenes.night(5, "a", false, 12.0))
+	var b: Thing = w.things.battery_spare
+	b.at = "clinic"
+	b.charge = 20.0
+	w.flags.clinic_lamp = true
+	place(w.player, Vector2(1150, 176), Vector2.LEFT)
+	play(1.6)
+
+
+func cart() -> void:
+	bind(Scenes.night(5, "a", false, 70.0))
+	w.phase_t = 200.0
+	var c := w.cart()
+	c.pos = Vector2(738, 272)
+	c._prev = c.pos
+	c.head = PI
+	c._prev_head = PI
+	c.rider = "man"
+	w.mates.man.enter("ride")
+	place(w.mates.you, Vector2(770, 296), Vector2.LEFT)
+	w.mates.you.enter("follow")
+	place(w.player, c.pos + Vector2(19, 0), Vector2.LEFT)
+	w.player.grab = "cart"
+	var i := 0
+	for s in w.sick:
+		if s.group != "street" and s.delay <= 0.0:
+			place(s, [Vector2(436, 196), Vector2(820, 190), Vector2(420, 420), Vector2(880, 200)][i % 4] + Vector2((i / 4) * 26, (i % 3) * 9), Vector2.LEFT)
+			s.home = s.pos
+			s.enter("idle")
+			i += 1
+	var o := Orders.new()
+	o.move = Vector2(-1, 0)
+	o.use = true
+	play(1.3, o)
+
+
+func barricade() -> void:
+	bind(Scenes.night(5, "a", true, 70.0))
+	w.phase_t = 200.0
+	var b: Thing = w.things.battery_spare
+	b.at = "strip"
+	b.charge = 20.0
+	w.flags.base_lamp = true
+	for id: String in ["you", "man"]:
+		place(w.mates[id], w.anchor("seat_" + id))
+		w.mates[id].post = w.mates[id].pos
+		w.mates[id].enter("seat")
+	var t: Thing = w.things.table_3
+	var d: Door = w.doors.base_e
+	d.open = false
+	d.slide = 0.0
+	d.hp = 44.0
+	t.pos = d._mid + Vector2(-11.6, 0)
+	t._prev = t.pos
+	t.v = 1
+	t.wedge = "base_e"
+	w.settle()
+	place(w.player, Vector2(300, 190), Vector2.RIGHT)
+	var spots := [Vector2(360, 170), Vector2(362, 188), Vector2(358, 202), Vector2(420, 180)]
+	var i := 0
+	for s in w.sick:
+		if s.group != "street" and i < spots.size():
+			s.delay = 0.0
+			place(s, spots[i], Vector2.LEFT)
+			s.home = s.pos
+			s.heat = 12.0
+			s.mem = 9.0
+			s.goal = Vector2(300, 190)
+			s.enter("bang")
+			s.door = "base_e"
+			i += 1
+	play(1.6)

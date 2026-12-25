@@ -23,6 +23,15 @@ static func step(w: World, o: Orders) -> void:
 			_dawn(w)
 
 
+static func calm(w: World) -> bool:
+	## Nothing can happen to anyone here, so a player who stands still may let time run fast:
+	## the wait before the siren and the calling of names.
+	var p := w.player
+	if p.hp <= 0 or p.grab != "" or p.busy != "" or p.vel.length() > 6.0:
+		return false
+	return (w.phase == "day" and w.is_set("closing")) or (w.phase == "dawn" and w.is_set("rolling"))
+
+
 static func _once(w: World, key: String) -> bool:
 	if w.flags.get("once_" + key, false):
 		return false

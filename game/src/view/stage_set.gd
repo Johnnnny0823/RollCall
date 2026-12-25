@@ -1,0 +1,788 @@
+class_name StageSet
+extends RefCounted
+## Everything on the stage that is not a person: furniture, doors, awnings, trees, the
+## speaker, cart, tables and loose items, plus the outline around the current target.
+
+const BULB := Color(1.0, 0.86, 0.52)
+## Dressing the map file leaves to the picture. None of it stands where anyone can walk.
+const EXTRAS := [["fan0", 484, 380], ["poster0", 462, 380], ["poster0", 830, 380], ["fan0", 848, 380]]
+## [sprite, x, bottom of the sign, foot of the wall it hangs on]
+const SIGNS := [["sign_base", 168, 246, 272], ["sign_clinic", 1144, 246, 272], ["sign_booth", 704, 118, 144], ["sign_coop", 104, 502, 528], ["sign_exit", 736, 131, 143]]
+## Where the chair stands that nobody came back to.
+const LEFT_BEHIND := Vector2(718, 513)
+## The lantern on the classroom floor, between the chairs.
+const LANTERN := Vector2(208, 168)
+const WIDTHS := {"speaker": 26, "cart": 34, "table": 38, "battery": 17, "kit": 16, "crate": 30, "can": 9}
+const HEIGHTS := {"speaker": 38.0, "cart": 18.0, "table": 24.0, "crate": 20.0}
+
+
+class Piece:
+	## A movable thing with its contact patch, reflection and thrown shadows.
+	var node: Sprite2D
+	var mirror: Sprite2D
+	var spot: Sprite2D
+	var casts: Array[Sprite2D] = []
+	var skin := ""
+	var load: Sprite2D       ## what lies on the cart
+	var hop := 0.0           ## landing bounce, seconds left
+	var drawn := []          ## everything the picture was last built from
+	var tall := 10.0
+
+
+class Leaf:
+	var door: Door
+	var parts: Array[Sprite2D] = []
+	var marks: Array[Sprite2D] = []
+	var wreck: Sprite2D
+	var lintel: Sprite2D
+	var sign: Sprite2D       ## the room's name plate hangs on the lintel
+	var full := ""
+	var size := Vector2.ZERO
+	var drawn := []
+	var drop := 0.0          ## the leaf reaches the foot of the wall, a little below where it sorts
+
+
+class Roof:
+	var node: Sprite2D
+	var area: Rect2
+	var base := Vector2.ZERO
+	var sway := 0.0
+	var clear := 1.0
+
+
+var art: StageArt
+var light: StageLight
+var campus: Campus
+var speaker_at := Vector2.ZERO
+var pieces := {}
+var leaves := {}
+var mat_prop: ShaderMaterial
+var mat_cap: ShaderMaterial
+var mat_thing: ShaderMaterial
+var mat_mover: ShaderMaterial
+var mat_mirror: ShaderMaterial
+var mat_shade: ShaderMaterial
+var mat_spot: ShaderMaterial
+var mat_spot_mover: ShaderMaterial
+var mat_led: ShaderMaterial
+var mat_led_mover: ShaderMaterial
+
+var _flat: Node2D
+var _wet: Node2D
+var _stage: Node2D
+var _over: Node2D
+var _roofs: Array[Roof] = []
+var _awnings: Array[Roof] = []
+var _props := {}                  ## id or name -> Sprite2D, for outlines and animation
+var _tall: Array = []             ## [sprite, foot] of props that throw a readable shadow
+var _covers: Array[Sprite2D] = [] ## furniture big enough to hide somebody
+var _bulbs: Array[Sprite2D] = []
+var _fans: Array[Sprite2D] = []
+var _posters: Array[Sprite2D] = []
+var _seats := {}
+var _phones := {}
+var _names := {}
+var _ticks := {}
+var _led: Array[Sprite2D] = []
+var _prop_casts: Array[Sprite2D] = []
+var _cast_key := ""
+var lamps := 0                    ## changes whenever thrown shadows have to move
+var _edge: Sprite2D
+var _board: Sprite2D
+var _facing := "d"
+var _t := 0.0
+var _tick := 0
+
+
+func _init(a: StageArt, l: StageLight, c: Campus, layers: Dictionary) -> void:
+	art = a
+	light = l
+	campus = c
+	_flat = layers.flat
+	_wet = layers.wet
+	_stage = layers.stage
+	_over = layers.over
+	var lit := ["light_face", "light_floor", "sun", "sun_color", "sun_dir"]
+	mat_prop = light.feed(material("body", {"sun_mode": 0}), lit)
+	mat_cap = light.feed(material("cap", {}), ["light_floor", "sun", "sun_color"])
+	mat_thing = light.feed(material("body", {"sun_mode": 1}), lit)
+	mat_mover = light.feed(material("body_mover", {"sun_mode": 1}), lit)
+	mat_mirror = light.feed(material("mirror", {}), ["light_face", "wet", "clock", "film", "pool", "water"])
+	mat_shade = material("shade", {})
+	mat_spot = material("contact", {})
+	mat_spot_mover = material("contact", {"mark": 0.5})
+	mat_led = material("led", {})
+	mat_led_mover = material("led", {"mark": 0.5})
+	_furnish()
+	_doors()
+	_base_room()
+	for i in 16:
+		_led.append(_dot(_stage, Color.BLACK, mat_led))
+	_edge = Sprite2D.new()
+	_edge.centered = false
+	_edge.region_enabled = true
+	_edge.material = material("edge", {})
+	_edge.visible = false
+	_stage.add_child(_edge)
+	_board = Sprite2D.new()
+	_board.centered = false
+	_board.texture = _frame_texture(178, 28)
+	_board.position = Vector2(95, 17)
+	_board.visible = false
+	_flat.add_child(_board)
+
+
+static func material(n: String, values: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/%s.gdshader" % n)
+	for k: String in values:
+		m.set_shader_parameter(k, values[k])
+	return m
+
+
+static func _frame_texture(w: int, h: int) -> ImageTexture:
+	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	im.fill(Color(1.0, 0.95, 0.72))
+	im.fill_rect(Rect2i(1, 1, w - 2, h - 2), Color(0, 0, 0, 0))
+	return ImageTexture.create_from_image(im)
+
+
+func _put(n: String, at: Vector2, parent: Node, m: Material) -> Sprite2D:
+	var s := Sprite2D.new()
+	art.dress(s, n)
+	s.position = at
+	s.material = m
+	parent.add_child(s)
+	return s
+
+
+func _reflect(n: String, at: Vector2) -> Sprite2D:
+	var s := _put(n, at, _wet, mat_mirror)
+	s.scale.y = -1.0
+	return s
+
+
+func _dot(parent: Node, c: Color, m: Material) -> Sprite2D:
+	## Two by two texels of plain light.
+	var s := Sprite2D.new()
+	s.texture = art.white
+	s.centered = false
+	s.scale = Vector2(2, 2)
+	s.modulate = c
+	s.material = m
+	parent.add_child(s)
+	return s
+
+
+func spot(at: Vector2, w: int, h: int, strength := 0.34) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = art.oval(w, h, strength)
+	s.centered = false
+	s.offset = Vector2(-w / 2, -h / 2)
+	s.position = at
+	s.material = mat_spot
+	_flat.add_child(s)
+	return s
+
+
+# --------------------------------------------------------------------------
+# Fixed parts
+# --------------------------------------------------------------------------
+func _furnish() -> void:
+	for p: Dictionary in campus.data.props:
+		var n: String = p.s
+		if not Art.props.has(n):
+			n += str(int(p.get("v", 0)))
+		var at := Vector2(p.x, p.y)
+		var s := _put(n, at, _stage, mat_prop)
+		if p.bw > 0 and p.bw < 90 and n != "clinic_bed":
+			spot(at + Vector2(0, -2), int(p.bw) + 8, 7, 0.30)
+		if campus.roof[campus.cell_index(at + Vector2(0, 6))] == 0:
+			_reflect(n, at)
+		_props[p.get("id", n)] = s
+		var wide: float = (art.bit(n).rect as Rect2).size.x
+		if p.bw > 0 and wide <= 54.0 and (p.tall or n in ["mic_stand", "drum_kit", "amp", "lectern", "bins"]):
+			_tall.append([s, at])
+		if wide >= 14.0 and (art.bit(n).rect as Rect2).size.y >= 20.0:
+			_covers.append(s)
+		if p.s == "banyan" or p.s == "flame_tree":
+			_roofs.append(_roof(p.s + "_top", at, 1.2))
+	for q: Array in campus.data.awnings:
+		var at := Vector2(q[0], q[1])
+		var r := _roof("awning_bake" if int(q[2]) else "awning", at, 0.0)
+		_roofs.append(r)
+		_awnings.append(r)
+		for i in 6:
+			_bulbs.append(_dot(_over, BULB, mat_led))
+			_bulbs.back().position = at + Vector2(-29 + i * 11, -25 + (i % 2))
+	for e: Array in EXTRAS:
+		var at := Vector2(e[1], e[2])
+		var s := _put(e[0], at, _stage, mat_prop)
+		spot(at + Vector2(0, -1), 16, 5, 0.30)
+		(_fans if (e[0] as String).begins_with("fan") else _posters).append(s)
+	for q: Array in SIGNS:
+		var s := _put(q[0], Vector2(q[1], q[3] + 0.2), _stage, mat_prop)
+		s.offset.y += q[2] - q[3]
+		_props[q[0]] = s
+	_props["sign_queue"] = _put("sign_queue", Vector2(656, 383), _over, mat_prop)
+	_props["sign_queue"].offset.y -= 14.0
+
+
+func _roof(n: String, at: Vector2, sway: float) -> Roof:
+	var r := Roof.new()
+	r.node = _put(n, at, _over, mat_prop)
+	r.base = at
+	r.sway = sway
+	r.area = Rect2(at + r.node.offset, r.node.region_rect.size).grow(-5.0)
+	return r
+
+
+func _doors() -> void:
+	for def: Dictionary in campus.doors:
+		var l := Leaf.new()
+		var r := Rect2(def.rect[0], def.rect[1], def.rect[2], def.rect[3])
+		var h: bool = def.axis == "h"
+		l.full = "door_%s_%s" % [def.kind, "h" if h else "v"]
+		if h and int(def.size) == 2:
+			l.full += "2"
+		l.size = (art.bit(l.full).rect as Rect2).size
+		var foot := Vector2(r.get_center().x, r.end.y)
+		if h:
+			l.drop = (int(def.y) + 3) * 16.0 - r.end.y
+		for i in 2 if h and def.kind != "shutter" else 1:
+			l.parts.append(_put(l.full, foot, _stage, mat_prop))
+			l.marks.append(_put(l.full + "_crack1", foot, _stage, mat_prop))
+		l.wreck = _put(l.full + "_broken", foot, _stage, mat_prop)
+		l.wreck.visible = false
+		l.wreck.offset.y += l.drop
+		if h:
+			# the wall top carries on above the opening; it sorts with the wall's own foot
+			var y := (int(def.y) + 3) * 16.0
+			l.lintel = _put("lintel_h%d" % int(def.size), Vector2(foot.x, y), _stage, mat_cap)
+			l.lintel.offset.y -= 32.0
+			l.lintel.set_instance_shader_parameter("beside", int(def.size) * 8.0 + 5.0)
+			l.sign = _props.get({"base_s": "sign_base", "clinic_s": "sign_clinic", "booth": "sign_booth", "coop_s": "sign_coop"}.get(def.id, ""))
+		leaves[def.id] = l
+
+
+func _base_room() -> void:
+	var where := {"cooker": "cooker0", "base_lamp": "lamp0", "socket_base": "strip", "bedroll": "bedroll", "clinic_lamp": "lamp0", "socket_clinic": "strip"}
+	for k: String in where:
+		var at := campus.anchors[k] as Vector2
+		var n: String = where[k]
+		_props[k] = _put(n, at, _stage, mat_prop)
+		spot(at + Vector2(0, -1), 40 if n == "bedroll" else 20, 6, 0.30)
+	_props["intercom"] = _put("intercom", Vector2(80, 47), _stage, mat_prop)
+	_props["intercom"].offset.y -= 7.0
+	var food := (campus.anchors.breakfast as Vector2) + Vector2(0, 2)
+	_props["tray"] = _put("bread_tray", food + Vector2(-13, 0), _stage, mat_prop)
+	_props["breakfast"] = _put("bread_bag", food + Vector2(11, 1), _stage, mat_prop)
+	_props["supplies"] = _put("bread_crate", campus.anchors.coop_supplies, _stage, mat_prop)
+	for id: String in ["player", "cen", "you", "man"]:
+		var at := campus.anchors["seat_" + id] as Vector2
+		_seats[id] = _put("chair_u", at, _stage, mat_prop)
+		spot(at + Vector2(0, -1), 22, 7, 0.30)
+		if id != "player":
+			_phones[id] = _put("phone0", at, _stage, mat_prop)
+	_props["lantern"] = _put("lantern0", LANTERN, _stage, mat_prop)
+	spot(LANTERN + Vector2(0, -1), 14, 5, 0.34)
+	_props["left_chair"] = _put("chair_u", LEFT_BEHIND, _stage, mat_prop)
+	_props["left_phone"] = _put("phone0", LEFT_BEHIND, _stage, mat_prop)
+	_props["left_bag"] = _put("bread_bag", LEFT_BEHIND + Vector2(19, 1), _stage, mat_prop)
+	_props["left_spot"] = spot(LEFT_BEHIND + Vector2(6, -1), 40, 7, 0.30)
+	for k: String in ["socket_clinic", "socket_base"]:
+		_props["power_" + k] = _put("battery", campus.anchors[k] + Vector2(-17, 1), _stage, mat_prop)
+	var font := chalk_font()
+	var i := 0
+	for id: String in ["cen", "you", "man"]:
+		var l := Label.new()
+		l.add_theme_font_override("font", font)
+		l.add_theme_font_size_override("font_size", 12)
+		l.add_theme_color_override("font_color", Color(0.80, 0.86, 0.76))
+		l.position = Vector2(112 + i * 50, 23)
+		_flat.add_child(l)
+		_names[id] = l
+		var t := Sprite2D.new()
+		t.texture = _chalk_tick()
+		t.centered = false
+		t.position = Vector2(138 + i * 50, 25)
+		_flat.add_child(t)
+		_ticks[id] = t
+		i += 1
+
+
+static func chalk_font() -> Font:
+	var f := (load("res://assets/fonts/Cubic11.ttf") as FontFile).duplicate() as FontFile
+	f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+	f.hinting = TextServer.HINTING_NONE
+	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	return f
+
+
+static func _chalk_tick() -> ImageTexture:
+	var im := Image.create(11, 10, false, Image.FORMAT_RGBA8)
+	for p: Vector2i in [Vector2i(0, 5), Vector2i(1, 6), Vector2i(2, 7), Vector2i(3, 8), Vector2i(4, 7), Vector2i(5, 6), Vector2i(6, 4), Vector2i(7, 3), Vector2i(8, 2), Vector2i(9, 0)]:
+		im.set_pixelv(p, Color(0.98, 0.72, 0.62))
+		im.set_pixelv(p + Vector2i(0, 1), Color(0.98, 0.72, 0.62, 0.7))
+	return ImageTexture.create_from_image(im)
+
+
+# --------------------------------------------------------------------------
+# Every frame
+# --------------------------------------------------------------------------
+func reset(w: World) -> void:
+	for id: String in pieces.keys():
+		_drop(id)
+	for k: String in leaves:
+		(leaves[k] as Leaf).door = w.doors[k]
+	for id: String in _names:
+		_names[id].text = (w.mates[id] as Mate).title
+	for r in _roofs:
+		r.clear = 1.0
+	for l: Leaf in leaves.values():
+		l.drawn = []
+	_facing = "d"
+	_cast_key = ""
+
+
+func frame(w: World, alpha: float, dt: float, seen: Rect2) -> void:
+	_t += dt
+	_prop_shadows(w)
+	_show_doors()
+	_show_things(w, alpha, dt, seen)
+	_show_roofs(w, dt)
+	_tick += 1
+	if _tick % 4 == 0 or dt <= 0.0:
+		_show_room(w)
+	_show_led(w)
+	var bright := clampf(light.dusk * light.mains, 0.0, 1.0)
+	for i in _bulbs.size():
+		_bulbs[i].modulate = Color(0.45, 0.38, 0.34).lerp(BULB, bright * (0.85 + 0.15 * sin(i * 2.4 + _t * 3.0)))
+	var blowing := w.mains and light.mains > 0.3
+	for i in _fans.size():
+		art.dress(_fans[i], "fan%d" % (int(_t * 14.0 + i) % 3 if blowing else 0))
+	for i in _posters.size():
+		var gust := sin(_t * 1.3 + i * 2.0) + sin(_t * 3.7 + i)
+		art.dress(_posters[i], "poster%d" % clampi(int(gust + 1.0), 0, 2))
+
+
+func _show_doors() -> void:
+	for k: String in leaves:
+		var l: Leaf = leaves[k]
+		var d := l.door
+		var jolt := Vector2.ZERO
+		if d._shake > 0.02:
+			jolt = Vector2(sin(_t * 71.0), sin(_t * 53.0 + 1.0)) * d._shake * 1.7
+		var now := [d.slide, d.hp, d.broken, jolt]
+		if now == l.drawn:
+			continue
+		l.drawn = now
+		var foot := Vector2(d._rect.get_center().x, d._rect.end.y)
+		l.wreck.visible = d.broken
+		var hurt := d.hp / d._hp_max
+		var crack := "" if hurt > 0.5 else ("_crack1" if hurt > 0.2 else "_crack2")
+		for i in l.parts.size():
+			var s := l.parts[i]
+			var m := l.marks[i]
+			s.visible = not d.broken
+			m.visible = not d.broken and crack != ""
+			if d.broken:
+				continue
+			var part: Rect2
+			var at: Vector2
+			if l.parts.size() == 2:       # two panels slide apart into the wall
+				var half := l.size.x * 0.5
+				var show := maxf(3.0, roundf(half * (1.0 - d.slide)))
+				part = Rect2(half - show if i == 0 else half, 0, show, l.size.y)
+				at = Vector2(-half if i == 0 else half - show, -l.size.y)
+			else:                         # one panel rolls up, or slides away north
+				var show := maxf(4.0, roundf(l.size.y * (1.0 - d.slide)))
+				part = Rect2(0, l.size.y - show, l.size.x, show)
+				at = Vector2(-l.size.x * 0.5, -l.size.y)
+			at.y += l.drop
+			art.crop(s, l.full, part, (at + jolt).round())
+			if m.visible:
+				art.crop(m, l.full + crack, part, (at + jolt).round())
+			m.position = foot + Vector2(0, 0.1)
+
+
+func _show_things(w: World, alpha: float, dt: float, seen: Rect2) -> void:
+	for id: String in pieces.keys():
+		if not w.things.has(id):
+			_drop(id)
+	var p := w.player
+	var me := p._prev.lerp(p.pos, alpha)
+	for id: String in w.things:
+		var th: Thing = w.things[id]
+		var q: Piece = pieces.get(id)
+		if q == null:
+			q = _piece(th)
+			pieces[id] = q
+		if th.at != "":
+			_hide(q)
+			continue
+		var held := p.grab == id
+		var at := th._prev.lerp(th.pos, alpha)
+		at = me.round() + (at - me).round() if held else at.round()
+		var lift := 0.0
+		if th._fly_t >= 0.0:
+			var k := clampf((th._fly_t + alpha * Tune.DT) / th._fly_len, 0.0, 1.0)
+			at = th._fly_from.lerp(th._fly_to, k).round()
+			lift = 10.0 * (1.0 - k) + sin(k * PI) * (12.0 + 26.0 * th._fly_len)
+			q.hop = 0.42
+		elif q.hop > 0.0:
+			q.hop = maxf(0.0, q.hop - dt)
+			lift = absf(sin((0.42 - q.hop) / 0.42 * PI * 2.5)) * 7.0 * (q.hop / 0.42)
+		var skin := _skin(w, th, held)
+		var now := [at, lift, held, skin, _facing, seen.has_point(at), lamps, th.cargo, light.env.film > 0.0]
+		if now == q.drawn:
+			continue
+		q.drawn = now
+		q.node.visible = seen.has_point(at)
+		_wear(q, skin)
+		var foot := at + _rest(th)
+		var m := mat_mover if held else mat_thing
+		if q.node.material != m:
+			q.node.material = m
+			q.spot.material = mat_spot_mover if held else mat_spot
+		var pivot: Vector2 = art.bit(q.skin).pivot
+		q.node.flip_h = th.kind == "speaker" and _facing == "l"
+		if q.node.flip_h:
+			pivot.x = q.node.region_rect.size.x - pivot.x
+		q.node.position = foot
+		q.node.offset = -pivot - Vector2(0, roundf(lift))
+		# the cart turns about the middle of its deck; its wheels touch down lower in the picture
+		var under := 6.0 + 6.0 * absf(sin(th.head)) if th.kind == "cart" else 0.0
+		q.spot.visible = q.node.visible
+		q.spot.position = foot + Vector2(0, under - 2.0)
+		q.mirror.visible = q.node.visible and light.env.film > 0.0
+		q.mirror.position = foot + Vector2(0, roundf(under) * 2.0)
+		q.mirror.offset = q.node.offset
+		q.mirror.flip_h = q.node.flip_h
+		if q.load != null:
+			var box: Thing = w.things.get(th.cargo)
+			q.load.visible = box != null
+			if box != null:
+				art.dress(q.load, "bread_crate" if box.kind == "crate" else box.kind)
+				q.load.offset.y -= 3.0
+				q.load.material = m
+		throw_shadows(q.casts, q.node, foot, q.tall, th.kind == "speaker")
+
+
+static func _rest(th: Thing) -> Vector2:
+	match th.kind:
+		"speaker":
+			return Vector2(0, 4)
+		"table":
+			return Vector2(0, 7 if th.v == 0 else 15)
+	return Vector2.ZERO
+
+
+func _skin(w: World, th: Thing, held: bool) -> String:
+	match th.kind:
+		"table":
+			return "table_h" if th.v == 0 else "table_v"
+		"cart":
+			return "cart%d" % posmod(roundi(th.head / (TAU / 16.0)), 16)
+		"speaker":
+			if held:
+				var o := w.player.grab_off
+				if absf(o.x) > absf(o.y) * 1.2:
+					_facing = "r" if o.x > 0.0 else "l"
+				elif absf(o.y) > absf(o.x) * 1.2:
+					_facing = "u" if o.y < 0.0 else "d"
+			elif th.socket != "" or th.playing:
+				_facing = "d"
+			return "speaker_" + ("r" if _facing == "l" else _facing)
+		"crate":
+			return "bread_crate"
+	return th.kind
+
+
+func _piece(th: Thing) -> Piece:
+	var q := Piece.new()
+	q.node = _put("can", th.pos, _stage, mat_thing)
+	q.mirror = _reflect("can", th.pos)
+	q.spot = spot(th.pos, WIDTHS.get(th.kind, 9), 9 if HEIGHTS.has(th.kind) else 5, 0.36)
+	q.tall = HEIGHTS.get(th.kind, 10.0)
+	if th.kind == "cart":
+		q.load = _put("battery", Vector2.ZERO, q.node, mat_thing)
+	for i in 2:
+		q.casts.append(shadow_sprite())
+	return q
+
+
+func _wear(q: Piece, skin: String) -> void:
+	if q.skin == skin:
+		return
+	q.skin = skin
+	art.dress(q.node, skin)
+	art.dress(q.mirror, skin)
+
+
+func _hide(q: Piece) -> void:
+	if q.drawn.is_empty() and not q.node.visible:
+		return
+	q.drawn = []
+	q.node.visible = false
+	q.mirror.visible = false
+	q.spot.visible = false
+	for c in q.casts:
+		c.visible = false
+
+
+func _drop(id: String) -> void:
+	var q: Piece = pieces[id]
+	q.node.queue_free()
+	q.mirror.queue_free()
+	q.spot.queue_free()
+	for c in q.casts:
+		c.queue_free()
+	pieces.erase(id)
+
+
+# --------------------------------------------------------------------------
+# Shadows
+# --------------------------------------------------------------------------
+func shadow_sprite() -> Sprite2D:
+	var s := Sprite2D.new()
+	s.centered = false
+	s.material = mat_shade
+	s.visible = false
+	light.shade.add_child(s)
+	return s
+
+
+func throw_shadows(casts: Array[Sprite2D], from: Sprite2D, foot: Vector2, tall: float, skip_speaker := false, strength := 1.0) -> void:
+	## Lays flattened copies of a sprite on the floor: away from the sun, or at night away
+	## from the speaker and from the lamp in the room.
+	casts[0].visible = false
+	casts[1].visible = false
+	if not from.visible or strength <= 0.02:
+		return
+	if light.night < 0.5:
+		_lay(casts[0], from, Transform2D(Vector2(1, 0), -(light.env.sun_dir as Vector2), foot), Color(1, 0, 0, strength), tall)
+	elif light.speaker_power > 0.02 and not skip_speaker:
+		_from_lamp(casts[0], from, foot, speaker_at, 236.0, Color(1, 0, 0, strength), tall)
+	if light.room_power > 0.02:
+		_from_lamp(casts[1], from, foot, light.room_at, 230.0, Color(0, 1, 0, strength), tall)
+
+
+func _from_lamp(s: Sprite2D, from: Sprite2D, foot: Vector2, lamp: Vector2, radius: float, c: Color, tall: float) -> void:
+	var d := foot - lamp
+	var l := d.length()
+	if l > radius or l < 5.0:
+		return
+	var n := d / l
+	var far := clampf(1.05 + l / 54.0, 1.05, 2.9)
+	_lay(s, from, Transform2D(Vector2(n.y, -n.x), -n * far, foot), c, tall)
+
+
+func _lay(s: Sprite2D, from: Sprite2D, form: Transform2D, c: Color, tall: float) -> void:
+	s.visible = true
+	s.texture = from.texture
+	s.region_enabled = from.region_enabled
+	if from.region_enabled:
+		s.region_rect = from.region_rect
+	else:
+		s.hframes = from.hframes
+		s.vframes = from.vframes
+		s.frame = from.frame
+	s.flip_h = from.flip_h
+	s.offset = from.offset
+	s.transform = form
+	s.set_instance_shader_parameter("cast", c)
+	s.set_instance_shader_parameter("tall", tall)
+
+
+func _prop_shadows(w: World) -> void:
+	## Furniture only moves its lamp shadow when a lamp moves or changes, so this runs rarely.
+	speaker_at = w.speaker().pos + Vector2(0, 5)
+	var by_speaker := light.night > 0.5 and light.speaker_power > 0.02
+	var by_room := light.night > 0.5 and light.room_power > 0.02
+	var key := "%s %s %s" % [speaker_at.round() if by_speaker else Vector2.INF, light.room_at if by_room else Vector2.INF, light.env.sun_dir if light.night < 0.5 else Vector2.INF]
+	if key == _cast_key:
+		return
+	_cast_key = key
+	lamps += 1
+	for s in _prop_casts:
+		s.visible = false
+	var i := 0
+	for p: Array in _tall:
+		for k in 2:
+			var at: Vector2 = speaker_at if k == 0 else light.room_at
+			if not (by_speaker if k == 0 else by_room) or (p[1] as Vector2).distance_to(at) > 190.0:
+				continue
+			if i >= _prop_casts.size():
+				_prop_casts.append(shadow_sprite())
+			_from_lamp(_prop_casts[i], p[0], p[1], at, 230.0, Color(1, 0, 0, 1) if k == 0 else Color(0, 1, 0, 1), 40.0)
+			i += 1
+
+
+# --------------------------------------------------------------------------
+# Awnings, tree tops, base room, speaker lights
+# --------------------------------------------------------------------------
+func _show_roofs(w: World, dt: float) -> void:
+	var p := w.player.pos
+	var me := Rect2(p.x - 9, p.y - 34, 18, 34)
+	var party: Array[Rect2] = [me]       # nobody the player is looking after may vanish under a roof
+	for m: Mate in w.mates.values():
+		if m.mode in ["follow", "lean", "push", "ride"]:
+			party.append(Rect2(m.pos.x - 9, m.pos.y - 34, 18, 34))
+	for r in _roofs:
+		var over := false
+		for q in party:
+			over = over or r.area.intersects(q)
+		r.clear = move_toward(r.clear, 0.30 if over else 1.0, dt * 3.4)
+		r.node.modulate.a = r.clear
+		if r.sway > 0.0:
+			r.node.position.x = r.base.x + roundf(sin(_t * 0.8 + r.base.x) * r.sway * (0.5 + w.rain))
+	_props.sign_queue.modulate.a = _awnings[2].clear
+	for i in _bulbs.size():
+		_bulbs[i].visible = _awnings[i / 6].clear > 0.8
+	for k: String in leaves:
+		var l: Leaf = leaves[k]
+		var top := l.lintel
+		if top != null:
+			var c := Rect2(top.position + top.offset, top.region_rect.size).grow_individual(4, 0, 4, 0)
+			var under := c.intersects(me) and p.y < top.position.y + 2.0 and p.y > top.position.y - 52.0
+			top.modulate.a = move_toward(top.modulate.a, 0.35 if under else 1.0, dt * 5.0)
+			if l.sign != null:
+				l.sign.modulate.a = top.modulate.a
+
+
+func _show_room(w: World) -> void:
+	var dawn := w.phase == "dawn"
+	art.dress(_props.base_lamp, "lamp1" if w.is_set("base_lamp") else "lamp0")
+	art.dress(_props.clinic_lamp, "lamp1" if w.is_set("clinic_lamp") else "lamp0")
+	art.dress(_props.cooker, "cooker1" if w.is_set("cooking") or w.is_set("meal_ready") else "cooker0")
+	art.dress(_props.post_b, "power_post_on" if w.mains and light.mains > 0.3 else "power_post")
+	for k: String in ["base_lamp", "clinic_lamp"]:
+		_shine(_props[k], 0.5 if w.is_set(k) else 0.0)
+	var here := StageLight.waiting(w)
+	for k: String in ["left_chair", "left_bag", "left_spot"]:
+		_props[k].visible = here
+	_buzz(_props.left_phone, LEFT_BEHIND, here)
+	_props.power_socket_clinic.visible = w.battery_at("clinic") != null
+	_props.power_socket_base.visible = w.battery_at("strip") != null
+	art.dress(_props.lantern, "lantern1" if light.home > 0.3 else "lantern0")
+	_shine(_props.lantern, 0.9 * light.home)
+	_shine(_props.vending, 0.32 * light.mains)
+	_shine(_props.sign_exit, 0.0 if dawn else 0.75 * maxf(light.night, 1.0 - light.mains))
+	_props.tray.visible = dawn
+	_props.breakfast.visible = dawn
+	_props.supplies.visible = not w.is_set("took_supplies")
+	var rolled := w.is_set("rolled")
+	for id: String in _seats:
+		# before the roll everyone faces the blackboard, so the chair backs are toward us
+		var away := dawn and not rolled
+		var s: Sprite2D = _seats[id]
+		art.dress(s, "chair_d" if away else "chair_u")
+		s.position.y = (campus.anchors["seat_" + id] as Vector2).y + (1.0 if away else -1.0)
+	for id: String in _phones:
+		_buzz(_phones[id], campus.anchors["seat_" + id], dawn and not campus.in_zone((w.mates[id] as Mate).pos, "base"))
+	var i := int(w.flags.get("roll_i", -1))
+	var home: Array = w.flags.get("home_ids", [])
+	for k in 3:
+		var id: String = ["cen", "you", "man"][k]
+		var called := rolled or (w.is_set("rolling") and i >= k)
+		_names[id].visible = dawn
+		_names[id].modulate.a = 1.0 if called else 0.7
+		_ticks[id].visible = dawn and called and id in home
+
+
+func _buzz(s: Sprite2D, chair: Vector2, on: bool) -> void:
+	## A phone left on a seat, still ringing.
+	s.visible = on
+	if on:
+		var ringing := fposmod(_t, 2.6) < 1.1
+		art.dress(s, "phone1" if ringing else "phone0")
+		s.offset.y -= 12.0
+		s.position = Vector2(chair.x + (roundf(sin(_t * 90.0)) if ringing else 0.0), chair.y + 1.5)
+		_shine(s, 0.55 if ringing else 0.0)
+
+
+static func _shine(s: Sprite2D, k: float) -> void:
+	s.set_instance_shader_parameter("fx", Color(0, 0, 0, k))
+
+
+func _show_led(w: World) -> void:
+	## Two columns on the speaker's front climb with the music.
+	var sp := w.speaker()
+	var q: Piece = pieces.get(sp.id)
+	var on := q != null and q.node.visible and _facing != "u"
+	var lit := int(ceil(light.level * 8.0 - 0.02))
+	var mine := mat_led_mover if w.player.grab == sp.id else mat_led
+	for i in 16:
+		var s := _led[i]
+		var k := i % 8
+		s.visible = on and (lit > 0 or w.mains) and (_facing == "d" or i < 8)
+		if not s.visible:
+			continue
+		s.material = mine
+		var c := Color("#8fe28a") if k < 4 else (Color("#fad676") if k < 6 else (Color("#ff8a4a") if k < 7 else Color("#f0504a")))
+		s.modulate = c if k < lit else c.darkened(0.80)
+		var left := -10 if i < 8 else 8
+		if _facing != "d":
+			left = 7 if _facing == "r" else -9
+		s.position = q.node.position + Vector2(0, 0.2)
+		s.offset = Vector2(left, -5 - k * 3) / 2.0
+
+
+func hides(foot: Vector2) -> bool:
+	## Does furniture stand in front of most of somebody whose feet are here?
+	var body := Rect2(foot.x - 8, foot.y - 30, 16, 30)
+	for s in _covers:
+		if s.position.y > foot.y and _cover(s, body):
+			return true
+	for q: Piece in pieces.values():
+		if q.tall >= 20.0 and q.node.visible and q.node.position.y > foot.y and _cover(q.node, body):
+			return true
+	return false
+
+
+static func _cover(s: Sprite2D, body: Rect2) -> bool:
+	return Rect2(s.position + s.offset, s.region_rect.size).intersection(body).get_area() > 190.0
+
+
+# --------------------------------------------------------------------------
+# Outline around the current target
+# --------------------------------------------------------------------------
+func outline(id: String, person: Sprite2D) -> void:
+	_edge.visible = false
+	_board.visible = false
+	if id == "" or id == "self":
+		return
+	if id == "roll" or id == "board":
+		_board.visible = true
+		_board.modulate.a = 0.75 + 0.25 * sin(_t * 5.0)
+		return
+	var from: Sprite2D = person
+	if from == null and pieces.has(id):
+		from = (pieces[id] as Piece).node
+	if from == null and leaves.has(id):
+		var l: Leaf = leaves[id]
+		if not l.door.broken:
+			_trace(art.bit(l.full).tex, art.bit(l.full).rect, Vector2(-l.size.x * 0.5, l.drop - l.size.y), l.parts[0].position, false)
+		return
+	if from == null:
+		var other := {"duty": "duty_board", "clinic_plug": "socket_clinic", "strip": "socket_base", "lamp": "base_lamp", "bed": "bedroll"}
+		from = _seats[id.substr(5)] if id.begins_with("seat_") else _props.get(other.get(id, id))
+	if from == null or not from.visible:
+		return
+	var r := from.region_rect
+	if not from.region_enabled:
+		var size := Vector2(from.texture.get_width() / float(from.hframes), from.texture.get_height() / float(from.vframes))
+		r = Rect2(Vector2(from.frame_coords) * size, size)
+	_trace(from.texture, r, from.offset, from.position, from.flip_h)
+
+
+func _trace(tex: Texture2D, r: Rect2, offset: Vector2, at: Vector2, flip: bool) -> void:
+	_edge.visible = true
+	_edge.texture = tex
+	_edge.region_rect = r.grow(1.0)
+	_edge.offset = offset - Vector2.ONE
+	_edge.flip_h = flip
+	_edge.position = at + Vector2(0, 0.3)
+	_edge.modulate.a = 0.78 + 0.22 * sin(_t * 5.0)
+	_edge.set_instance_shader_parameter("region", Color(r.position.x, r.position.y, r.size.x, r.size.y))

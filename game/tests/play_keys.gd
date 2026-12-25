@@ -1,7 +1,8 @@
 extends SceneTree
 ## Plays whole games through the real program: main scene, key and mouse events, panels.
 ## Nothing here writes to the world.
-##   sbx.py NAME -- --headless --fixed-fps 60 -s res://tests/play_keys.gd ++ PLAN --play --seed 1 --unattended [--shots DIR] [--until GAME_SECONDS]
+## PLAN is a whole game from sim_plans.gd or one acceptance case from play_cases.gd.
+##   sbx.py NAME -- --headless --fixed-fps 60 -s res://tests/play_keys.gd ++ PLAN --play --seed 1 --unattended [--shots DIR [--every S --from S]] [--until GAME_SECONDS]
 ## With --shots (and a window instead of --headless) a picture is saved at each story beat.
 
 const BEATS := {"slot_used": 0.4, "gate_first": 1.2, "siren": 1.0, "blackout": 2.0, "song_start": 6.0, "section": 1.0, "on_cart": 0.8,
@@ -17,6 +18,9 @@ var _frames := 0
 var _t0 := 0
 var _shown := 0
 var _until := INF
+var _every := 0.0
+var _from := 0.0
+var _tick_shot := 0.0
 
 
 func _initialize() -> void:
@@ -31,6 +35,10 @@ func _run() -> void:
 		DirAccess.make_dir_recursive_absolute(shots)
 	i = a.find("--until")
 	_until = float(a[i + 1]) if i >= 0 else INF
+	i = a.find("--every")            # a picture every S seconds as the player sees them, menus included
+	_every = float(a[i + 1]) if i >= 0 else 0.0
+	i = a.find("--from")
+	_from = float(a[i + 1]) if i >= 0 else 0.0
 	main = (load("res://main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	await process_frame
@@ -40,8 +48,17 @@ func _run() -> void:
 		return
 	bot = script.new(main, root.get_node("Settings"))
 	_t0 = Time.get_ticks_msec()
-	await Callable(load("res://tests/sim_plans.gd"), a[0]).call(bot)
-	for _k in (200 if shots != "" else 20):
+	var cases: GDScript = load("res://tests/play_cases.gd")
+	var case := cases != null and cases.can_instantiate() and cases.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == a[0])
+	await Callable(cases if case else load("res://tests/sim_plans.gd"), a[0]).call(bot)
+	if case:
+		await process_frame
+		_tell()
+		print("CASE %s: %s  %d checks, %d failed  %s  (%.0f s of game in %.0f s)" % [a[0], "OK" if bot.failed == "" and bot.bad == 0 and bot.checks > 0 else "NO",
+			bot.checks, bot.bad, bot.failed, main.world.time, (Time.get_ticks_msec() - _t0) / 1000.0])
+		quit(0 if bot.failed == "" and bot.bad == 0 else 1)
+		return
+	for _k in (260 if shots != "" else 20):
 		await process_frame
 	var w: World = main.world
 	var ok: bool = bot.failed == "" and w.is_set("goal_done")
@@ -64,13 +81,16 @@ func _process(dt: float) -> bool:
 	if main.world.tick_n != _last:
 		_last = main.world.tick_n
 		Drive.listen(bot, main.recent)
-		if shots != "":
+		if shots != "" and _every <= 0.0:
 			_watch(main.recent)
 		bot.after_tick()
 	bot.feed(dt)
-	while _shown < bot.story.size():
-		print("%5.1fs %s" % [(Time.get_ticks_msec() - _t0) / 1000.0, bot.story[_shown]])
-		_shown += 1
+	_tell()
+	if _every > 0.0 and main.world.time >= _from:
+		_tick_shot -= dt
+		if _tick_shot <= 0.0:
+			_tick_shot = _every
+			_wants.append([0.0, "t%05.1f" % main.world.time])
 	for q: Array in _wants.duplicate():
 		q[0] -= dt
 		if q[0] <= 0.0:
@@ -78,6 +98,12 @@ func _process(dt: float) -> bool:
 			_n += 1
 			root.get_texture().get_image().save_png("%s/%03d_%s.png" % [shots, _n, q[1]])
 	return false
+
+
+func _tell() -> void:
+	while _shown < bot.story.size():
+		print("%5.1fs %s" % [(Time.get_ticks_msec() - _t0) / 1000.0, bot.story[_shown]])
+		_shown += 1
 
 
 func _watch(events: Array[Dictionary]) -> void:

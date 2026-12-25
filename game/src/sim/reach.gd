@@ -192,10 +192,11 @@ static func _spots(w: World, out: Array[Dictionary]) -> void:
 				else:      # a long press, because it ends the night for whoever is still outside
 					_add(w, out, "bed", bed, bed.distance_to(w.player.pos), 0.0, "", "", "sleep", "sleep_away" if away > 0 else "sleep", away)
 		"dawn":
+			if w.is_set("rolling"):
+				return          # everyone is looking at the roll book
 			_base_power(w, out, bat)
 			if not w.is_set("rolled"):
-				if not w.is_set("rolling"):
-					_spot(w, out, "roll", "blackboard", "roll", "roll", "", -8.0, 34.0)
+				_spot(w, out, "roll", "blackboard", "roll", "roll", "", -8.0, 34.0)
 				return
 			for m: Mate in w.mates.values():
 				if not w.campus.in_zone(m.pos, "base"):

@@ -1,0 +1,164 @@
+extends UiBit
+## One lesson at a time, on a yellow note, only when it is useful and only until the player
+## has done it. What was learned is remembered for the whole session, so a second run
+## starts clean.
+
+static var learned := {}
+
+var _now := ""
+var _t := 0.0
+var _w := 0
+var _parts: Array = []
+var _quiet := 0.0
+var _look := 0
+var _from := 0.0
+var _wait := {}
+var _near_sick := 1e9
+var _closing := 0.0        ## how long the stalls have been packing up
+
+
+func clear() -> void:
+	_now = ""
+	_said = ""
+	_t = 0.0
+	_quiet = 0.6
+	_from = -1.0
+	_closing = 0.0
+	_wait.clear()
+	snap(0.0)
+
+
+func done(id: String) -> void:
+	learned[id] = true
+	if _now == id:
+		_now = ""
+		_quiet = 0.7
+
+
+func box_of(list: Array[Rect2]) -> void:
+	if shown > 0.3:
+		list.append(Rect2(position, Vector2(_w, 19) * UiLook.u))
+
+
+func event(e: Dictionary) -> void:
+	match String(e.e):
+		"song_start":
+			done("test")
+			done("song")
+		"on_cart":
+			done("cart")
+		"put":
+			done("drop")
+		"grab":
+			if e.get("kind", "") == "speaker":
+				done("push")
+		"full":
+			if not learned.has("drop"):
+				_wait["drop"] = 6.0
+		"volume", "shove", "throw", "call", "turn", "plug":
+			done(e.e)
+
+
+func frame(w: World, dt: float) -> void:
+	var p := w.player
+	if _from < 0.0:
+		_from = p.walked
+	if p.walked - _from > 40.0:
+		done("move")
+	if p.running:
+		done("run")
+	if p.sneak and p.vel.length() > 5.0:
+		done("sneak")
+	_closing = _closing + dt if w.phase == "day" and w.is_set("closing") else 0.0
+	for k: String in _wait.keys():
+		_wait[k] -= dt
+		if _wait[k] <= 0.0:
+			_wait.erase(k)
+	_look -= 1
+	if _look <= 0:          # conditions change slowly; five looks a second are enough
+		_look = 12
+		var next := _wants(w)
+		if next != _now and (_now == "" or next == "" or _t > 1.2):
+			_now = next if _quiet <= 0.0 else ""
+			_t = 0.0
+	_quiet = maxf(0.0, _quiet - dt)
+	_t += dt
+	if _now != "" and _t > 14.0:      # said long enough; bring it up again later if it still matters
+		_quiet = 20.0
+		_now = ""
+	want = 1.0 if _now != "" else 0.0
+	if _now != "" and says(_now):
+		_parts = UiLook.parts(Words.HINT[_now])
+		_w = UiLook.parts_width(_parts) + 18
+	fade(dt)
+	if shown > 0.0:
+		put((UiLook.size.x - _w) / 2, UiLook.size.y - 29 + (1.0 - shown) * 5.0)
+
+
+func _wants(w: World) -> String:
+	var p := w.player
+	if p.hp <= 0 or w.is_set("resting"):
+		return ""
+	var sp := w.speaker()
+	if _wait.has("drop"):
+		return _new("drop")
+	match w.phase:
+		"day":
+			if not learned.has("move"):
+				return "move"
+			if p.grab == "speaker":
+				return _new("plug")
+			if p.grab.begins_with("table"):
+				return _new("turn")
+			if _closing > 6.0 and Story.calm(w):      # not at once: 小滿 twisting her ankle should be seen
+				return _new("hurry")
+			if not w.is_set("tested"):
+				if sp.socket != "":
+					return _new("test")
+				if sp.pos.distance_to(p.pos) < 60.0:
+					return _new("push")
+		"night":
+			_near_sick = 1e9
+			var hunted := false
+			for s in w.sick:
+				if s.delay <= 0.0 and s.group != "street":
+					var d := s.pos.distance_to(p.pos)
+					if d < 180.0 and w.sees(p.pos, s.pos, false):
+						_near_sick = minf(_near_sick, d)
+						hunted = hunted or (s.tgt == "player" and s.mode in ["chase", "windup", "lunge"])
+			if p.grab == "" and (_near_sick < 44.0 or (hunted and _near_sick < 80.0)) and not learned.has("shove"):
+				return "shove"
+			if _near_sick < 175.0 and not hunted:
+				if not learned.has("sneak") and p.grab == "":
+					return "sneak"
+				if w.held("can") != null and not learned.has("throw"):
+					return "throw"
+			if sp.playing and sp.song > 1.5 and not learned.has("volume"):
+				return "volume"
+			var man: Mate = w.mates.man
+			if man.mode != "ride" and not w.campus.in_zone(man.pos, "base") and w.cart().pos.distance_to(p.pos) < 70.0 and not learned.has("cart"):
+				return "cart"
+			for m: Mate in w.mates.values():
+				if m.mode in ["work", "wait", "stay", "hide"] and m.id != "man" and m.pos.distance_to(p.pos) < 90.0 and not learned.has("call"):
+					return "call"
+			if w.phase_t > 20.0 and Gear.can_play(w) == "" and not sp.playing and not learned.has("song"):
+				return "song"
+			if w.phase_t > 34.0 and not learned.has("book"):
+				return "book"
+			if w.phase_t > 8.0 and p.vel.length() > 40.0 and not learned.has("run"):
+				return "run"
+	return ""
+
+
+static func _new(id: String) -> String:
+	return "" if learned.has(id) else id
+
+
+func _draw() -> void:
+	var pen := UiPen.new(self)
+	pen.box(2, 2, _w, 19, Color(UiLook.INK, 0.35))
+	pen.box(0, 0, _w, 19, UiLook.INK)
+	pen.box(1, 1, _w - 2, 17, UiLook.YELLOW)
+	pen.box(1, 1, _w - 2, 4, Color("ecb44a"))
+	pen.box(1, 17, _w - 2, 1, Color("c98236"))
+	pen.rich(_parts, 9, 4, UiLook.INK1)

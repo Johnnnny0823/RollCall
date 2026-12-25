@@ -1,0 +1,368 @@
+class_name Hud
+extends CanvasLayer
+## Everything drawn over the world during play. It reads the world and the events, and
+## never changes either: choices leave through `pick`, requests to the program through `ask`.
+
+signal pick(choice: String)
+signal ask(what: String)
+
+const Prompt := preload("res://src/ui/hud_prompt.gd")
+const Talk := preload("res://src/ui/hud_talk.gd")
+const Ears := preload("res://src/ui/hud_ears.gd")
+const BodyBit := preload("res://src/ui/hud_body.gd")
+const Remote := preload("res://src/ui/hud_remote.gd")
+const Top := preload("res://src/ui/hud_top.gd")
+const Hint := preload("res://src/ui/hud_hint.gd")
+const Roll := preload("res://src/ui/hud_roll.gd")
+const Rest := preload("res://src/ui/hud_rest.gd")
+const PANELS := {
+	"book": preload("res://src/ui/panel_book.gd"),
+	"duty": preload("res://src/ui/panel_duty.gd"),
+	"clue": preload("res://src/ui/panel_clue.gd"),
+	"breakfast": preload("res://src/ui/panel_breakfast.gd"),
+	"plan": preload("res://src/ui/panel_plan.gd"),
+	"intercom": preload("res://src/ui/panel_intercom.gd"),
+	"recap": preload("res://src/ui/panel_recap.gd"),
+}
+
+var hurried := false         ## set by main while the player lets a safe wait run faster
+var world: World
+var panel: UiPage            ## the open sheet, or null
+var panel_name := ""
+var ears := Ears.new()
+var prompt := Prompt.new()
+var body := BodyBit.new()
+var remote := Remote.new()
+var top := Top.new()
+var hint := Hint.new()
+var talk := Talk.new()
+var roll := Roll.new()
+var rest := Rest.new()
+
+var _play := Node2D.new()    ## everything that steps aside for a panel
+var _later: Array = []       ## [seconds, event] panels that open after a pause
+var _busy: Array[Rect2] = []
+var _hear := {}
+
+
+func _init() -> void:
+	layer = 10
+	add_child(_play)
+	for n: Node2D in [ears, body, remote, rest, top, hint, talk, prompt, roll]:
+		_play.add_child(n)
+	_hear = {
+		"say": _say, "announce": _announce, "heard": _heard, "panel": _panel,
+		"song_no": _song_no, "song_start": _song_on, "song_stop": _song_off, "song_end": _song_on, "volume": _song_on, "battery_in": _battery_in,
+		"full": _full, "empty_hand": _empty, "no_room": _no_room, "sleep_no": _sleep_no, "door_blocked": _simple, "call": _call,
+		"slot_used": _slot, "gate_first": _gate, "siren": _siren, "blackout": _blackout, "dawn": _dawn, "rain_up": _simple, "storm": _simple,
+		"table_moved": _simple, "meal_ready": _simple, "lamp_out": _simple, "bandaged": _simple, "supplies": _simple, "unlatch": _unlatch,
+		"unlock": _simple, "ate": _ate, "release": _release, "door_broken": _door_broken, "door_crack": _door_crack,
+		"roll_start": _roll_start, "roll_name": _roll_name, "roll_end": _roll_end, "plan_set": _plan_set, "horn": _horn, "saved": _saved,
+		"rest_stop": _rest_stop, "loaded": _loaded,
+	}
+
+
+func _enter_tree() -> void:
+	_fit()
+
+
+func _fit() -> void:
+	UiLook.fit(get_viewport().get_visible_rect().size)
+
+
+# --------------------------------------------------------------------------
+# The contract
+# --------------------------------------------------------------------------
+func bind(w: World) -> void:
+	world = w
+	_drop_panel()
+	_later.clear()
+	for n in [ears, prompt, body, remote, rest, top, hint, talk, roll]:
+		n.clear()
+	if w.phase == "day" and w.phase_t < 1.0:
+		top.title("day")
+
+
+func consume(events: Array[Dictionary], w: World, view: Node) -> void:
+	for e in events:
+		hint.event(e)
+		var f: Variant = _hear.get(e.e)
+		if f != null:
+			(f as Callable).call(e, w, view)
+
+
+func frame(w: World, view: Node, dt: float) -> void:
+	_fit()
+	if panel != null:
+		panel.step(dt)
+		if panel.gone():
+			_drop_panel()
+	for i in range(_later.size() - 1, -1, -1):
+		_later[i][0] -= dt
+		if _later[i][0] <= 0.0 and panel == null:
+			var e: Dictionary = _later[i][1]
+			_later.remove_at(i)
+			_open(e.name, e)
+	var aside := 0.0 if panel != null and panel.leaving < 0.0 else 1.0
+	if _play.modulate.a != aside:
+		_play.modulate.a = move_toward(_play.modulate.a, aside, dt * 9.0)
+	var show := dt > 0.0 and _play.modulate.a > 0.01      # no time passes under a menu, and it has the screen to itself
+	if _play.visible != show:
+		_play.visible = show
+	if blocks_game() or dt <= 0.0:
+		return             # the world is holding its breath, so nothing here may run on
+	talk.frame(w, view, dt)
+	ears.frame(w, view, dt)
+	body.frame(w, dt)
+	remote.frame(w, dt)
+	rest.frame(w, dt)
+	top.quiet = w.is_set("resting")
+	top.fast = hurried
+	if hurried:
+		hint.done("hurry")
+	top.goal_hold = w.phase == "day" and w.player.grab == "speaker" and not w.is_set("tested")
+	top.frame(w, view, dt)
+	hint.frame(w, dt)
+	roll.frame(dt)
+	_busy.clear()
+	talk.box_of(_busy)
+	body.box_of(_busy)
+	remote.box_of(_busy)
+	top.box_of(_busy)
+	hint.box_of(_busy)
+	roll.box_of(_busy)
+	prompt.frame(w, view, dt, _busy)
+
+
+func blocks_game() -> bool:
+	## Stays true until the sheet has left the screen, so the key that closed it is not
+	## also taken as an order in the world.
+	return panel != null
+
+
+func toggle_book() -> void:
+	if world == null:
+		return
+	if panel == null:
+		hint.done("book")
+		top.show_goal()
+		_open("book", {})
+	elif panel_name == "book":
+		panel.leave()
+
+
+func back() -> bool:
+	if panel == null:
+		return false
+	if panel.leaving < 0.0 and not panel.back():
+		panel.leave()
+	return true
+
+
+func tell(text: String) -> void:
+	## For the program itself, e.g. the result of a quick save.
+	top.news(text)
+
+
+# --------------------------------------------------------------------------
+# Sheets
+# --------------------------------------------------------------------------
+func _open(name: String, e: Dictionary) -> void:
+	if not PANELS.has(name) or world == null:
+		return
+	_drop_panel()
+	panel_name = name
+	panel = (PANELS[name] as GDScript).new()
+	panel.set("w", world)
+	panel.set("who", String(e.get("who", "")))
+	add_child(panel)
+	panel.chosen.connect(_chosen)
+	panel.open()
+
+
+func _drop_panel() -> void:
+	if panel != null:
+		panel.queue_free()
+		panel = null
+		panel_name = ""
+
+
+func _chosen(id: String) -> void:
+	if panel == null or panel.leaving >= 0.0:
+		return
+	if id == "close":
+		panel.leave()
+	elif id == "recap":
+		_later.append([0.0, {"name": "recap"}])
+		panel.leave()
+	elif id.contains(":"):
+		panel.leave()
+		pick.emit(id)
+	else:
+		panel.leave()
+		ask.emit(id)
+
+
+func _panel(e: Dictionary, _w: World, _v: Node) -> void:
+	_later.append([float(e.get("delay", 0.0)), e])
+
+
+# --------------------------------------------------------------------------
+# Events
+# --------------------------------------------------------------------------
+func _say(e: Dictionary, _w: World, _v: Node) -> void:
+	talk.hear(e.who, e.key, "radio" if e.get("radio", false) else "near")
+
+
+func _announce(e: Dictionary, _w: World, _v: Node) -> void:
+	talk.hear("pa", e.key, "pa")
+
+
+func _heard(e: Dictionary, w: World, view: Node) -> void:
+	ears.hear(w, view, e.kind, e.pos, e.level, e.get("src", ""))
+
+
+func _simple(e: Dictionary, _w: World, _v: Node) -> void:
+	var s: String = Words.NOTICE.get(e.e, "")
+	if e.e in ["door_blocked", "supplies"]:
+		top.near(s)
+	elif s != "":
+		top.news(s, "black" if e.e in ["storm", "rain_up", "lamp_out", "table_moved"] else "cream")
+
+
+func _full(_e: Dictionary, _w: World, _v: Node) -> void:
+	top.near(Lines.WHY.full)
+
+
+func _empty(_e: Dictionary, _w: World, _v: Node) -> void:
+	top.near(Lines.WHY.empty)
+
+
+func _no_room(_e: Dictionary, _w: World, _v: Node) -> void:
+	top.near(Lines.WHY.no_room)
+
+
+func _sleep_no(e: Dictionary, _w: World, _v: Node) -> void:
+	top.near(Lines.WHY.get(e.get("why", ""), ""))
+
+
+func _call(e: Dictionary, w: World, _v: Node) -> void:
+	if int(e.get("n", 0)) == 0 and w.phase != "day":
+		top.near(Words.NOTICE.no_mates)
+
+
+func _song_no(e: Dictionary, _w: World, _v: Node) -> void:
+	remote.complain(e.get("why", ""))
+	top.near(Lines.WHY.get(e.get("why", ""), ""))
+
+
+func _song_on(_e: Dictionary, _w: World, _v: Node) -> void:
+	remote.poke()
+
+
+func _song_off(e: Dictionary, _w: World, _v: Node) -> void:
+	remote.poke()
+	var s: String = Words.NOTICE.get("song_" + String(e.get("why", "")), "")
+	if s != "":
+		top.news(s, "black")
+
+
+func _battery_in(e: Dictionary, _w: World, _v: Node) -> void:
+	if e.get("where", "") == "speaker":
+		remote.poke()
+		top.near(Words.fill(Words.NOTICE.battery_in, int(ceil(float(e.get("left", 0.0))))))
+
+
+func _slot(e: Dictionary, _w: World, _v: Node) -> void:
+	top.news(Words.SLOT.get(e.get("task", ""), ""), "yellow")
+	var left := int(e.get("left", 0))
+	top.news(Words.fill(Words.SLOT_LEFT, left) if left > 0 else Words.SLOT_NONE)
+
+
+func _gate(e: Dictionary, w: World, view: Node) -> void:
+	ears.hear(w, view, "bang", e.pos, 14.0, "gate")
+
+
+func _siren(e: Dictionary, w: World, view: Node) -> void:
+	top.title("siren")
+	ears.hear(w, view, "siren", w.anchor("gate_out") if w.campus.anchors.has("gate_out") else e.pos, 20.0, "gate")
+
+
+func _blackout(_e: Dictionary, _w: World, _v: Node) -> void:
+	top.title("night")
+
+
+func _dawn(_e: Dictionary, w: World, _v: Node) -> void:
+	talk.clear()
+	ears.clear()
+	top.clear()
+	top.title("dawn")
+	top.goal_hold = false
+	hint.clear()
+	hint._from = w.player.walked
+
+
+func _ate(e: Dictionary, _w: World, _v: Node) -> void:
+	top.near(Words.NOTICE.ate_hot if e.get("hot", false) else Words.NOTICE.ate_cold)
+
+
+func _unlatch(e: Dictionary, w: World, _v: Node) -> void:
+	if w.player.pos.distance_to(e.pos) < 60.0:
+		top.near(Words.NOTICE.unlatch)
+
+
+func _release(e: Dictionary, _w: World, _v: Node) -> void:
+	if e.get("wedge", "") != "":
+		top.near(Words.NOTICE.wedge)
+
+
+func _door_name(w: World, id: String) -> String:
+	return (w.doors[id] as Door)._name if w.doors.has(id) else ""
+
+
+func _door_broken(e: Dictionary, w: World, _v: Node) -> void:
+	if w.player.pos.distance_to(e.pos) < 420.0:
+		top.news(Words.fill(Words.DOOR_BROKEN, _door_name(w, e.id)), "red")
+
+
+func _door_crack(e: Dictionary, w: World, _v: Node) -> void:
+	if e.id in ["base_e", "base_s"] and w.campus.in_zone(w.player.pos, "base"):
+		top.news(Words.fill(Words.DOOR_CRACK, _door_name(w, e.id)), "red")
+
+
+func _roll_start(_e: Dictionary, w: World, _v: Node) -> void:
+	roll.start(Lines.clock(w.clock))
+
+
+func _roll_name(e: Dictionary, w: World, view: Node) -> void:
+	roll.call_name(e.who, e.here)
+	if not e.here:
+		ears.hear(w, view, "phone", e.pos, 8.0, "phone")
+
+
+func _roll_end(e: Dictionary, _w: World, _v: Node) -> void:
+	roll.finish(int(e.n))
+
+
+func _plan_set(e: Dictionary, _w: World, _v: Node) -> void:
+	var what := String(e.get("what", ""))
+	var s: String = Words.PLAN.supplies if what == "supplies" else Words.fill(Words.PLAN.find, Words.name_of(what))
+	top.news(Words.fill(Words.PLAN_SET, s), "yellow")
+
+
+func _horn(e: Dictionary, _w: World, _v: Node) -> void:
+	top.news(Words.fill(Words.HORN_ON, Words.INTERCOM.get(e.get("place", ""), "")))
+
+
+func _saved(e: Dictionary, _w: World, _v: Node) -> void:
+	top.saved(e.get("why", ""))
+
+
+func _rest_stop(e: Dictionary, _w: World, _v: Node) -> void:
+	var why: String = e.get("why", "")
+	top.near(Words.REST.self if why == "self" else Words.fill(Words.REST.stop, Lines.WHY.get(why, "")))
+
+
+func _loaded(_e: Dictionary, _w: World, _v: Node) -> void:
+	## Only sent when the newest file was damaged and the copy before it was used.
+	top.news(Words.LOADED_BACKUP, "yellow")

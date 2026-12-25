@@ -1,0 +1,273 @@
+class_name Words
+extends RefCounted
+## Words that belong to the interface itself. Spoken lines, prompts and goals are in Lines.
+## {action} becomes a key cap, {0} is filled in by the caller.
+
+# --- next to the thing you can use ----------------------------------------------
+const TAP := "{use} %s"
+const HOLD := "按住 {use} %s"
+const SWAP := "{next_target} 換目標"
+const LET_GO := "放開 {use} 就鬆手"
+const LET_GO_TAP := "{use} 鬆手"
+const TURN := "{rotate} 轉向"
+const PICK := "選擇"
+const BRACING := "頂住門了，放開 {use} 離開"
+
+const BUSY := {
+	"unlatch": "拉開門閂", "unlock": "開鎖", "board": "扶小滿上車", "bandage": "包紮", "clinic_plug": "接上電池",
+	"eat": "吃熱食", "cold": "吃冷罐頭", "sleep": "按住 {use} 躺下來", "breakfast": "吃早餐", "supplies": "把箱子搬出來",
+	"heal": "包紮",
+}
+
+## What a choice costs or gives, shown under the prompt before anything is spent.
+const PREVIEW := {
+	"early": "用掉一個時段，音箱交給你顧", "cook": "吃了體力上限全部恢復", "cold": "體力上限恢復一點",
+	"lamp_on": "一分鐘大約用掉 {0} 秒電", "clinic_plug": "大約能亮 {0} 秒", "clinic_charge": "插著會慢慢充飽，停電後能點燈",
+	"strip_plug": "能煮一鍋熱食，或點一盞燈", "sleep": "夜晚會過得很快，有動靜就醒", "sleep_away": "夜晚會過得很快，有動靜就醒",
+	"bandage": "傷口全部恢復", "heal": "傷口全部恢復，護理包用掉", "support": "走得慢，推車比較快", "supplies": "要用兩隻手搬",
+}
+
+# --- learning by doing ------------------------------------------------------------
+const HINT := {
+	"move": "{move} 走動",
+	"push": "按住 {use} 不放，推著音箱走",
+	"plug": "推進黃色虛線框，放開 {use} 就接上電",
+	"test": "按 {remote} 試音，再按一次就停",
+	"run": "按住 {run} 跑，腳步聲會傳很遠",
+	"sneak": "按住 {sneak} 蹲低走，比較不會被發現",
+	"shove": "{shove} 推開靠近的感染者，會花體力",
+	"throw": "{throw} 丟空罐，聲音會把他們引過去",
+	"song": "{remote} 遙控音箱，他們會往有聲音的地方走",
+	"volume": "{volume} 調音量，小聲比較省電",
+	"call": "{call} 叫同伴跟上，長按請他們先回教室",
+	"cart": "推車可以載人，停到小滿旁邊再按 {use}",
+	"book": "{book} 翻點名簿，看大家最後在哪裡",
+	"drop": "{drop} 放下手上的東西",
+	"turn": "{rotate} 把桌子轉個方向",
+	"hurry": "按住 {hurry} 快轉到六點",
+}
+
+# --- what a muted player would have heard ---------------------------------------
+const HEARD := {
+	"bang": "撞門聲", "scratch": "抓門聲", "crash": "門破了", "door": "開關門", "knock": "敲門聲", "can": "罐子落地",
+	"growl": "低吼聲", "cook": "鍋子滾了", "step": "腳步聲", "run": "奔跑聲", "voice": "說話聲", "cart": "推車聲", "roll": "輪子聲", "table": "拖桌聲",
+	"bump": "碰撞聲", "shove": "推撞聲", "put": "放東西", "horn": "分區廣播", "song": "音樂", "siren": "警報聲", "phone": "手機震動",
+}
+const SECTION := ["前奏", "安靜段", "副歌", "尾奏"]
+
+# --- short notices ------------------------------------------------------------------
+const NOTICE := {
+	"door_blocked": "門口有東西，關不起來", "no_mates": "附近沒有人聽見", "table_moved": "擋門的桌子被推開了",
+	"meal_ready": "熱食煮好了", "ate_hot": "體力上限恢復了", "ate_cold": "體力上限恢復一點", "lamp_out": "電池用完，燈滅了",
+	"bandaged": "包紮好了", "wedge": "桌子擋住門了", "rain_up": "雨變大了，聲音傳不遠", "storm": "風雨蓋過了大部分聲音",
+	"supplies": "補給箱要用兩隻手搬", "unlatch": "門閂拉開了", "unlock": "門鎖開了", "battery_in": "音箱有電了，{0} 秒",
+	"song_dead": "電池沒電，歌停了", "song_blackout": "停電，歌斷了", "song_no_socket": "插頭鬆脫，歌停了",
+}
+const SLOT := {"clear": "中庭的路通了", "cen": "阿岑提早交班", "power": "保健室有備電了"}
+const SLOT_LEFT := "還能做 {0} 件事"
+const SLOT_NONE := "時段用完，準備收攤"
+const DOOR_BROKEN := "{0}被撞開了"
+const DOOR_CRACK := "{0}裂開了"
+const SAVED := "已存檔"
+const SAVED_BAD := {
+	"unwritable": "沒存成，寫不進硬碟。上一份存檔還在，可以繼續玩。", "damaged": "沒存成，檢查沒過。上一份存檔還在，可以繼續玩。",
+	"aborted": "沒存成，寫到一半斷了。上一份存檔還在，可以繼續玩。",
+}
+const LOADED_BACKUP := "最新的存檔壞了，改讀前一份。"
+const REST := {"line": "躺著等天亮", "up": "{move} 起身", "self": "先起來", "stop": "醒了，{0}"}
+const PLAN_SET := "今天要做的事：{0}"
+const HORN_ON := "{0}的喇叭響了"
+const LATER := "+{0} 分鐘"
+
+const TITLE := {
+	"day": ["16:06", "校慶下午"], "siren": ["17:59", "校外警報"], "night": ["18:00", "停電"], "dawn": ["06:40", "清晨"],
+}
+
+# --- speaker remote -----------------------------------------------------------------
+const REMOTE := {
+	"stopped": "停", "sec": "{0} 秒", "to_chorus": "副歌還有 {0} 秒", "in_chorus": "副歌剩 {0} 秒", "mains": "插電",
+	"none": "沒有電池", "paused": "停在{0}",
+}
+const VOLUME := ["小", "中", "大"]
+
+# --- the roll book --------------------------------------------------------------------
+const BOOK := {
+	"title": "點名簿", "today": "今天", "nothing": "還沒有什麼好記的。", "now": "現在", "page": "{0}／{1}",
+	"last": "最後看到：{0} {1}", "radio": "無線電說在{0} {1}", "day": "剛才在{0}", "home": "在教室", "home_at": "{0} 回到教室",
+	"follow": "跟在你旁邊", "lean": "扶著你走", "ride": "坐在推車上", "push": "在幫你推車", "wait": "在{0}等你", "near": "就在{0}",
+	"you": "拿著這本點名簿", "close": "闔上", "turn": "翻頁",
+}
+const ABOUT := {
+	"cen": "吉他社，線一定繞八字", "you": "護理系，用包裝紙摺紙鶴", "man": "烘焙社，餐券數過三次", "player": "場務，今天負責音箱",
+}
+
+# --- roll call --------------------------------------------------------------------------
+const ROLL := {
+	"title": "清晨點名", "here": "有", "all": "全員到齊", "end": "到 {0} 個人", "buzz": "桌上的手機在震",
+}
+
+# --- duty board ---------------------------------------------------------------------------
+const DUTY := {
+	"title": "值班表", "left": "收攤前還能做 {0} 件事", "none": "時段用完了，準備收攤", "closing": "已經開始收攤了",
+	"finish": "提前收工", "ask": "現在就收攤？剩下 {0} 個時段|不會留著，天很快就黑。", "ask0": "現在就收攤？天很快就黑。",
+	"yes": "收攤", "no": "再等一下", "done": "完成", "close": "離開", "cost": "一件事花一個時段",
+}
+const JOBS := [
+	["clear", "清開中庭攤位", "搬走攤位中間|兩張折桌", "今晚推車能|直接穿過中庭", "他們也能|從那裡過來"],
+	["cen", "請阿岑提早交班", "到音箱旁邊|跟她說一聲", "今晚她會在教室，|很安全", "音箱那邊|沒有人顧"],
+	["power", "備電送保健室", "器材庫的電池，|插到保健室", "停電後那裡|還有一盞燈", "路最遠，|要抱著電池走"],
+]
+
+# --- the empty seat ---------------------------------------------------------------------------
+const CLUE := {
+	"title": "{0}的位子", "last": "最後看到", "radio": "無線電最後一次", "go": "今天去找{0}", "set": "已經決定今天去找{0}", "close": "先放著",
+	"alarm": "{0}　鬧鐘", "label": "「點名，不要遲到」", "phone": "手機留在桌上。",
+}
+const KNOWN := {
+	"cen_hid": "他們靠近的時候，她說要先躲起來。", "fled_cen": "有人撲過來，她往{0}跑了。", "sent_home_cen": "你請她先回教室，她沒有走到。",
+	"fetched_cen": "你在{0}接過她一次，後來走散了。", "cen": "她那時候還在收麥克風線。",
+	"evacuated": "保健室的門撐不住，他們從側門去了器材庫。", "fled_you": "有人撲過來，他往{0}躲了。", "sent_home_you": "你請他先回教室，他沒有走到。",
+	"fetched_you": "你在{0}接過他一次，後來走散了。", "you": "他說小滿走不了，他不會先走。",
+	"fled_man": "她被追，躲到{0}去了。", "sent_home_man": "你請她先回教室，她沒有走到。", "fetched_man": "你在{0}接過她一次，後來走散了。",
+	"carried_man": "她坐上過推車，後來分開了。", "man": "她的腳扭傷了，走不快。",
+	"lame": "腳傷還沒好，記得推車過去。", "wrapped": "腳已經固定好了，可以扶著走。",
+}
+const TRAIT := {
+	"cen": "抽屜裡有一捲沒寫完的譜。", "you": "桌墊下面壓著七隻紙鶴。", "man": "餐券用橡皮筋捆好，放在抽屜裡。",
+}
+
+# --- breakfast ----------------------------------------------------------------------------------
+const BREAKFAST := {
+	"man": ["菠蘿麵包，壓扁的那個。", "袋子下面有合作社側門的鑰匙，", "用完記得還我。", "小滿"],
+	"you": ["先吃，不准說不餓。", "護理包放在你位子旁邊，", "今天換你顧好自己。", "阿佑"],
+	"cen": ["豆漿不要放到冷。", "最後一小節寫在背面，", "人到齊那天再彈。", "阿岑"],
+}
+const BREAKFAST_GOT := {
+	"man": "拿到合作社側門鑰匙", "you": "位子旁邊有一個護理包", "cen": "那首歌的最後一小節", "none": "一份口糧。桌上沒有字條。",
+}
+const BREAKFAST_CLOSE := "吃完了"
+
+# --- plan for the day --------------------------------------------------------------------------------
+const PLAN := {
+	"title": "今天要做什麼", "find": "去找{0}", "supplies": "搬合作社的補給箱", "supplies_key": "有側門鑰匙，可以走捷徑",
+	"supplies_far": "後勤通道繞過去", "supplies_out": "箱子已經搬出來了，還在路上", "supplies_done": "已經搬回教室了",
+	"end": "今天先到這裡", "end_note": "結束這一天，回頭看看", "again": "再看一次昨天的紀錄",
+	"close": "再想想", "full": "大家都在，沒有人要找",
+}
+
+# --- zone broadcast -------------------------------------------------------------------------------------
+const INTERCOM := {
+	"title": "分區廣播", "once": "只夠叫一次，選一支喇叭", "used": "已經用掉了，線路要再修", "yard": "中庭", "stage": "舞台", "canopy": "雨棚",
+	"what": "聽得到的感染者會往那裡走", "none": "還沒修好，要等阿岑回來", "close": "先不要",
+}
+
+# --- end of the test version ------------------------------------------------------------------------------
+const RECAP := {
+	"title": "昨天到今天", "did": "下午", "led": "晚上", "here": "有答到", "away": "還在外面，{0} {1}", "over": "目前的測試版到這裡結束，接下來的日子還沒做好。",
+	"all": "四個名字都有人答。",
+}
+const RECAP_GO := [
+	["restart_same", "同一天再一次"], ["restart_new", "換一個下午"], ["retry_crisis", "回到停電前"], ["stay", "留下來走走"], ["title", "回標題"],
+]
+
+# --- what the log book remembers ------------------------------------------------------------------------------
+const LOG := {
+	"placed_a": "音箱接在舞台前。", "placed_b": "音箱接在中庭。", "placed_none": "收工的時候，音箱還沒接電。",
+	"did_clear": "中庭的折桌搬開了。", "did_cen": "阿岑提早交班，先回教室。", "did_power": "備用電池送到保健室了。",
+	"finished_early": "沒等時段用完就收攤。", "home_early": "停電的時候，阿岑已經在教室。", "home": "{0}回到教室。",
+	"cen_asked": "阿岑說先別放副歌。", "chorus": "副歌在{0}響起來。", "storm": "風雨變大，蓋過了大部分聲音。",
+	"corridor_cleared": "保健室門外安靜下來了。", "evacuated": "保健室的門撐不住，阿佑帶小滿從側門離開。",
+	"rested": "關好門，躺下來等天亮。", "slept": "雨停了，天亮了。", "used_kit": "用護理包包紮了傷口。", "got_key": "早餐袋下面壓著合作社側門的鑰匙。", "breakfast": "{0}留了一袋早餐。",
+	"breakfast_none": "吃了一份口糧。", "plan_find": "決定去找{0}。", "plan_supplies": "決定去搬合作社的補給箱。",
+	"horn": "{0}的喇叭響了一次。", "found": "{0}回到教室，補點了名。", "done_end": "今天先到這裡。",
+	"done_supplies": "補給箱搬進教室了。", "done_find": "{0}回來了。", "took_battery": "拿走音箱裡的電池，剩 {0} 秒。",
+	"fetched": "在{0}接到{1}。", "battery_home": "電池帶回教室，剩 {0} 秒。", "cooked": "用一點電煮了一鍋熱食。",
+	"side_door": "拉開雨棚側門的門閂。", "used_key": "用鑰匙開了合作社側門。", "carried_man": "小滿坐上推車。",
+	"hot_meal": "和 {0} 個人分了一鍋熱食。", "hot_meal_alone": "自己吃完一鍋熱食。", "cold_meal": "吃了一罐冷的。",
+	"bandaged": "阿佑幫你包紮了傷口。", "found_supplies": "在合作社找到一箱補給。", "sent_home": "請{0}先回教室。",
+	"you_pushed": "阿佑接手推車。", "fled": "{0}被追，躲到{1}。", "wrapped_lamp": "保健室的燈亮著，小滿的腳很快固定好了。",
+	"wrapped": "阿佑摸黑固定好小滿的腳。", "cen_hid_song": "歌還在放，阿岑先躲了起來。", "cen_hid": "他們靠近了，阿岑先躲起來。",
+}
+
+## Afternoon on the left, what came of it on the right. No totals, no verdicts.
+const PAIR := {
+	"a": "音箱放在舞台前", "b": "音箱放在中庭", "none": "音箱沒有接電",
+	"chorus_clear": "副歌響了，保健室門外空了下來", "chorus": "副歌響了，聽得到的都往{0}走", "no_chorus": "整晚沒有放到副歌",
+	"cen": "請阿岑提早交班", "cen_early": "停電時她已經在教室等門", "cen_road": "停電時她還在回教室的路上",
+	"cen_stay": "阿岑留下來收線", "cen_fetched": "你回頭接她，她跟著回來了", "cen_sent": "你請她先走，她自己回到教室",
+	"cen_self": "她後來回到教室", "cen_fled": "她被追，躲到{0}", "cen_hid": "他們靠近，她躲了起來", "cen_out": "最後看到她在{0}",
+	"power": "備電送到保健室", "power_lamp": "燈亮著，小滿的腳很快固定好", "power_on": "停電後那裡還有一盞燈",
+	"no_power": "保健室沒有備電", "dark_done": "阿佑摸黑包紮，花了比較久", "dark": "停電後一片黑，腳還沒固定好",
+	"clear": "中庭的折桌搬開", "clear_on": "推車多了一條直的路", "no_clear": "折桌留在中庭", "no_clear_on": "中庭中間擋著兩張桌子",
+	"man_ride": "小滿坐推車回到教室", "man_walk": "小滿扶著你走回教室", "man_self": "小滿自己扶著牆走回教室", "evacuated": "保健室的門撐不住，兩個人換了地方躲",
+	"hot": "熱食吃完，體力都回來了", "cold": "只吃冷罐頭，體力回來一點", "battery": "電池帶回教室，剩 {0} 秒", "slept": "門關好，一路睡到天亮",
+}
+
+
+# --- menus ---------------------------------------------------------------------------------------------------
+const GAME := "明天還要點名"
+const MENU := {
+	"continue": "繼續", "new": "新的一天", "load": "讀取進度", "settings": "設定", "credits": "關於", "quit": "離開遊戲",
+	"resume": "回到遊戲", "title": "回標題", "back": "返回", "pause": "暫停", "school": "海岬科技大學　校慶", "version": "測試版 {0}",
+	"ask_title": "回到標題？上次存檔之後的進度不會留下。", "ask_quit": "離開遊戲？上次存檔之後的進度不會留下。",
+	"yes": "確定", "no": "留下",
+}
+const SLOTS := {"crisis": "停電前", "dawn": "清晨", "quick": "手動存檔"}
+const LOAD := {
+	"title": "讀取進度", "now": "這一局", "last": "上一局", "failed": "讀不出來，原本的進度還在。", "bad": "讀不出來", "home": "教室裡有{0}", "alone": "教室裡還沒有人",
+	"seed": "第 {0} 種下午", "empty_crisis": "警報響起時自動存", "empty_dawn": "天亮時自動存", "empty_quick": "隨時按 {quick_save} 存",
+	"go": "從這裡繼續",
+}
+const LOAD_BAD := {
+	"damaged": "這份紀錄壞了，|其他的不受影響。", "unreadable": "檔案打不開，|可能被別的程式占用。",
+	"newer": "比較新的版本存的，|這一版讀不了。", "older": "舊版本存的，|這一版讀不了。",
+}
+const PHASE := {"day": "校慶下午", "siren": "校外警報", "night": "停電之後", "dawn": "清晨"}
+const SET := {
+	"title": "設定", "sound": "聲音", "picture": "畫面", "help": "輔助", "shake_head": "震動與閃光", "change": "調整", "keys": "按鍵設定", "on": "開", "off": "關", "hold": "按住", "tap": "按一下",
+	"vol_master": "主音量", "vol_music": "音樂", "vol_sfx": "音效", "vol_ambient": "環境音", "vol_voice": "人聲", "fullscreen": "全螢幕",
+	"shake": "畫面震動", "flash": "閃光強度", "captions": "聲音字幕", "sound_icons": "聲音方向圖示", "toggle_grab": "推拉東西", "toggle_run": "跑步", "toggle_sneak": "潛行",
+}
+## One line about the row under the cursor.
+const SET_NOTE := {
+	"vol_master": "全部聲音一起調", "vol_music": "音箱裡的歌，和背景的音樂", "vol_sfx": "腳步、門、罐子這些聲音", "vol_ambient": "雨、風、遠處的人聲",
+	"vol_voice": "說話和廣播", "shake": "調到 0，畫面就不會晃", "flash": "閃電和燈光閃爍，怕閃可以調低", "fullscreen": "視窗和全螢幕切換",
+	"captions": "把聽得到的聲音寫出來，不開喇叭也能玩", "sound_icons": "用圖示和箭頭標出聲音的方向", "toggle_grab": "推音箱、桌子和推車的時候",
+	"toggle_run": "改成按一下就一直跑", "toggle_sneak": "改成按一下就一直蹲低", "keys": "換成你習慣的按鍵", "back": "",
+}
+const KEYSET := {
+	"title": "按鍵設定", "wait": "請按新的按鍵", "cancel": "Esc 取消", "reset": "全部改回預設", "reset_done": "按鍵都改回預設了",
+	"taken": "「{0}」原本是{1}，兩個對調，{1}變成「{2}」", "done": "{0}改成「{1}」了", "same": "{0}還是「{1}」",
+	"locked": "沒有改。「{0}」要留給暫停用", "hint": "選一個動作，再按新的按鍵",
+}
+const ACTION := [
+	["move_up", "往上走"], ["move_down", "往下走"], ["move_left", "往左走"], ["move_right", "往右走"], ["run", "跑"], ["sneak", "潛行"],
+	["use", "互動、推拉"], ["next_target", "換目標"], ["shove", "推開"], ["throw", "投擲"], ["drop", "放下"], ["rotate", "桌子轉向"],
+	["call", "呼叫同伴"], ["remote", "遙控音箱"], ["volume_up", "音量調大"], ["volume_down", "音量調小"], ["book", "點名簿"], ["pause", "暫停"],
+	["quick_save", "快速存檔"], ["hurry", "快轉空檔"],
+]
+const OTHER_ACTION := "別的功能"
+const CREDITS := {
+	"title": "關於",
+	"text": [
+		"《明天還要點名》測試版。程式、美術、音樂與文字都是這個專案自己做的。",
+		"海岬科技大學、校慶和所有人物都是虛構的。",
+		"遊戲引擎：Godot Engine，MIT 授權。",
+		"介面字型：俐方體11號（Cubic 11），ACh 與貢獻者，衍生自 M+ BITMAP FONTS，可自由使用、修改與散布。",
+		"手寫字型：芫荽（Iansui）1.012，But Ko 與 Fontworks，SIL Open Font License 1.1。",
+	],
+	"licence": "Godot 授權全文",
+}
+const DOWN := {
+	"title": "你倒在{0}", "text": "眼前黑了一下，地板很冰。", "text2": "點名簿還抱在手上，名字都還在。",
+	"load": "讀取停電前", "again": "重新佈置", "title_screen": "標題", "load_note": "回到 17:59，校慶佈置照舊", "again_note": "回到 16:06，同一個下午",
+	"load_none": "沒有可以讀的紀錄",
+}
+
+
+static func fill(s: String, a: Variant = "", b: Variant = "", c: Variant = "") -> String:
+	return s.replace("{0}", str(a)).replace("{1}", str(b)).replace("{2}", str(c))
+
+
+static func name_of(id: String) -> String:
+	return Lines.NAMES.get(id, id)

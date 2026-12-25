@@ -8,6 +8,7 @@ extends Node
 const LONGEST := 0.1             ## a hitch slows the game down instead of skipping ahead
 const BUDGET_US := 9000          ## most time per frame spent on ticks
 const REST_SPEED := 14.0         ## how much faster the night passes for someone lying down
+const HURRY := 6.0               ## the same for a player holding the hurry key while nothing can happen
 const LISTEN := 2.6              ## seconds at normal speed after somebody speaks
 const STOPS := {"shove_hit": 0.05, "hurt": 0.09, "door_broken": 0.06, "mate_hurt": 0.03}
 const DOWN_WAIT := 2.4
@@ -168,13 +169,19 @@ func _run(dt: float) -> void:
 		_stop -= dt
 		return
 	_listen -= dt
-	_acc += dt * (REST_SPEED if world.is_set("resting") and _listen <= 0.0 else 1.0)
+	var pace := 1.0
+	if world.is_set("resting") and _listen <= 0.0:
+		pace = REST_SPEED
+	elif playing and Input.is_action_pressed("hurry") and Story.calm(world):
+		pace = HURRY
+	hud.set("hurried", pace == HURRY)
+	_acc += dt * pace
 	var end := Time.get_ticks_usec() + BUDGET_US
 	while _acc >= Tune.DT:
 		_acc -= Tune.DT
 		world.tick(orders if playing else _idle)
 		orders.clear_edges()
-		if Time.get_ticks_usec() > end:
+		if Time.get_ticks_usec() > end or (pace == HURRY and not Story.calm(world)):
 			_acc = 0.0
 	_acc = maxf(_acc, 0.0)
 

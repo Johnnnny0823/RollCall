@@ -1,0 +1,486 @@
+extends Node
+## Pictures of every part of the interface over a plain campus. Started by ui_shot.gd.
+
+const KEEP := "D:/AI-Workspace/scratch/RollCall/ui/test_user"
+
+var out := ""
+var only: PackedStringArray = []
+var hud: Hud
+var menu: Menu
+var view: Node
+var real := false            ## drawn by the game's own StageView
+var w: World
+var done := 0
+
+
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args()
+	out = a[0] if a.size() > 0 else "user://"
+	only = a[1].split(",") if a.size() > 1 and a[1] != "all" else PackedStringArray()
+	DirAccess.make_dir_recursive_absolute(out)
+	DirAccess.make_dir_recursive_absolute(KEEP)
+	Settings.path = KEEP + "/settings.json"      # the player's own files stay out of this
+	DirAccess.remove_absolute(Settings.path)
+	Settings.reload()
+	Saves.dir = KEEP + "/saves"
+	real = not "fake" in a and ResourceLoader.exists("res://src/view/stage_view.gd")
+	_all()
+
+
+func _on(name: String) -> bool:
+	return only.is_empty() or name in only
+
+
+func _all() -> void:
+	seed(7)
+	await get_tree().process_frame
+	view = (load("res://src/view/stage_view.gd") as GDScript).new() if real else UiFakeView.new()
+	add_child(view)
+	hud = Hud.new()
+	add_child(hud)
+	menu = Menu.new()
+	add_child(menu)
+	for m in get_script().get_script_method_list():
+		var n: String = m.name
+		if n.begins_with("shot_") and _on(n.trim_prefix("shot_")):
+			await call(n)
+	print("pictures: ", done, "  view: ", "StageView" if real else "stand-in")
+	get_tree().quit(0)
+
+
+# --------------------------------------------------------------------------
+# Tools
+# --------------------------------------------------------------------------
+func use(world: World, where := Vector2.INF) -> void:
+	w = world
+	w.events.clear()
+	menu.close()
+	hud.visible = true
+	hud.bind(w)
+	hud.top._card_t = 99.0
+	if real:
+		view.bind(w)
+		view.camera_lock = where
+	else:
+		view.look(w, where)
+
+
+func look(where := Vector2.INF) -> void:
+	if real:
+		view.camera_lock = where
+	else:
+		view.look(w, where)
+
+
+func play(seconds: float, o: Orders = null, tick := true) -> void:
+	## Real ticks, real events, sixty HUD frames a second.
+	if o == null:
+		o = Orders.new()
+	for i in int(seconds * 60.0):
+		if tick and not hud.blocks_game():
+			w.tick(o)
+			o.clear_edges()
+		var ev := w.events.duplicate()
+		w.events.clear()
+		if real:
+			view.consume(ev, w)
+		hud.consume(ev, w, view)
+		if real:
+			view.frame(w, 1.0, 1.0 / 60.0)
+		hud.frame(w, view, 1.0 / 60.0)
+	if not real:
+		view.look(w, view.at)
+
+
+func still(seconds: float) -> void:
+	await play(seconds, null, false)
+
+
+func snap(name: String) -> void:
+	for i in 4:
+		await get_tree().process_frame
+	var win := get_viewport().get_visible_rect().size
+	var file := "%s/%s_%d.png" % [out, name, int(win.y)]
+	get_viewport().get_texture().get_image().save_png(file)
+	done += 1
+
+
+func wait(frames: int) -> void:
+	## The menu keeps its own time; under it the HUD is called with none.
+	for i in frames:
+		hud.frame(w, view, 0.0)
+		await get_tree().process_frame
+
+
+func teach(all := true) -> void:
+	hud.hint.learned.clear()
+	if all:
+		for k: String in Words.HINT:
+			hud.hint.learned[k] = true
+
+
+# --------------------------------------------------------------------------
+# Scenes
+# --------------------------------------------------------------------------
+func shot_prompt() -> void:
+	teach()
+	use(Scenes.day(3, "a", 1.0), Vector2(640, 520))
+	w.player.pos = w.speaker().pos + Vector2(-22, 8)
+	w.player.face = Vector2.RIGHT
+	await play(0.6)
+	hud.talk.clear()
+	await still(0.3)
+	await snap("prompt_day")
+	use(Scenes.night(3, "a", false, 8.0), Vector2(640, 520))
+	w.sick.clear()
+	w.player.pos = w.speaker().pos + Vector2(-22, 8)
+	w.player.face = Vector2.RIGHT
+	for th: Thing in w.things.values():      # something else within reach, so F has work
+		if th.kind == "can":
+			th.pos = w.player.pos + Vector2(-9, 5)
+			break
+	await play(0.5)
+	hud.talk.clear()
+	await play(0.5)
+	await snap("prompt")
+	hud.top.near(Lines.WHY.full)
+	await still(0.2)
+	await snap("prompt_near")
+
+
+func shot_bed() -> void:
+	teach()
+	use(Scenes.night(3, "a", true, 22.0), Vector2(200, 150))
+	w.sick.clear()
+	w.doors.base_e.open = false
+	w.doors.base_s.open = false
+	w._dirty = true
+	w.player.pos = w.anchor("bedroll") + Vector2(12, 4)
+	w.player.face = Vector2.LEFT
+	await play(0.5)
+	hud.talk.clear()
+	hud.top._goal_t = 99.0
+	await play(0.4)
+	await snap("bed")
+	var o := Orders.new()
+	o.use = true
+	o.use_hit = true
+	await play(1.0, o)
+	await snap("bed_hold")
+	await play(1.2, o)
+	o.use = false
+	for i in 30:
+		await play(0.2, o)
+	await snap("rest")
+	w.flags.erase("resting")
+	w.events.append({"e": "rest_stop", "why": "danger", "pos": w.player.pos})
+	w.events.append({"e": "saved", "slot": "quick", "why": "", "pos": w.player.pos})
+	await still(0.6)
+	await snap("rest_stop")
+	w.events.append({"e": "saved", "slot": "quick", "why": "unwritable", "pos": w.player.pos})
+	await still(0.6)
+	await snap("save_failed")
+
+
+func shot_heal() -> void:
+	teach()
+	use(Scenes.night(3, "a", false, 8.0))
+	w.sick.clear()
+	w.player.pos = Vector2(700, 600)
+	w.player.hp = 1
+	for th: Thing in w.things.values():
+		if th.kind == "kit":
+			th.at = "hand"
+			w.player.hands.append(th.id)
+			break
+	look(w.player.pos)
+	await play(0.8)
+	hud.talk.clear()
+	await play(0.3)
+	await snap("heal")
+
+
+func shot_talk() -> void:
+	teach()
+	use(Scenes.night(3, "a", false, 26.0))
+	w.player.pos = Vector2(760, 610)
+	look(w.player.pos)
+	hud.talk.clear()
+	hud.ears.clear()
+	for i in 3:
+		w.events.append({"e": "heard", "kind": "bang", "level": 9.0, "loud": 18.0, "src": "sick", "pos": Vector2(1290, 312)})
+	w.events.append({"e": "heard", "kind": "can", "level": 7.0, "loud": 9.0, "src": "can", "pos": Vector2(700, 640)})
+	w.events.append({"e": "heard", "kind": "song", "level": 14.0, "loud": 44.0, "src": "speaker", "pos": Vector2(616, 340)})
+	w.events.append({"e": "heard", "kind": "growl", "level": 5.0, "loud": 8.5, "src": "sick", "pos": Vector2(1180, 700)})
+	w.events.append({"e": "heard", "kind": "step", "level": 2.0, "loud": 4.0, "src": "cen", "pos": Vector2(240, 640)})
+	w.events.append({"e": "say", "who": "you", "key": "you_trapped", "radio": true, "pos": Vector2.ZERO})
+	w.events.append({"e": "say", "who": "cen", "key": "cen_dont_chorus", "radio": false, "pos": Vector2.ZERO})
+	await play(0.6, null, false)
+	await snap("talk")
+	hud.talk.clear()
+	w.events.append({"e": "announce", "key": "announce_close", "pos": Vector2.ZERO})
+	w.events.append({"e": "say", "who": "man", "key": "man_talk1", "radio": false, "pos": Vector2.ZERO})
+	await play(0.6, null, false)
+	await snap("talk_pa")
+
+
+func shot_night() -> void:
+	teach()
+	use(Scenes.night(3, "a", false, 20.0))
+	w.player.pos = w.speaker().pos + Vector2(-24, 8)
+	w.player.hp = 2
+	w.player.stamina = 40.0
+	w.player.stamina_max = 74.0
+	var o := Orders.new()
+	o.remote = true
+	await play(1.0, o)
+	w.speaker().song = 15.0
+	await play(0.4)
+	await snap("night")
+	hud.remote.complain("no_battery")
+	await still(0.3)
+	await snap("night_why")
+
+
+func shot_hands() -> void:
+	teach()
+	use(Scenes.night(5, "b", false, 20.0))
+	w.sick.clear()
+	w.player.hp = 3
+	var th := w.battery_at("speaker")
+	th.at = "hand"
+	w.player.hands = [th.id]
+	for t: Thing in w.things.values():
+		if t.kind == "can" and w.player.hands.size() < 2:
+			t.at = "hand"
+			w.player.hands.append(t.id)
+	await play(0.5)
+	await snap("hands")
+
+
+func shot_hint() -> void:
+	teach(false)
+	use(World.fresh(4), Vector2(1024, 520))
+	hud.top.title("day")
+	await play(1.0)
+	await snap("title_day")
+	await play(3.4)
+	await snap("hint_move")
+	teach(false)
+	hud.hint.learned["move"] = true
+	w.player.pos = w.speaker().pos + Vector2(-26, 6)
+	hud.hint.clear()
+	await play(2.0)
+	await snap("hint_push")
+
+
+func shot_news() -> void:
+	teach()
+	use(Scenes.day(3, "a", 1.0), Vector2(640, 520))
+	w.flags.tested = true
+	w.clock += 42.0
+	w.events.append({"e": "slot_used", "task": "clear", "left": 1, "pos": Vector2.ZERO})
+	await play(0.5)
+	await snap("news")
+
+
+func shot_book() -> void:
+	teach()
+	use(Scenes.night(3, "a", false, 40.0))
+	_log_a_day()
+	hud.toggle_book()
+	await still(0.5)
+	await snap("book")
+	hud.panel.wheel(-1)
+	await still(0.1)
+	await snap("book_prev")
+
+
+func shot_duty() -> void:
+	teach()
+	use(Scenes.day(3, "a", 1.0))
+	w.flags.tested = true
+	w.flags.did_clear = true
+	w.flags.slots_used = 1
+	w.events.append({"e": "panel", "name": "duty", "who": "", "pos": Vector2.ZERO})
+	await still(0.5)
+	await snap("duty")
+	hud.panel._choose(hud.panel.find("finish"))
+	await still(0.2)
+	await snap("duty_ask")
+
+
+func shot_roll() -> void:
+	teach()
+	use(Scenes.dawn(3, ["you", "man"], "a"), Vector2(250, 180))
+	w.player.pos = Vector2(170, 92)
+	w.events.append({"e": "roll_start", "pos": w.player.pos})
+	hud.top._card_t = 99.0
+	w.events.append({"e": "roll_name", "who": "cen", "here": false, "pos": w.anchor("seat_cen")})
+	await play(2.6, null, false)
+	await snap("roll_first")
+	w.events.append({"e": "roll_name", "who": "you", "here": true, "pos": Vector2.ZERO})
+	await play(2.3, null, false)
+	w.events.append({"e": "roll_name", "who": "man", "here": true, "pos": Vector2.ZERO})
+	await play(2.3, null, false)
+	w.events.append({"e": "roll_name", "who": "player", "here": true, "pos": Vector2.ZERO})
+	await play(2.0, null, false)
+	w.events.append({"e": "roll_end", "n": 3, "pos": Vector2.ZERO})
+	await play(1.2, null, false)
+	await snap("roll")
+
+
+func _dawn(home := ["you", "man"]) -> void:
+	use(Scenes.dawn(3, home, "a"), Vector2(250, 180))
+	w.flags.rolled = true
+	_log_a_day()
+
+
+func shot_clue() -> void:
+	teach()
+	_dawn(["you"])
+	await _panel("clue", "cen")
+	await snap("clue")
+	hud.back()
+	await still(0.3)
+	await _panel("clue", "man")
+	await snap("clue_man")
+
+
+func shot_breakfast() -> void:
+	teach()
+	_dawn()
+	for who: String in ["man", "you", "cen", "none"]:
+		await _panel("breakfast", who)
+		await still(1.4)
+		await snap("breakfast_" + who)
+		hud.back()
+		await still(0.3)
+
+
+func shot_plan() -> void:
+	teach()
+	_dawn(["you"])
+	w.flags.plan = "cen"
+	await _panel("plan", "")
+	await snap("plan")
+
+
+func shot_intercom() -> void:
+	teach()
+	_dawn(["cen", "you"])
+	await _panel("intercom", "")
+	hud.panel.focus("horn:stage")
+	await still(0.2)
+	await snap("intercom")
+
+
+func shot_recap() -> void:
+	teach()
+	_dawn(["you", "man"])
+	await _panel("recap", "")
+	await still(2.0)
+	await snap("recap")
+
+
+func _write_saves() -> void:
+	for slot: String in Saves.SLOTS:
+		Saves.discard(slot)
+	Saves.write("crisis", Scenes.night(12, "a", false, 1.0))
+	Saves.write("dawn", Scenes.dawn(12, ["you", "man"], "a"))
+	Saves.new_run()
+	Saves.write("crisis", Scenes.night(27, "b", true, 2.0))
+	Saves.write("quick", Scenes.night(27, "b", true, 40.0))
+	var f := FileAccess.open(Saves.dir + "/last_crisis.json", FileAccess.WRITE)
+	f.store_string("{ torn")
+	f.close()
+
+
+func shot_menu() -> void:
+	use(World.fresh(9), Vector2(41.5, 25.6) * 16.0)
+	await play(4.0)
+	hud.visible = false
+	for slot: String in Saves.SLOTS:
+		Saves.discard(slot)
+	menu.open_title()
+	await wait(80)
+	await snap("title_first")
+	_write_saves()
+	menu.open_title()
+	await wait(80)
+	await snap("title")
+	menu._chosen("load")
+	await wait(30)
+	await snap("load")
+	menu._step_back()
+	menu._chosen("set")
+	menu.page.focus("vol_music")
+	await wait(30)
+	await snap("set")
+	menu._chosen("keys")
+	menu.page.focus("shove")
+	menu.page._choose(menu.page.find("shove"))
+	await wait(30)
+	await snap("keys_wait")
+	var k := InputEventKey.new()
+	k.pressed = true
+	k.physical_keycode = KEY_E
+	k.keycode = KEY_E
+	menu.page.handle(k)
+	await wait(10)
+	await snap("keys")
+	Settings.reset_keys()
+	menu._step_back()
+	menu._step_back()
+	menu._chosen("about")
+	await wait(30)
+	await snap("about")
+	menu._chosen("licence")
+	await wait(30)
+	await snap("licence")
+	menu.close()
+
+
+func shot_pause() -> void:
+	teach()
+	_write_saves()
+	use(Scenes.night(3, "a", false, 12.0))
+	await play(0.6)
+	menu.open_pause()
+	await wait(30)
+	await snap("pause")
+	Saves.discard("last_crisis")
+	Saves.discard("last_dawn")
+	menu._chosen("load")
+	await wait(20)
+	await snap("load_one")
+	menu._step_back()
+	menu.page._choose(menu.page.find("quit"))
+	await wait(20)
+	await snap("pause_ask")
+	menu.close()
+	w.player.hp = 0
+	w.flags.down_place = "courtyard"
+	w.flags.down_clock = w.clock
+	menu.open_down(w)
+	await wait(40)
+	await snap("down")
+	menu.close()
+
+
+func _panel(name: String, who: String) -> void:
+	w.events.append({"e": "panel", "name": name, "who": who, "pos": Vector2.ZERO})
+	await still(0.6)
+
+
+func _log_a_day() -> void:
+	w.log_book.clear()
+	var c := 1085.0
+	for q: Array in [["placed", {"place": "a"}], ["did_clear", {}], ["did_cen", {}], ["home_cen", {"early": true}], ["cen_asked", {}], ["chorus", {"place": "stage"}],
+			["corridor_cleared", {}], ["wrapped", {"lamp": false}], ["fetched_you", {"place": "clinic"}], ["carried_man", {}], ["fled_cen", {"place": "service"}],
+			["battery_home", {"left": 11.2}], ["home_man", {}], ["home_you", {}], ["hot_meal", {"with": 2}], ["slept", {"home": 2, "battery": 3.0}],
+			["breakfast", {"from": "man"}], ["got_key", {}], ["plan", {"what": "cen"}]]:
+		var d := {"key": q[0], "clock": c}
+		d.merge(q[1])
+		w.log_book.append(d)
+		c += 3.0

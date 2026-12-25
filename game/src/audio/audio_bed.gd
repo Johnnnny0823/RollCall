@@ -1,0 +1,46 @@
+class_name AudioBed
+extends RefCounted
+## One long loop whose level is steered. It starts when it is wanted and stops when silent.
+
+var p := AudioStreamPlayer.new()
+var now := 0.0                 ## amplitude, 1 = as mixed
+var want := 0.0
+var up := 1.2                  ## seconds to get about two thirds of the way
+var down := 1.2
+var trim := 0.0                ## dB
+var anywhere := true           ## start at a random place in the loop
+var seconds := 0.0
+
+
+func _init(id: String, bus: String, trim_db := 0.0, up_s := 1.2, down_s := 1.2) -> void:
+	p.stream = AudioBank.shared().piece(id)
+	p.bus = bus
+	p.name = id
+	seconds = AudioBank.shared().seconds(id)
+	trim = trim_db
+	up = up_s
+	down = down_s
+
+
+func step(dt: float) -> void:
+	var tc := up if want > now else down
+	now = want if tc <= 0.0 else lerpf(now, want, 1.0 - exp(-dt / tc))
+	if absf(now - want) < 0.002:
+		now = want
+	if now > 0.0:
+		p.volume_db = linear_to_db(now) + trim
+		if not p.playing:
+			p.play(AudioBank.shared().rng.randf() * seconds * 0.98 if anywhere else 0.0)
+	elif p.playing:
+		p.stop()
+
+
+func snap(v: float) -> void:
+	want = v
+	now = v
+
+
+func cut() -> void:
+	## Gone within one mix step.
+	snap(0.0)
+	p.stop()

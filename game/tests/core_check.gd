@@ -81,7 +81,7 @@ func _click(button: MouseButton, down := true) -> InputEventMouseButton:
 
 func _test_settings(s: Node) -> void:
 	var path: String = s.path
-	_check(s.binds.size() == 20 and InputMap.has_action("quick_save") and InputMap.action_get_events("move_up").size() == 1, "settings: actions registered")
+	_check(s.binds.size() == 21 and InputMap.has_action("quick_save") and InputMap.action_get_events("move_up").size() == 1, "settings: actions registered")
 	var names: Array = ["move_up", "run", "sneak", "use", "shove", "throw", "remote", "volume_up", "volume_down", "pause", "book", "dev_overlay"].map(func(a: String) -> String: return s.label(a))
 	_check(names == ["W", "左 Shift", "Ctrl", "E", "左鍵", "右鍵", "空白鍵", "滾輪上", "滾輪下", "Esc", "Tab", "F3"], "settings: labels", str(names))
 

@@ -12,6 +12,8 @@ var binds: Dictionary
 var cursor := Vector2(640, 360)
 var log_input := false
 var pressed_total := 0
+var checks := 0
+var bad := 0
 var _held := {}
 var _lift: Array[String] = []       ## released on the next frame
 var _call_left := 0.0
@@ -119,11 +121,32 @@ func point(at: Vector2) -> void:
 # --------------------------------------------------------------------------
 # Panels, worked with the mouse
 # --------------------------------------------------------------------------
+func page() -> Node:
+	return main.menu.page if main.menu.page != null else main.hud.panel
+
+
+func strike(code: Key) -> void:
+	## Any key at all, bound or not.
+	for down: bool in [true, false]:
+		var k := InputEventKey.new()
+		k.physical_keycode = code
+		k.keycode = code
+		k.pressed = down
+		Input.parse_input_event(k)
+		await framed
+
+
+func check(ok: bool, what: String, detail := "") -> void:
+	checks += 1
+	bad += 0 if ok else 1
+	say("%s %s%s" % ["PASS" if ok else "FAIL", what, "" if detail == "" else "  [%s]" % detail])
+
+
 func click(id: String) -> bool:
 	for _i in 90:
-		var page: Node = main.hud.panel
-		if page != null and page.t > 0.25 and page.live:
-			var s: Dictionary = page.find(id)
+		var now := page()
+		if now != null and now.t > 0.25 and now.live:
+			var s: Dictionary = now.find(id)
 			if not s.is_empty() and s.on:
 				point(Vector2(Rect2(s.r).get_center()) * UiLook.u)
 				await framed
@@ -133,7 +156,7 @@ func click(id: String) -> bool:
 				await framed
 				return true
 		await framed
-	return fail("no button %s on the open panel (%s)" % [id, main.hud.panel_name])
+	return fail("no button %s on the open page (%s %s)" % [id, main.menu.page_name, main.hud.panel_name])
 
 
 func choose(what: String) -> bool:
