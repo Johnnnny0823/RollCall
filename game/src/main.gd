@@ -1,5 +1,232 @@
 extends Node
+## The program around the simulation: one clock, one world, and the order in which the
+## picture, the interface and the sound hear about it.
+##
+## Boot arguments after `++`, for tests and captures:
+##   --play  --seed N  --load SLOT  --saves DIR  --unattended (no pause when focus is lost)
+
+const LONGEST := 0.1             ## a hitch slows the game down instead of skipping ahead
+const BUDGET_US := 9000          ## most time per frame spent on ticks
+const REST_SPEED := 14.0         ## how much faster the night passes for someone lying down
+const LISTEN := 2.6              ## seconds at normal speed after somebody speaks
+const STOPS := {"shove_hit": 0.05, "hurt": 0.09, "door_broken": 0.06, "mate_hurt": 0.03}
+const DOWN_WAIT := 2.4
+const TITLE_SPOT := Vector2(41.5, 25.6) * 16.0
+
+var world: World
+var orders := Orders.new()
+var pilot := Pilot.new()
+var view := StageView.new()
+var hud := Hud.new()
+var menu := Menu.new()
+var audio := AudioDirector.new()
+var playing := false             ## false while the title is up and the campus idles behind it
+var unattended := false
+var recent: Array[Dictionary] = []     ## last frame's events, for tests that watch
+
+var _idle := Orders.new()
+var _acc := 0.0
+var _stop := 0.0
+var _listen := 0.0
+var _down := -1.0
+var _was_open := false
+var _was_blocked := false
 
 
 func _ready() -> void:
-	print("RollCall")
+	get_tree().auto_accept_quit = true
+	for n: Node in [view, hud, menu, audio]:
+		add_child(n)
+	hud.pick.connect(func(choice: String) -> void: orders.choose = choice)
+	hud.ask.connect(_asked)
+	menu.new_game.connect(new_game)
+	menu.load_game.connect(load_game)
+	menu.resume.connect(_resume)
+	menu.to_title.connect(title)
+	menu.quit.connect(func() -> void: get_tree().quit())
+	_boot(OS.get_cmdline_user_args())
+
+
+func _boot(a: PackedStringArray) -> void:
+	unattended = "--unattended" in a
+	var saves := _arg(a, "--saves")
+	if saves != "":
+		Saves.dir = saves
+	var slot := _arg(a, "--load")
+	if slot != "" and load_game(slot):
+		return
+	if "--play" in a:
+		new_game(int(_arg(a, "--seed")))
+	else:
+		title()
+
+
+static func _arg(a: PackedStringArray, key: String) -> String:
+	var i := a.find(key)
+	return a[i + 1] if i >= 0 and i + 1 < a.size() else ""
+
+
+# --------------------------------------------------------------------------
+# Which world is running
+# --------------------------------------------------------------------------
+func title() -> void:
+	_enter(World.fresh(randi() % 9000 + 1), false)
+	view.camera_lock = TITLE_SPOT
+	menu.open_title()
+
+
+func new_game(seed_number: int) -> void:
+	Saves.new_run()
+	_enter(World.fresh(seed_number if seed_number > 0 else randi() % 9999 + 1), true)
+
+
+func load_game(slot: String) -> bool:
+	var r := Saves.read(slot)
+	if not r.ok:
+		return false          # the menu lists why; whatever was running goes on
+	_enter(r.world, true)
+	if r.from_backup:
+		world.cue("loaded", world.player.pos, {"slot": slot, "why": r.why})
+	return true
+
+
+func _enter(w: World, play: bool) -> void:
+	world = w
+	playing = play
+	_acc = 0.0
+	_stop = 0.0
+	_listen = 0.0
+	_down = -1.0
+	view.camera_lock = Vector2.INF
+	hud.visible = play
+	if play:
+		menu.close()
+	orders.clear_edges()
+	pilot.reset()
+	view.bind(w)
+	hud.bind(w)
+	audio.bind(w)
+
+
+func _resume() -> void:
+	menu.close()
+	pilot.reset()
+
+
+func _asked(what: String) -> void:
+	match what:
+		"retry_crisis":
+			load_game("crisis")
+		"restart_same":
+			new_game(world.seed_value)
+		"restart_new":
+			new_game(0)
+		"title":
+			title()
+
+
+# --------------------------------------------------------------------------
+# Every frame
+# --------------------------------------------------------------------------
+func _process(dt: float) -> void:
+	dt = minf(dt, LONGEST)
+	_keys()
+	var open := menu.is_open()
+	if open != _was_open:
+		_was_open = open
+		audio.menu(open)
+	var blocked := hud.blocks_game()
+	if blocked != _was_blocked:
+		_was_blocked = blocked
+		pilot.reset()
+	var running := not playing or not (open or blocked)
+	if playing and running:
+		pilot.read(orders, view, dt)
+	if running:
+		_run(dt)
+	var ev := world.events.duplicate()
+	world.events.clear()
+	_react(ev)
+	recent = ev
+	view.consume(ev, world)
+	if playing:
+		hud.consume(ev, world, view)
+	audio.consume(ev, world)
+	var still := dt if running else 0.0
+	view.frame(world, clampf(_acc / Tune.DT, 0.0, 1.0), still)
+	if playing:
+		hud.frame(world, view, dt if not open else 0.0)
+	audio.frame(world, view, dt)
+	if _down > 0.0 and not open:
+		_down -= dt
+		if _down <= 0.0:
+			menu.open_down(world)
+
+
+func _run(dt: float) -> void:
+	if _stop > 0.0:
+		_stop -= dt
+		return
+	_listen -= dt
+	_acc += dt * (REST_SPEED if world.is_set("resting") and _listen <= 0.0 else 1.0)
+	var end := Time.get_ticks_usec() + BUDGET_US
+	while _acc >= Tune.DT:
+		_acc -= Tune.DT
+		world.tick(orders if playing else _idle)
+		orders.clear_edges()
+		if Time.get_ticks_usec() > end:
+			_acc = 0.0
+	_acc = maxf(_acc, 0.0)
+
+
+func _react(ev: Array[Dictionary]) -> void:
+	## What the program itself does about events. Hit-stop skips ticks, so the outcome of a
+	## fight never depends on it.
+	var more: Array[Dictionary] = []
+	for e in ev:
+		match e.e:
+			"save":
+				more.append(_save(e.slot))
+			"say":
+				_listen = LISTEN
+			"down":
+				_down = DOWN_WAIT
+		if STOPS.has(e.e):
+			_stop = maxf(_stop, STOPS[e.e] * Settings.num("shake"))
+	ev.append_array(more)
+
+
+func _save(slot: String) -> Dictionary:
+	return {"e": "saved", "pos": world.player.pos, "slot": slot, "why": Saves.write(slot, world)}
+
+
+func _keys() -> void:
+	if not playing or menu.is_open():
+		return
+	if Input.is_action_just_pressed("pause"):
+		if not hud.back():
+			pause()
+	elif Input.is_action_just_pressed("book"):
+		hud.toggle_book()
+	elif Input.is_action_just_pressed("dev_overlay"):
+		view.dev_overlay = not view.dev_overlay
+	elif Input.is_action_just_pressed("quick_save") and world.player.hp > 0 and not hud.blocks_game():
+		world.cue("save", world.player.pos, {"slot": "quick"})
+
+
+func pause() -> void:
+	if playing and not menu.is_open() and _down < 0.0:
+		menu.open_pause()
+		pilot.reset()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		pilot.motion((event as InputEventMouse).position)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and world != null and not unattended:
+		pause()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		pilot.reset()

@@ -32,6 +32,7 @@ func _run() -> void:
 	_test_round_trips()
 	_test_failures()
 	_test_repeat()
+	_test_runs()
 
 	_wipe(_root_dir)
 	settings.path = real_path
@@ -213,10 +214,12 @@ func _test_pilot(s: Node) -> void:
 	await process_frame
 	p.read(o, view, dt)
 	_check(not o.has_aim, "pilot: untouched mouse gives no aim")
+	p.motion(Vector2(320, 180))
+	p.read(o, view, dt)
 	_send([_click(MOUSE_BUTTON_LEFT)])
 	p.read(o, view, dt)
 	_send([_click(MOUSE_BUTTON_LEFT, false)])
-	_check(o.has_aim and o.aim == view.to_world(root.get_mouse_position()), "pilot: click makes aim present")
+	_check(o.has_aim and o.aim == view.to_world(Vector2(320, 180)), "pilot: click makes aim present")
 	p.read(o, view, 4.0)
 	_check(not o.has_aim, "pilot: aim expires")
 	view.queue_free()
@@ -438,3 +441,24 @@ func _test_repeat() -> void:
 	var row: Dictionary = Saves.list()[0]
 	_check(row.ok and row.phase == w.phase and row.seed == 1 and row.saved_at > 0 and row.home is Array, "saves: list details", str(row))
 	Saves.discard("crisis")
+
+
+func _test_runs() -> void:
+	## A new game must not write over the one before it.
+	for slot: String in Saves.SLOTS:
+		Saves.discard(slot)
+	var w := Scenes.night(1, "a", false, 5.0)
+	w.clock = 1111.0
+	Saves.write("crisis", w)
+	Saves.new_run()
+	_check(not Saves.read("crisis").ok and Saves.read("last_crisis").ok, "runs: the old crisis save moves aside")
+	Saves.new_run()
+	_check(Saves.read("last_crisis").ok, "runs: a game that never saved leaves it there")
+	w.clock = 1222.0
+	Saves.write("crisis", w)
+	_check(is_equal_approx(Saves.read("last_crisis").world.clock, 1111.0) and is_equal_approx(Saves.read("crisis").world.clock, 1222.0), "runs: both are separate")
+	var t0 := Time.get_ticks_usec()
+	Saves.write("dawn", w)
+	print("one save takes %.1f ms, %d bytes" % [(Time.get_ticks_usec() - t0) / 1000.0, FileAccess.get_file_as_bytes(Saves.dir + "/dawn.json").size()])
+	for slot: String in Saves.SLOTS:
+		Saves.discard(slot)

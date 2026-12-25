@@ -21,7 +21,12 @@ static func afternoon(b: Bot, place: String, tasks: Array) -> bool:
 					if not await b.push_table(leg[0], Vector2(leg[1], leg[2]) * 16.0, 40.0, 7.0):
 						return false
 			"cen":
-				if not await b.go(w.mates.cen.pos, 20.0) or not await b.tap("cen"):
+				for _i in 6:       # she may still be carrying things over
+					if not await b.go(w.mates.cen.pos, 20.0):
+						return false
+					if await b.tap("cen", 0.6) and w.is_set("did_cen"):
+						break
+				if not w.is_set("did_cen"):
 					return b.fail("could not ask Cen")
 			"power":
 				if not await b.go(w.anchor("battery_spare"), 14.0) or not await b.tap("battery_spare"):
@@ -31,8 +36,7 @@ static func afternoon(b: Bot, place: String, tasks: Array) -> bool:
 		await b.wait(0.7)
 		b.say("task %s done, slots left %d, %s" % [task, Story.slots_left(w), Lines.clock(w.clock)])
 	if Story.slots_left(w) > 0:
-		b.o.choose = "duty:finish"
-		await b.ticked
+		return await b.choose("duty:finish")
 	return true
 
 
@@ -159,9 +163,18 @@ static func morning(b: Bot, plan: String) -> bool:
 	if not await b.go(w.anchor("seat_player"), 14.0) or not await b.tap("breakfast"):
 		return b.fail("breakfast failed")
 	b.say("breakfast from " + String(w.flags.get("breakfast_from", "?")))
-	b.o.choose = "plan:" + plan
-	await b.ticked
+	if not await b.choose("plan:" + plan):
+		return false
 	if plan == "supplies":
+		var side: Door = w.doors.coop_n
+		if w.is_set("has_key"):
+			if not await b.travel(side._mid + Vector2(0, -15), 7.0):
+				return false
+			for _i in 3:
+				if not side.latched:
+					break
+				await b.tap("coop_n")
+			b.say("side door unlocked: %s" % [not side.latched])
 		if not await b.travel(w.anchor("coop_supplies"), 18.0) or not await b.tap("supplies"):
 			return b.fail("supplies not reached")
 		if not await b.travel(w.anchor("base_center"), 20.0, 120.0):
@@ -421,3 +434,54 @@ static func knocked_out(b: Bot) -> void:
 	b.say("down: %s at %s" % [w.player.hp <= 0, w.flags.get("down_place", "?")])
 	b.failed = ""
 	w.flags.goal_done = w.player.hp <= 0
+
+
+# --------------------------------------------------------------------------
+# Trying to break it: does one habit solve everything?
+# --------------------------------------------------------------------------
+static func _cart_run(b: Bot, place: String, tasks: Array, song: bool, stops: Array, wait_for := 17.0) -> bool:
+	## Cart to the clinic by the canopy and home along `stops`, with or without the song.
+	var w := b.w
+	if not await afternoon(b, place, tasks):
+		return false
+	if not await until_night(b, w.anchor("cart_start") + Vector2(-4, 14)):
+		return false
+	await b.wait(wait_for)
+	if song:
+		await b.press("remote")
+	if not await fetch_cart_to_clinic(b, "canopy") or not await board(b):
+		return false
+	return await home_with_cart(b, stops) and await seal(b)
+
+
+static func silent_corridor(b: Bot) -> void:
+	if await _cart_run(b, "a", ["cen", "clear"], false, []) and await night_rest(b):
+		await morning(b, "end")
+
+
+static func silent_low(b: Bot) -> void:
+	if await _cart_run(b, "a", ["cen", "clear"], false, LOW_ROAD) and await night_rest(b):
+		await morning(b, "end")
+
+
+static func a_low_road(b: Bot) -> void:
+	## The way that works for B, with the crowd standing on it.
+	if await _cart_run(b, "a", ["cen", "clear"], true, LOW_ROAD) and await night_rest(b):
+		await morning(b, "end")
+
+
+static func a_corridor(b: Bot) -> void:
+	if await _cart_run(b, "a", ["cen", "clear"], true, []) and await night_rest(b):
+		await morning(b, "end")
+
+
+static func a_no_clear(b: Bot) -> void:
+	## The stalls still stand, so the crowd has to come round by the lanes.
+	if await _cart_run(b, "a", ["cen", "power"], true, []) and await night_rest(b):
+		await morning(b, "end")
+
+
+static func at_once(b: Bot) -> void:
+	## No waiting: song and cart the moment the lights go out.
+	if await _cart_run(b, "a", ["cen", "clear"], true, [], 0.5) and await night_rest(b):
+		await morning(b, "end")

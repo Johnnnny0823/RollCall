@@ -1,0 +1,164 @@
+class_name KeyBot
+extends Bot
+## The same bot, but its hands are a keyboard and a mouse: every wish becomes real input
+## events for the running program, which has to turn them back into Orders by itself.
+
+signal framed
+
+const TAPS := {"shove": "shove", "throw": "throw", "remote": "remote", "rotate": "rotate", "next": "next_target", "drop": "drop"}
+
+var main: Node
+var binds: Dictionary
+var cursor := Vector2(640, 360)
+var log_input := false
+var pressed_total := 0
+var _held := {}
+var _lift: Array[String] = []       ## released on the next frame
+var _call_left := 0.0
+var _panel_t := 0.0
+var _picking := false
+
+
+func _init(program: Node, settings: Node) -> void:
+	super(program.world)
+	main = program
+	binds = settings.binds
+
+
+func feed(dt: float) -> void:
+	## Called once per rendered frame, before the program reads the keyboard.
+	framed.emit()
+	for a in _lift:
+		_hand(a, false)
+	_lift.clear()
+	if main.hud.blocks_game() or main.menu.is_open():
+		for a: String in ["move_up", "move_down", "move_left", "move_right", "run", "sneak", "use"]:
+			_hand(a, false)
+		o.clear_edges()
+		_panel_t += dt
+		if not _picking and main.hud.blocks_game() and _panel_t > 0.7 and String(main.hud.panel_name) != "recap":
+			tap_key("pause")
+			_panel_t = 0.0
+		return
+	_panel_t = 0.0
+	_hand("move_left", o.move.x < -0.35)
+	_hand("move_right", o.move.x > 0.35)
+	_hand("move_up", o.move.y < -0.35)
+	_hand("move_down", o.move.y > 0.35)
+	_hand("run", o.run)
+	_hand("sneak", o.sneak)
+	if o.has_aim:
+		point(main.view.to_screen(o.aim))
+	if o.use_hit:
+		_hand("use", false)
+		_hand("use", true)
+		if not o.use:
+			_lift.append("use")
+	else:
+		_hand("use", o.use)
+	for k: String in TAPS:
+		if o.get(k):
+			tap_key(TAPS[k])
+	if o.volume != 0:
+		tap_key("volume_up" if o.volume > 0 else "volume_down")
+	if o.call_tap:
+		tap_key("call")
+	if o.call_hold:
+		_call_left = 0.45
+	if _call_left > 0.0:
+		_call_left -= dt
+		_hand("call", _call_left > 0.0)
+	o.clear_edges()
+	o.has_aim = false
+
+
+func tap_key(action: String) -> void:
+	if _held.get(action, false):
+		_hand(action, false)
+	_hand(action, true)
+	_lift.append(action)
+
+
+func _hand(action: String, down: bool) -> void:
+	if _held.get(action, false) == down:
+		return
+	_held[action] = down
+	var b: Dictionary = binds[action]
+	if b.has("key"):
+		var k := InputEventKey.new()
+		k.physical_keycode = b.key
+		k.keycode = b.key
+		k.pressed = down
+		Input.parse_input_event(k)
+	elif b.has("mouse"):
+		_button(b.mouse, down)
+	if down:
+		pressed_total += 1
+
+
+func _button(index: int, down: bool) -> void:
+	var m := InputEventMouseButton.new()
+	m.button_index = index as MouseButton
+	m.pressed = down
+	m.position = cursor
+	m.global_position = cursor
+	Input.parse_input_event(m)
+
+
+func point(at: Vector2) -> void:
+	if at.distance_to(cursor) < 0.5:
+		return
+	var m := InputEventMouseMotion.new()
+	m.relative = at - cursor
+	m.position = at
+	m.global_position = at
+	cursor = at
+	Input.parse_input_event(m)
+
+
+# --------------------------------------------------------------------------
+# Panels, worked with the mouse
+# --------------------------------------------------------------------------
+func click(id: String) -> bool:
+	for _i in 90:
+		var page: Node = main.hud.panel
+		if page != null and page.t > 0.25 and page.live:
+			var s: Dictionary = page.find(id)
+			if not s.is_empty() and s.on:
+				point(Vector2(Rect2(s.r).get_center()) * UiLook.u)
+				await framed
+				_button(MOUSE_BUTTON_LEFT, true)
+				await framed
+				_button(MOUSE_BUTTON_LEFT, false)
+				await framed
+				return true
+		await framed
+	return fail("no button %s on the open panel (%s)" % [id, main.hud.panel_name])
+
+
+func choose(what: String) -> bool:
+	var kind := what.get_slice(":", 0)
+	var spot: Array = {"duty": ["duty_board", "duty"], "plan": ["blackboard", "board"], "horn": ["intercom", "intercom"]}[kind]
+	if not await go(w.anchor(spot[0]) + (Vector2(0, 16) if kind != "horn" else Vector2.ZERO), 14.0):
+		return false
+	_picking = true
+	halt()
+	if not await target(spot[1]):
+		_picking = false
+		return fail("could not reach the panel for " + what)
+	o.use_hit = true           # the world stands still from here on, so count frames, not ticks
+	for _i in 60:
+		await framed
+		if main.hud.panel != null:
+			break
+	var ok := false
+	if what == "duty:finish":
+		ok = await click("finish") and await click("yes")
+	else:
+		ok = await click(what)
+	for _i in 60:
+		if not main.hud.blocks_game():
+			break
+		await framed
+	_picking = false
+	return ok

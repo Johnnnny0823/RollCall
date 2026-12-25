@@ -94,14 +94,16 @@ static func night_wave(w: World) -> void:
 		s.delay = 14.0 + k
 		k += 1
 	k = 0
-	for g: String in ["field", "service"]:
+	var n := 0
+	for g: String in ["lane", "field", "service"]:
 		for q: Array in d[g]:
-			if g == "field" and k == skip:
-				k += 1
+			if g == "field" and n == skip:
+				n += 1
 				continue
+			n += 1 if g == "field" else 0
 			var s := _sick(w, g, road + Vector2(w.rng.randf_range(-20, 20), w.rng.randf_range(-6, 6)))
 			s.home = Vector2(q[0], q[1]) * 16.0 + _jit(w, 14.0 if g == "field" else 4.0)
-			s.delay = 5.0 + k * 1.8
+			s.delay = 2.0 + k * 1.3
 			k += 1
 
 

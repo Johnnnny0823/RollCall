@@ -350,12 +350,18 @@ static func _answer_door(w: World, m: Mate) -> void:
 			return
 	for id: String in ["base_e", "base_s"]:
 		var d: Door = w.doors[id]
-		if d.open or d.broken or Reach.wedge_on(w, id) or not _outside(w, d, 84.0, true):
+		if d.broken or Reach.wedge_on(w, id):
 			continue
+		if d.open:       # left open behind somebody: shut it, unless the player is standing there
+			if w.phase_t < 8.0 or _outside(w, d, 130.0) or w.player.pos.distance_to(d._mid) < 46.0 or w.danger_near(d._mid, 60.0):
+				continue
+		elif not _outside(w, d, 84.0, true):
+			continue
+		var opening := not d.open
 		m._shut = id
 		m.enter("door")
 		m.drop_path()
-		if m.once("door_" + id):
+		if opening and m.once("door_" + id):
 			w.say(m.id, "at_door")
 		return
 

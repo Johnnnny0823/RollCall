@@ -5,12 +5,14 @@ without sharing one .godot cache. Sources are always edited in game/, never in t
   python tools/dev/sbx.py view -- --headless -s res://tests/smoke.gd
   python tools/dev/sbx.py view            (copy and import only: reports script errors)
 Windows open off screen without focus; add --show before -- to see them.
+Each NAME has its own user:// folder, so tests never touch a player's settings or saves.
 """
 from __future__ import annotations
 
 import msvcrt
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -79,6 +81,14 @@ def main() -> int:
     if r.returncode >= 8:
         print("copy failed", r.returncode, r.stdout.decode("utf-8", "replace"))
         return 2
+    if "--overlay" in argv:    # stand-ins for parts that do not exist yet
+        extra_dir = argv[argv.index("--overlay") + 1]
+        for base, _dirs, files in os.walk(extra_dir):
+            for f in files:
+                to = os.path.join(box, os.path.relpath(os.path.join(base, f), extra_dir))
+                if not os.path.exists(to):
+                    os.makedirs(os.path.dirname(to), exist_ok=True)
+                    shutil.copyfile(os.path.join(base, f), to)
     if "--show" not in argv:   # keep test windows off the desktop and never take the focus
         with open(os.path.join(box, "override.cfg"), "w", encoding="utf-8") as f:
             f.write('[autoload]\nOffScreen="*res://_offscreen.gd"\n[display]\nwindow/size/no_focus=true\nwindow/size/borderless=true\n')
@@ -86,10 +96,12 @@ def main() -> int:
             f.write("extends Node\n\nvar n := 0\n\n\nfunc _enter_tree() -> void:\n\t_away()\n\n\nfunc _process(_d: float) -> void:\n\tn += 1\n\tif n < 30:\n\t\t_away()\n\n\n"
                     "func _away() -> void:\n\tif DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:\n\t\tDisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)\n"
                     "\tif DisplayServer.window_get_position().x > -9000:\n\t\tDisplayServer.window_set_position(Vector2i(-12000, -12000))\n")
+    env = dict(os.environ, APPDATA=os.path.join(BOX, "_user", name))
+    os.makedirs(env["APPDATA"], exist_ok=True)
     hold = slot()  # noqa: F841  kept open until this process ends
     bad = 0
     if "--no-import" not in argv:
-        out = subprocess.run([GODOT, "--headless", "--path", box, "--import"], capture_output=True, timeout=180)
+        out = subprocess.run([GODOT, "--headless", "--path", box, "--import"], capture_output=True, timeout=180, env=env)
         text = (out.stdout + out.stderr).decode("utf-8", "replace").splitlines()
         keep = [t for i, t in enumerate(text) if re.search(r"ERROR|Parse Error|Failed", t) or (i and re.search(r"ERROR", text[i - 1]))]
         for t in keep[:60]:
@@ -99,7 +111,7 @@ def main() -> int:
     if not extra:
         return 1 if bad else 0
     try:
-        out = subprocess.run([GODOT, "--path", box, *extra], capture_output=True, timeout=timeout)
+        out = subprocess.run([GODOT, "--path", box, *extra], capture_output=True, timeout=timeout, env=env)
         code = out.returncode
         text = (out.stdout + b"\n" + out.stderr).decode("utf-8", "replace")
     except subprocess.TimeoutExpired as e:

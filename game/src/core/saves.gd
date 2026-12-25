@@ -8,7 +8,8 @@ extends RefCounted
 
 const GAME := "RollCall"
 const FORMAT := 1
-const SLOTS := ["crisis", "dawn", "quick"]
+const SLOTS := ["crisis", "dawn", "quick", "last_crisis", "last_dawn", "last_quick"]
+const RUN := ["crisis", "dawn", "quick"]     ## the game being played; last_* is the one before it
 
 static var dir := "user://saves"
 static var fail_at := ""     ## test hook: stop after "temp", "verify", "backup" or "rename"
@@ -56,6 +57,23 @@ static func write(slot: String, w: World) -> String:
 	if fail_at == "rename":
 		return "aborted"
 	return ""
+
+
+static func new_run() -> void:
+	## Called when a new game starts. The saves of the previous one move aside, so trying
+	## again never writes over them. A game that never saved leaves them where they are.
+	var any := false
+	for slot: String in RUN:
+		any = any or FileAccess.file_exists(_file(slot, "json")) or FileAccess.file_exists(_file(slot, "bak"))
+	if not any:
+		return
+	for slot: String in RUN:
+		for ext: String in ["json", "bak"]:
+			var old := _file("last_" + slot, ext)
+			if FileAccess.file_exists(old):
+				DirAccess.remove_absolute(old)
+			if FileAccess.file_exists(_file(slot, ext)):
+				DirAccess.rename_absolute(_file(slot, ext), old)
 
 
 static func read(slot: String) -> Dictionary:

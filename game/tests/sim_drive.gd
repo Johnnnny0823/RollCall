@@ -18,7 +18,8 @@ static func run(w: World, script: Callable, limit := 1500.0) -> Bot:
 	while not done[0] and w.time < limit:
 		w.tick(b.o)
 		b.o.clear_edges()
-		listen(b)
+		listen(b, w.events)
+		w.events.clear()
 		b.after_tick()
 		if live:
 			while shown < b.story.size():
@@ -30,8 +31,8 @@ static func run(w: World, script: Callable, limit := 1500.0) -> Bot:
 	return b
 
 
-static func listen(b: Bot) -> void:
-	for e in b.w.events:
+static func listen(b: Bot, events: Array[Dictionary]) -> void:
+	for e in events:
 		match e.e:
 			"say":
 				b.story.append("%6.1f %s   %s%s: %s" % [b.w.time, Lines.clock(b.w.clock), Lines.NAMES.get(e.who, e.who), "(無線電)" if e.radio else "", Lines.say(e.key)])
@@ -52,7 +53,6 @@ static func listen(b: Bot) -> void:
 					more["st"] = int(b.w.player.stamina)
 					more["near"] = near
 				b.story.append("%6.1f %s   [%s] %s" % [b.w.time, Lines.clock(b.w.clock), e.e, more if not more.is_empty() else ""])
-	b.w.events.clear()
 
 
 static func write(b: Bot, name: String) -> void:

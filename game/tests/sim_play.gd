@@ -9,6 +9,7 @@ func _init() -> void:
 	var quiet := "--quiet" in a
 	Drive.live = "--live" in a
 	var bad := 0
+	var table := PackedStringArray()
 	for q in (a.slice(1) if a.size() > 1 else PackedStringArray(["1"])):
 		if not q.is_valid_int():
 			continue
@@ -19,6 +20,7 @@ func _init() -> void:
 			print("\n".join(b.story))
 		var ok := b.failed == "" and w.is_set("goal_done")
 		bad += 0 if ok else 1
-		print("%s seed %s: %s  %s  home %s  hp %d  game %.0f s, wall %.1f s, %.2f ms/tick" % [plan, q, "OK" if ok else "NO", b.failed, w.flags.get("home_ids", []), w.player.hp, w.time, (Time.get_ticks_msec() - t0) / 1000.0, float(Time.get_ticks_msec() - t0) / w.tick_n])
+		table.append("%s seed %s: %s  %s  home %s  hp %d  game %.0f s, wall %.1f s, %.2f ms/tick" % [plan, q, "OK" if ok else "NO", b.failed, w.flags.get("home_ids", []), w.player.hp, w.time, (Time.get_ticks_msec() - t0) / 1000.0, float(Time.get_ticks_msec() - t0) / w.tick_n])
 		Drive.write(b, "%s_%s" % [plan, q])
+	print("\n".join(table))      # last, because the runner cuts the middle out of long output
 	quit(bad)

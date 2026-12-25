@@ -305,6 +305,8 @@ SICK_SPAWNS = {
     "courtyard": [(45.6, 16.4), (36.2, 21.4)],
     "field": [(52.5, 41.8), (57.4, 43.6), (33.6, 44.6)],
     "service": [(11.6, 33.9), (13.2, 34.1), (14.9, 34.0)],
+    # both ends of the quiet way round: without the song somebody has to be dealt with here
+    "lane": [(21.4, 26.6), (19.8, 30.4), (22.4, 33.0), (62.8, 27.6)],
     "street": [(82.8, 18.6), (82.8, 19.6), (82.9, 20.5), (84.0, 19.0), (84.1, 20.1), (85.4, 19.5)],
 }
 CROWD_PATHS = [

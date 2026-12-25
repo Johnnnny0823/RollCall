@@ -107,6 +107,13 @@ func press(key: String) -> void:
 	await ticked
 
 
+func choose(what: String) -> bool:
+	## A pick on an open panel. The bot that uses real keys walks up to the board instead.
+	o.choose = what
+	await ticked
+	return true
+
+
 func aim_at(p: Vector2) -> void:
 	o.aim = p
 	o.has_aim = true

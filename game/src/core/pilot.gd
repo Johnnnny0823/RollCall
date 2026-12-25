@@ -13,6 +13,7 @@ var _sneak_on := false
 var _call_down := false
 var _call_t := 0.0
 var _mouse := Vector2.INF
+var _at := Vector2.INF       ## last cursor position reported to this window
 var _aim_left := 0.0
 var _clicked := false        ## a mouse button was among this frame's presses
 var _orders: Orders
@@ -26,6 +27,10 @@ func read(o: Orders, view: Node, dt: float) -> void:
 	_edges(o)
 	_call(o, dt)
 	_aim(o, view, dt)
+
+
+func motion(at: Vector2) -> void:
+	_at = at
 
 
 func reset() -> void:
@@ -103,13 +108,12 @@ func _call(o: Orders, dt: float) -> void:
 
 func _aim(o: Orders, view: Node, dt: float) -> void:
 	_aim_left = maxf(0.0, _aim_left - dt)
-	if view == null:
+	if view == null or _at == Vector2.INF:
 		o.has_aim = false
 		return
-	var at := view.get_viewport().get_mouse_position()
-	var moved := _mouse != Vector2.INF and at.distance_squared_to(_mouse) > 1.0
-	_mouse = at
+	var moved := _mouse != Vector2.INF and _at.distance_squared_to(_mouse) > 1.0
+	_mouse = _at
 	if moved or _clicked or Input.get_mouse_button_mask() & _BUTTONS:
 		_aim_left = AIM_KEEP
-	o.aim = view.to_world(at)
+	o.aim = view.to_world(_at)
 	o.has_aim = _aim_left > 0.0
