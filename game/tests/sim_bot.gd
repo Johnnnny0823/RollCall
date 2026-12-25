@@ -25,6 +25,8 @@ var _was := Vector2.ZERO
 var _dodge := Vector2.ZERO
 var _dodge_until := -1.0
 var _dodge_n := 0
+var _watching := false
+var stay_in := false           ## leaves doors alone while walking up to one
 
 
 func _init(world: World) -> void:
@@ -36,6 +38,13 @@ func after_tick() -> void:
 	if w.time >= _next_trail:
 		_next_trail = w.time + 0.5
 		trail.append([snappedf(w.time, 0.1), roundi(w.player.pos.x), roundi(w.player.pos.y)])
+	if w.flags.has("cut"):       # watching a scene, like the player: no keys until the picture is back
+		if not _watching:
+			_watching = true
+			say("scene: " + String(w.flags.cut.id))
+		o.move = Vector2.ZERO
+		return
+	_watching = false
 	ticked.emit()
 
 
@@ -110,6 +119,15 @@ func press(key: String) -> void:
 
 func choose(what: String) -> bool:
 	## A pick on an open panel. The bot that uses real keys walks up to the board instead.
+	o.choose = what
+	await ticked
+	return true
+
+
+func reply(id: String, what: String) -> bool:
+	## Talk to somebody and give this answer at the end.
+	if not await tap(id, 1.0):
+		return false
 	o.choose = what
 	await ticked
 	return true
@@ -269,6 +287,8 @@ func door_ahead(reach := 22.0) -> Door:
 
 
 func _open_ahead() -> void:
+	if stay_in:
+		return
 	var d := door_ahead(18.0)
 	if d == null or w.player.grab != "":
 		return

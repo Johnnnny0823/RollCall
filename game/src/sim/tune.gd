@@ -133,6 +133,7 @@ const CALM_HIT := 0.24
 const ANGRY_HIT := 3.0
 const HIT_EVERY := 1.25
 const BRACE := 0.28
+const BRACE_MATE := 0.55      ## the same for a companion
 const TABLE_HP := 90.0
 
 # --- night --------------------------------------------------------------------

@@ -44,7 +44,7 @@ static func until_night(b: Bot, wait_at: Vector2) -> bool:
 	var w := b.w
 	if not await b.go(wait_at, 14.0):
 		return false
-	if not await b.until(func() -> bool: return w.phase == "night", 130.0):
+	if not await b.until(func() -> bool: return w.phase == "night", 200.0):
 		return b.fail("night never came")
 	b.say("blackout, waiting at " + w.campus.zone_name(w.campus.zone_id(w.player.pos)))
 	return true
@@ -199,9 +199,122 @@ static func morning(b: Bot, plan: String) -> bool:
 			await b.wait(8.0)       # the infected tire quickly in daylight
 		await b.until(func() -> bool: return _count_in(w, "base") == 0, 20.0)
 		await seal(b)
-	if not await b.until(func() -> bool: return w.is_set("goal_done"), 40.0):
-		return b.fail("morning goal not reached: " + str(b.state()))
-	b.say("morning done: " + String(w.flags.ending))
+	if plan != "rest":
+		if not await b.until(func() -> bool: return w.flags.get("plan", "") == "", 40.0):
+			return b.fail("plan %s not finished: %s" % [plan, b.state()])
+		b.say("plan %s finished" % plan)
+	return await wait_for_dark(b) and await keep_watch(b) and await take_stock(b)
+
+
+static func wait_for_dark(b: Bot) -> bool:
+	## The rest of day 2 on the bedroll, behind shut doors.
+	var w := b.w
+	var end := w.time + 900.0
+	while w.phase == "dawn" and w.time < end and b.alive():
+		if not Story.sealed(w) and b.threats(200.0).is_empty():
+			if not await seal(b):
+				return false
+		if not await b.travel(w.anchor("bedroll"), 14.0):
+			return false
+		if Days.can_wait(w) == "" and not w.is_set("resting"):
+			await b.press_long("bed")
+		await b.until(func() -> bool: return w.phase != "dawn" or not w.is_set("resting"), 700.0)
+		await b.wait(0.3)
+	b.say("dark again, home %s, doors %s" % [w.home_mates().size(), _doors(w)])
+	return b.alive() and w.phase == "night"
+
+
+static func _doors(w: World) -> String:
+	var out := []
+	for id: String in ["base_e", "base_s"]:
+		var d: Door = w.doors[id]
+		out.append("%s %.0f%s" % [id, d.hp, " broken" if d.broken else ""])
+	return ", ".join(out)
+
+
+static func keep_watch(b: Bot) -> bool:
+	## The night with the groups: a shoulder against whichever door they are at, sleep when it is over.
+	var w := b.w
+	var day := w.day
+	var end := w.time + 700.0
+	while w.day == day and w.time < end and b.alive():
+		var worst := ""
+		var many := 0
+		for id: String in ["base_e", "base_s"]:
+			var n := 0
+			for s in w.sick:
+				if s.delay <= 0.0 and s.door == id and s.mode == "bang" and s.heat > 4.0:
+					n += 1
+			if n > many and not (w.doors[id] as Door).broken:
+				many = n
+				worst = id
+		if worst != "":
+			var d: Door = w.doors[worst]
+			if d.open:
+				await b.shut(worst)
+			if w.player.brace != worst:
+				if w.player.brace != "":
+					await b.let_go()
+				b.stay_in = true
+				if not await b.travel(d._mid + (Vector2(-15, 0) if d._axis == "v" else Vector2(0, -15)), 7.0, 14.0):
+					b.failed = ""
+				b.stay_in = false
+				await b.hold(worst)
+			for _i in 30:
+				b.o.use = true
+				await b.ticked
+			continue
+		if w.player.brace != "":
+			await b.let_go()
+		if Story.can_sleep(w) == "":
+			await b.travel(w.anchor("bedroll"), 14.0)
+			await b.press_long("bed")
+			await b.until(func() -> bool: return w.day != day or not w.is_set("resting"), 400.0)
+			continue
+		if Story.can_sleep(w) == "door" and b.threats(200.0).is_empty():
+			for id: String in ["base_e", "base_s"]:
+				if (w.doors[id] as Door).open and not (w.doors[id] as Door).broken:
+					await seal(b)
+			await b.wait(0.5)
+			if _gap(w):
+				await _block(b)
+		await b.wait(0.4)
+	if w.day == day:
+		return b.fail("night %d did not end: %s, %s, %s" % [day, Story.can_sleep(w), _doors(w), b.state()])
+	b.say("morning of day %d, hp %d, home %s, %s" % [w.day, w.player.hp, w.home_mates().size(), _doors(w)])
+	return true
+
+
+static func _gap(w: World) -> bool:
+	return ["base_e", "base_s"].any(func(id: String) -> bool: return (w.doors[id] as Door).broken and not Reach.wedge_on(w, id))
+
+
+static func _block(b: Bot) -> void:
+	## A door is gone: push the nearest table into the hole.
+	var w := b.w
+	for id: String in ["base_e", "base_s"]:
+		var d: Door = w.doors[id]
+		if not d.broken or Reach.wedge_on(w, id):
+			continue
+		var best := ""
+		for th: Thing in w.things.values():
+			if th.kind == "table" and w.campus.in_zone(th.pos, "base") and (best == "" or th.pos.distance_to(d._mid) < (w.things[best] as Thing).pos.distance_to(d._mid)):
+				best = th.id
+		if best != "":
+			await b.push_table(best, d._mid + (Vector2(-20, 0) if d._axis == "v" else Vector2(0, -18)), 25.0, 9.0)
+			b.failed = ""
+			b.say("table at %s: %s" % [id, Reach.wedge_on(w, id)])
+
+
+static func take_stock(b: Bot) -> bool:
+	## The third roll call, with which this version's story ends.
+	var w := b.w
+	await b.wait(1.0)
+	if not await b.go(w.anchor("blackboard") + Vector2(0, 18), 12.0) or not await b.tap("roll"):
+		return b.fail("the third roll call did not start")
+	if not await b.until(func() -> bool: return w.is_set("goal_done"), 30.0):
+		return b.fail("no end after the third roll call: " + str(b.state()))
+	b.say("day %d, ending %s, home %s" % [w.day, w.flags.ending, w.flags.home_ids])
 	return true
 
 
@@ -265,7 +378,7 @@ static func b_cen_early(b: Bot) -> void:
 		return
 	if not await home_with_cart(b, LOW_ROAD) or not await seal(b) or not await night_rest(b):
 		return
-	await morning(b, "end")
+	await morning(b, "rest")
 
 
 static func b_short_way(b: Bot) -> void:
@@ -280,7 +393,7 @@ static func b_short_way(b: Bot) -> void:
 		return
 	if not await home_with_cart(b) or not await seal(b) or not await night_rest(b):
 		return
-	await morning(b, "end")
+	await morning(b, "rest")
 
 
 static func alone(b: Bot) -> void:
@@ -327,7 +440,7 @@ static func chased(b: Bot) -> void:
 		return
 	if not await seal(b) or not await night_rest(b):
 		return
-	await morning(b, "end")
+	await morning(b, "rest")
 
 
 static func hold_door(b: Bot, id: String, seconds: float) -> void:
@@ -392,7 +505,7 @@ static func on_foot(b: Bot) -> void:
 	await b.until(func() -> bool: return w.home_mates().size() == 3, 60.0)
 	b.say("home %d %s" % [w.home_mates().size(), b.state()])
 	if await seal(b) and await night_rest(b):
-		await morning(b, "end")
+		await morning(b, "rest")
 
 
 static func ayou_pushes(b: Bot) -> void:
@@ -420,7 +533,7 @@ static func ayou_pushes(b: Bot) -> void:
 		return
 	await fetch_cen(b)
 	if b.failed == "" and await seal(b) and await night_rest(b):
-		await morning(b, "end")
+		await morning(b, "rest")
 
 
 static func too_late(b: Bot) -> void:
@@ -473,32 +586,117 @@ static func _cart_run(b: Bot, place: String, tasks: Array, song: bool, stops: Ar
 
 static func silent_corridor(b: Bot) -> void:
 	if await _cart_run(b, "a", ["cen", "clear"], false, []) and await night_rest(b):
-		await morning(b, "end")
+		await morning(b, "rest")
 
 
 static func silent_low(b: Bot) -> void:
 	if await _cart_run(b, "a", ["cen", "clear"], false, LOW_ROAD) and await night_rest(b):
-		await morning(b, "end")
+		await morning(b, "rest")
 
 
 static func a_low_road(b: Bot) -> void:
 	## The way that works for B, with the crowd standing on it.
 	if await _cart_run(b, "a", ["cen", "clear"], true, LOW_ROAD) and await night_rest(b):
-		await morning(b, "end")
+		await morning(b, "rest")
 
 
 static func a_corridor(b: Bot) -> void:
 	if await _cart_run(b, "a", ["cen", "clear"], true, []) and await night_rest(b):
-		await morning(b, "end")
+		await morning(b, "rest")
 
 
 static func a_no_clear(b: Bot) -> void:
 	## The stalls still stand, so the crowd has to come round by the lanes.
 	if await _cart_run(b, "a", ["cen", "power"], true, []) and await night_rest(b):
-		await morning(b, "end")
+		await morning(b, "rest")
 
 
 static func at_once(b: Bot) -> void:
 	## No waiting: song and cart the moment the lights go out.
 	if await _cart_run(b, "a", ["cen", "clear"], true, [], 0.5) and await night_rest(b):
-		await morning(b, "end")
+		await morning(b, "rest")
+
+
+# --------------------------------------------------------------------------
+# The long second day: across the campus for armour, boards on the doors, somebody in the showers
+# --------------------------------------------------------------------------
+static func search(b: Bot, id: String) -> bool:
+	## Walk to a cupboard or a locker, pick its lock if it has one, and empty it.
+	var w := b.w
+	var at := Items.spot_at(id)
+	if not await b.travel(w.campus.open_near(at + Vector2(0, 14), 6.0), 11.0, 150.0):
+		return false
+	for _i in 6:
+		if w.is_set("searched_" + id):
+			return true
+		if not await b.tap("s_" + id, 1.0):
+			return b.fail("could not reach " + id)
+		var end := w.time + 14.0
+		while w.flags.has("lock") and w.time < end and w.player.hp > 0:
+			var k: Dictionary = w.flags.lock
+			b.o.use_hit = absf(wrapf(float(k.at) + float(k.speed) * Tune.DT - float(k.gap), -0.5, 0.5)) < 0.03
+			await b.ticked
+		await b.until(func() -> bool: return w.player.busy == "", 4.0)
+	return w.is_set("searched_" + id) or b.fail("could not open " + id)
+
+
+static func gear_up(b: Bot) -> void:
+	var w := b.w
+	if not await afternoon(b, "b", ["cen", "clear"]):
+		return
+	if not await until_night(b, Vector2(21.5, 26.0) * 16.0):
+		return
+	if not await b.travel(w.anchor("base_center"), 14.0) or not await seal(b) or not await night_rest(b):
+		return
+	# --- day 2 ---
+	await b.wait(1.0)
+	if not await b.go(w.anchor("blackboard") + Vector2(0, 18), 12.0) or not await b.tap("roll") or not await b.until(func() -> bool: return w.is_set("rolled"), 25.0):
+		b.fail("roll call")
+		return
+	if not await b.go(w.anchor("seat_player"), 14.0) or not await b.tap("breakfast"):
+		b.fail("breakfast failed")
+		return
+	await b.choose("plan:gear")
+	for id: String in ["base_shelf", "base_cab", "rack"]:
+		if not await search(b, id):
+			return
+	for _i in 2:
+		if Items.why_not(w, "pick") == "":
+			await b.choose("make:pick")
+			await b.until(func() -> bool: return w.player.busy == "", 5.0)
+	b.say("carrying %s" % [_bag(w)])
+	if Items.have(w, "pick") == 0:
+		b.fail("no scrap for a pick")
+		return
+	if not await b.travel((w.doors.gate_s as Door)._mid + Vector2(0, -18), 9.0, 90.0):
+		return
+	b.say("leaving the old quad")
+	if not await b.travel(w.anchor("shower_in") + Vector2(-14, 0), 16.0, 260.0):
+		return
+	b.say("at the showers, hp %d" % w.player.hp)
+	if w.passer("stu_a") != null and await b.reply("p_stu_a", "stu:bread" if Items.have(w, "bread") > 0 else "stu:later"):
+		b.say("somebody answers, key: %s" % [w.is_set("stu_fed")])
+	for id: String in ["lk_sport1", "lk_sport2", "lk_sport3", "gym2"]:
+		if int(Items.at_hand(w, "plate")) >= 2:
+			break
+		if not await search(b, id):
+			return
+		b.say("%s open, carrying %s" % [id, _bag(w)])
+	if not await b.travel(w.anchor("base_center"), 20.0, 300.0):
+		return
+	b.say("home at %s with %s" % [Lines.clock(w.clock), _bag(w)])
+	if Items.why_not(w, "pad") == "":
+		await b.choose("make:pad")
+		await b.until(func() -> bool: return w.player.busy == "", 9.0)
+	b.say("armour: %s (%s)" % [w.is_set("made_pad"), Items.why_not(w, "pad")])
+	await seal(b)
+	if await wait_for_dark(b) and await keep_watch(b):
+		await take_stock(b)
+
+
+static func _bag(w: World) -> Dictionary:
+	var out := {}
+	for tid: String in w.player.bag:
+		var th: Thing = w.things[tid]
+		out[th.kind] = int(out.get(th.kind, 0)) + th.n
+	return out

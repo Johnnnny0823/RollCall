@@ -6,7 +6,7 @@ extends RefCounted
 static var live := false      ## print the story as it happens, to see where a run hangs
 
 
-static func run(w: World, script: Callable, limit := 1500.0) -> Bot:
+static func run(w: World, script: Callable, limit := 2400.0) -> Bot:
 	## `script` is a coroutine taking the bot. Ends when it returns or the time is up.
 	var b := Bot.new(w)
 	var done := [false]
@@ -40,7 +40,7 @@ static func listen(b: Bot, events: Array[Dictionary]) -> void:
 				if String(e.id).begins_with("base") or e.id == "clinic_w":
 					b.story.append("%6.1f %s   [door %s] open %s" % [b.w.time, Lines.clock(b.w.clock), e.id, e.open])
 			"door_broken", "door_crack", "hurt", "down", "song_start", "song_stop", "song_end", "blackout", "siren", "wedge", "plug", "slot_used", \
-			"lamp_out", "table_moved", "hidden", "on_cart", "off_cart", "arrived", "mate_hurt", "panel", "roll_name", "roll_end", "rain_up", "storm", "save", "sleep_no", "dawn", "door_blocked", "song_no", "spotted":
+			"lamp_out", "table_moved", "hidden", "on_cart", "off_cart", "arrived", "wave", "wave_over", "nightfall", "dusk", "plan_done", "bell", "bitten", "made", "mate_hurt", "panel", "roll_name", "roll_end", "rain_up", "storm", "save", "sleep_no", "dawn", "door_blocked", "song_no", "spotted":
 				var more: Dictionary = e.duplicate()
 				more.erase("e")
 				more.erase("pos")

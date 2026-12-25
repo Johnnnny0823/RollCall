@@ -22,6 +22,7 @@ var last_note := ""
 var home_night := false      ## answered at the base during the night
 var said: Array = []
 var hide_at := Vector2.ZERO
+var brace := ""              ## door of the classroom they are leaning on (mode "hold")
 
 var _wait_t := 0.0
 var _lost_t := 0.0

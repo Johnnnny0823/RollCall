@@ -502,6 +502,9 @@ static func door_hit(w: World, d: Door, power: float, angry: bool) -> void:
 			soft = Tune.BRACE
 	if w.player.brace == d.id:
 		soft *= Tune.BRACE
+	for m: Mate in w.mates.values():
+		if m.brace == d.id and m.mode == "hold" and m.pos.distance_to(d._mid) < 30.0:
+			soft *= Tune.BRACE_MATE
 	var before := d.hp
 	power *= soft
 	if d.plank > 0.0 and power > 0.0:       # the boards go first

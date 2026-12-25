@@ -13,7 +13,7 @@ ALL = ["a_all_home", "b_cen_early", "b_short_way", "alone", "chased", "on_foot",
 
 def play(job):
     box, plan, seeds = job
-    out = subprocess.run([sys.executable, "tools/dev/sbx.py", box, "--no-import", "--timeout", "100", "--",
+    out = subprocess.run([sys.executable, "tools/dev/sbx.py", box, "--no-import", "--timeout", "170", "--",
                           "--headless", "-s", "res://tests/sim_play.gd", "++", plan, *seeds, "--quiet"], capture_output=True)
     text = out.stdout.decode("utf-8", "replace")
     rows = [t for t in text.splitlines() if t.startswith(plan) or "ERROR" in t or "TIMEOUT" in t]
@@ -25,13 +25,22 @@ def main():
     boxes = ["main", "main2", "main3", "main4"]
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda box: subprocess.run([sys.executable, "tools/dev/sbx.py", box], capture_output=True), boxes))
-    lanes = [[] for _ in boxes]
-    for i, a in enumerate(args):
+    todo = []
+    for a in args:
         plan, _, seeds = a.partition(":")
-        lanes[i % 4].append((boxes[i % 4], plan, seeds.split(",") if seeds else ["1", "2", "3"]))
+        todo += [(plan, s) for s in (seeds.split(",") if seeds else ["1", "2", "3"])]
+    won = {}
+
+    def lane(box):
+        while todo:
+            plan, seed = todo.pop(0)
+            text = play((box, plan, [seed]))
+            won.setdefault(plan, []).append(": OK " in text)
+            print(text, flush=True)
+
     with ThreadPoolExecutor(4) as pool:
-        for rows in pool.map(lambda jobs: [print(play(j), flush=True) for j in jobs], lanes):
-            pass
+        list(pool.map(lane, boxes))
+    print("  ".join(f"{k} {sum(v)}/{len(v)}" for k, v in won.items()))
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ extends RefCounted
 const DUSK := 1040.0         ## 17:20
 const DARK := 1080.0         ## 18:00
 const PACE := 1.15           ## minutes per second once the roll has been called
+const DOZE := 4.0            ## the afternoon is that much shorter for somebody on the bedroll
 const LAST := 3              ## the morning on which the story takes stock
 ## Forgotten overnight, because every day asks for them again.
 const DAILY := ["rolled", "rolling", "roll_i", "roll_t", "roll_who", "ate", "breakfast_from", "plan", "horn_used", "horn", "horn_t", "meal_ready", "meal_done",
@@ -47,7 +48,7 @@ static func step(w: World) -> void:
 	if not w.is_set("rolled"):
 		w.clock = minf(w.clock + Tune.DT / 9.0, 480.0)
 		return
-	w.clock += Tune.DT * PACE
+	w.clock += Tune.DT * PACE * (DOZE if w.is_set("resting") else 1.0)
 	w.rain = 0.0
 	if w.is_set("resting"):
 		var why := can_wait(w)
@@ -154,8 +155,8 @@ static func arrive(w: World, s: Sick) -> void:
 	## At the classroom door. For a while it means it.
 	var d: Door = w.doors[s.calm_post]
 	s.goal = d._mid
-	s.heat = 13.0 + 1.5 * w.day
-	s.mem = 14.0
+	s.heat = 16.0 + 5.0 * w.day
+	s.mem = 20.0
 	s.door = d.id
 	s.tgt = ""
 	s.beat = w.rng.randf_range(0.1, 0.9)
@@ -264,6 +265,9 @@ static func check(w: World) -> void:
 	var plan: String = w.flags.get("plan", "")
 	if plan in ["", "rest"]:
 		return
+	if plan in w.mates and w.home(plan):
+		done(w, "find_" + plan)
+		return
 	for row: Array in plans(w):
 		if row[0] == "plan:" + plan:
 			if not row[3]:
@@ -285,6 +289,9 @@ static func done(w: World, what: String) -> void:
 # --------------------------------------------------------------------------
 static func meet(w: World, id: String) -> void:
 	## E on somebody with a name.
+	if not Story.quiet(w):       # nobody chats with one of them in the room
+		w.mutter(w.passer(id), "breath1")
+		return
 	match id:
 		"guard":
 			w.talk("guard_day")

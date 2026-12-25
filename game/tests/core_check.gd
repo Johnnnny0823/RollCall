@@ -453,20 +453,22 @@ func _test_repeat() -> void:
 
 
 func _test_old_saves() -> void:
-	## Saves of the build before the bag still open and play on.
-	for slot: String in ["crisis", "dawn"]:
-		var from := FileAccess.get_file_as_string("res://tests/data/%s_v2.json" % slot)
+	## Saves of the builds before the bag (2) and before the big campus (3) still open and play on.
+	for name: String in ["crisis_v2", "dawn_v2", "crisis_v3", "dawn_v3"]:
+		var slot := name.get_slice("_", 0)
+		var from := FileAccess.get_file_as_string("res://tests/data/%s.json" % name)
 		_put_file(Saves.dir + "/%s.json" % slot, from)
 		var r := Saves.read(slot)
-		_check(r.ok, "old save %s: opens" % slot, str(r.get("why")))
+		_check(r.ok, "old save %s: opens" % name, str(r.get("why")))
 		if not r.ok:
 			continue
 		var w: World = r.world
-		_check(w.things.has("bat_1") and w.player.bag is Array and w.player.gear.size() == 3, "old save %s: has the new things" % slot)
+		_check(w.things.has("bat_1") and w.player.bag is Array and w.player.gear.size() == 3, "old save %s: has the new things" % name)
+		_check(w.passer("zhe") != null and w.doors.has("e201") and w.sick.size() > 18, "old save %s: the big campus is lived in" % name, str(w.sick.size()))
 		for i in 1800:
 			w.tick(Orders.new())
 			w.events.clear()
-		_check(w.player.hp > 0 or slot == "crisis", "old save %s: runs for half a minute" % slot, "%s %.0f" % [w.phase, w.phase_t])
+		_check(w.player.hp > 0 or slot == "crisis", "old save %s: runs for half a minute" % name, "%s %.0f" % [w.phase, w.phase_t])
 		Saves.discard(slot)
 
 

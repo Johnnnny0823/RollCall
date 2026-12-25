@@ -179,10 +179,10 @@ func _run(dt: float) -> void:
 		return
 	_listen -= dt
 	var pace := 1.0
-	if world.is_set("resting") and _listen <= 0.0:
-		pace = REST_SPEED
-	elif playing and world.flags.has("cut"):
+	if playing and world.flags.has("cut"):
 		pace = HURRY if Input.is_action_pressed("use") or Input.is_physical_key_pressed(KEY_ENTER) else 1.0
+	elif world.is_set("resting") and _listen <= 0.0:
+		pace = REST_SPEED
 	elif playing and Input.is_action_pressed("hurry") and Story.calm(world):
 		pace = HURRY
 	hud.set("hurried", pace == HURRY)
@@ -230,7 +230,7 @@ func _keys() -> void:
 		hud.call("toggle_map")
 	elif Input.is_action_just_pressed("dev_overlay"):
 		view.dev_overlay = not view.dev_overlay
-	elif Input.is_action_just_pressed("quick_save") and world.player.hp > 0 and not hud.blocks_game():
+	elif Input.is_action_just_pressed("quick_save") and world.player.hp > 0 and not hud.blocks_game() and not world.flags.has("cut"):
 		world.cue("save", world.player.pos, {"slot": "quick"})
 
 

@@ -343,7 +343,11 @@ static func _act(w: World, m: Mate) -> void:
 		"wait":
 			Walk.brake(m)
 			m.crouch = m._threat_d < 150.0
-			if danger and hunted(w, m):
+			if w.phase == "night" and w.campus.in_zone(m.pos, "base"):      # this is where one runs to, not away from
+				m.crouch = false
+				if m.t > 3.0 and m._threat_d > 120.0:
+					arrive(w, m)
+			elif danger and hunted(w, m):
 				flee(w, m)
 		"home":
 			_go_home(w, m, danger)
@@ -357,8 +361,10 @@ static func _act(w: World, m: Mate) -> void:
 				if danger:
 					m.enter("wait")
 					m.post = m.pos
-				else:
+				elif not _lend_shoulder(w, m):
 					_answer_door(w, m)
+		"hold":
+			_hold(w, m, danger)
 		"door":
 			_door_duty(w, m)
 		"flee":
@@ -419,7 +425,7 @@ static func _pull_shut(w: World, m: Mate) -> void:
 
 static func _doors(w: World, m: Mate) -> void:
 	## Open what is in the way.
-	if m.vel.length_squared() < 40.0:
+	if m.vel.length_squared() < 40.0 or (m.mode == "seat" and w.phase == "night"):       # their chair is in here
 		return
 	var ahead := m.pos + m.vel.normalized() * 13.0
 	for d: Door in w.doors.values():
@@ -467,6 +473,63 @@ static func _answer_door(w: World, m: Mate) -> void:
 		if opening and m.once("door_" + id):
 			w.say(m.id, "at_door")
 		return
+
+
+static func beset(w: World) -> String:
+	## The door of the classroom that is being beaten hardest and still stands. "" when none is.
+	var best := ""
+	var most := 0
+	for id: String in ["base_e", "base_s"]:
+		var n := 0
+		for s in w.sick:
+			if s.door == id and s.mode == "bang" and s.delay <= 0.0 and (s.heat > 4.0 or s.tgt != "") and s.pos.distance_to((w.doors[id] as Door)._mid) < 40.0:
+				n += 1
+		for q: Mate in w.mates.values():       # not everybody at the same door
+			if q.brace == id:
+				n -= 1
+		if n > most and (w.doors[id] as Door).blocks():
+			most = n
+			best = id
+	return best
+
+
+static func _lend_shoulder(w: World, m: Mate) -> bool:
+	if m.lame or m.hits > 1 or (w.tick_n + m.id.hash()) % 12 != 0 or not w.campus.in_zone(m.pos, "base"):
+		return false
+	var id := beset(w)
+	if id == "":
+		return false
+	m.brace = id
+	m.enter("hold")
+	m._wait_t = 0.0
+	m.drop_path()
+	if w.day != int(w.flags.get("held_" + m.id, 0)):
+		w.flags["held_" + m.id] = w.day
+		w.say(m.id, m.id + "_hold")
+	return true
+
+
+static func _hold(w: World, m: Mate, danger: bool) -> void:
+	var d: Door = w.doors.get(m.brace)
+	var over := d == null or not d.blocks()
+	if not over:
+		var busy := false
+		for s in w.sick:
+			if s.door == d.id and s.mode == "bang" and s.delay <= 0.0 and (s.heat > 4.0 or s.tgt != ""):
+				busy = true
+		m._wait_t = 0.0 if busy else m._wait_t + Tune.DT
+		over = m._wait_t > 2.5
+	if over or danger:
+		m.brace = ""
+		m.enter("seat")
+		return
+	var side := -13.0 if m.id == "cen" else 13.0       # the middle is for the player
+	var spot := d._mid + (Vector2(-15, side) if d._axis == "v" else Vector2(side, -15))
+	if m.pos.distance_to(spot) > 5.0:
+		Walk.go(w, m, spot, 96.0, w.nav.walk, 4.0, 0.6)
+	else:
+		Walk.brake(m)
+		m.turn_to(d._mid - m.pos, 0.3)
 
 
 static func _door_duty(w: World, m: Mate) -> void:

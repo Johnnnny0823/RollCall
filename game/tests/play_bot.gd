@@ -19,6 +19,8 @@ var _lift: Array[String] = []       ## released on the next frame
 var _call_left := 0.0
 var _panel_t := 0.0
 var _picking := false
+var _answer := ""             ## what to say when a conversation asks; "" = the last answer, which decides nothing
+var _talk_t := 0.0
 
 
 func _init(program: Node, settings: Node) -> void:
@@ -38,6 +40,9 @@ func feed(dt: float) -> void:
 		for a: String in ["move_up", "move_down", "move_left", "move_right", "run", "sneak", "use"]:
 			_hand(a, false)
 		o.clear_edges()
+		if String(main.hud.panel_name) == "talk":
+			_read_on(dt)
+			return
 		_panel_t += dt
 		if not _picking and main.hud.blocks_game() and _panel_t > 0.7 and String(main.hud.panel_name) != "recap":
 			tap_key("pause")
@@ -73,6 +78,45 @@ func feed(dt: float) -> void:
 		_hand("call", _call_left > 0.0)
 	o.clear_edges()
 	o.has_aim = false
+
+
+func _read_on(dt: float) -> void:
+	## Reads a conversation at a brisk pace and answers with the number keys.
+	_talk_t += dt
+	var p: Node = main.hud.panel
+	if p == null or _talk_t < 0.45 or not p.live:
+		return
+	_talk_t = 0.0
+	if not p.asking_now():
+		_key(KEY_ENTER)
+		return
+	var n: int = p.answers.size() - 1
+	for i in p.answers.size():
+		if String(p.answers[i][1]) == _answer:
+			n = i
+	_answer = ""
+	_key((KEY_1 + n) as Key)
+
+
+func _key(code: Key) -> void:
+	for down: bool in [true, false]:
+		var k := InputEventKey.new()
+		k.physical_keycode = code
+		k.keycode = code
+		k.pressed = down
+		Input.parse_input_event(k)
+	pressed_total += 1
+
+
+func reply(id: String, what: String) -> bool:
+	_answer = what
+	if not await tap(id, 1.0):
+		return false
+	for _i in 900:
+		await framed
+		if not main.hud.blocks_game():
+			break
+	return true
 
 
 func tap_key(action: String) -> void:
@@ -162,6 +206,8 @@ func click(id: String) -> bool:
 
 func choose(what: String) -> bool:
 	var kind := what.get_slice(":", 0)
+	if kind in ["make", "stash", "unstash", "wear", "use"]:
+		return await _from_bag(what)
 	var spot: Array = {"duty": ["duty_board", "duty"], "plan": ["blackboard", "board"], "horn": ["intercom", "intercom"]}[kind]
 	if not await go(w.anchor(spot[0]) + (Vector2(0, 16) if kind != "horn" else Vector2.ZERO), 14.0):
 		return false
@@ -180,6 +226,26 @@ func choose(what: String) -> bool:
 		ok = await click("finish") and await click("yes")
 	else:
 		ok = await click(what)
+	for _i in 60:
+		if not main.hud.blocks_game():
+			break
+		await framed
+	_picking = false
+	return ok
+
+
+func _from_bag(what: String) -> bool:
+	## The bag page: open it with its key, find the button, click it, close it again.
+	_picking = true
+	halt()
+	tap_key("bag")
+	for _i in 60:
+		await framed
+		if main.hud.panel != null:
+			break
+	var ok := await click(what)
+	if main.hud.panel != null and main.hud.panel.leaving < 0.0:
+		tap_key("bag")
 	for _i in 60:
 		if not main.hud.blocks_game():
 			break
