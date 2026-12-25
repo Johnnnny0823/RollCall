@@ -130,34 +130,34 @@ const SCENES := {
 		swing kitchen 1
 		cam cut_canteen cut
 		caption canteen
-		wait 1.6
+		wait 1.2
 		mutter stu_c can0 mutter
-		wait 1.5
-		go stu_c kit_rack 34
+		wait 1.1
+		go stu_c kit_rack 46
 		at stu_c 7.0
 		face stu_c kit_far
 		wait 0.6
 		cue trays
 		wait 0.5
-		sgo kit_1 kit_out 46
-		sgo kit_2 kit_out2 38
+		sgo kit_1 kit_out 66
+		sgo kit_2 kit_out2 52
 		go stu_c kit_hide 92
 		at stu_c 4.0
 		anim stu_c cower
 		mutter stu_c breath0 mutter
 		sat kit_1 5.0
-		sgo kit_1 kit_door 26
+		sgo kit_1 kit_door 44
 		sat kit_1 5.0
-		sgo kit_1 kit_near 22
+		sgo kit_1 kit_near 34
 		sat kit_1 6.0
-		wait 2.4
+		wait 1.8
 		cue odd_far
 		wait 0.9
-		sgo kit_1 kit_door 30
+		sgo kit_1 kit_door 44
 		sgo kit_2 kit_far2 30
-		sat kit_1 5.0
-		sgo kit_1 kit_far 30
-		sat kit_1 2.4
+		sat kit_1 3.0
+		sgo kit_1 kit_far 40
+		wait 0.8
 		mutter stu_c can1 mutter
 		wait 2.0
 		free kit_1

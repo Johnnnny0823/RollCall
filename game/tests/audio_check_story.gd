@@ -6,6 +6,7 @@ const SCENES := {          ## what has to be heard in each, whatever else is
 	"gate": ["knock_bars", "gate_open", "bitten", "scream_cut_m", "gate_down", "feed"],
 	"t102": ["knock_wood", "knock_sick_wood", "let_in", "bitten", "scream_cut_m", "scream_short_f", "wail_f"],
 	"showers": ["drip", "held_f", "phone_tile", "plead_f", "odd_far"],
+	"canteen": ["ask_f", "can_land", "cupboard", "held_f", "odd_far"],
 	"lab_dark": ["plead_m", "knock_sick_wood", "held_m"],
 	"lab_lit": ["knock_sick_wood", "ask_m", "lab_off", "genny_off", "break_down", "scream_cut_m", "scene_dark"],
 }

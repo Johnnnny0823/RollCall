@@ -722,6 +722,11 @@ func _begins(e: Dictionary, w: World, at: Vector2) -> bool:
 		"drip":
 			shown(w, "drip", at + Vector2(26, 0), 14.0)
 			_later(0.9, func() -> void: shown(w, "drip", at + Vector2(-50, 10), 14.0, -4.0))
+		"trays":            # half a rack of them, one after the other
+			var rack := at + Vector2(120, -20)
+			shown(w, "cupboard", rack, 30.0, 2.0)
+			for q: Array in [[0.05, 0.0, 0.8], [0.17, -1.0, 0.92], [0.3, -3.0, 0.74], [0.62, -7.0, 1.05]]:
+				_later(q[0], func() -> void: shown(w, "can_land", rack, 30.0, 3.0 + q[1], q[2]))
 		"gate_down":
 			shown(w, "gate_down", at, 40.0)
 		"scene_dark":

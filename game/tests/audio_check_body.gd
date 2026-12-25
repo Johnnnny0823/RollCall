@@ -214,7 +214,7 @@ func cases() -> Dictionary:
 		"bitten": [{"who": "guard"}], "turned_one": [{"n": 1, "who": "guard"}], "panic": [{"n": 12}], "bell": [{"_flags": {"bell": true}}],
 		"cut_start": [{"id": "t102"}], "cut_move": [{"id": "t102", "how": "cut"}, {"id": "t102", "how": "pan"}], "cut_end": [{"id": "t102"}], "caption": [{"key": "t102"}],
 		"knocking": [{"id": "t102", "kind": "person"}, {"id": "t102", "kind": "sick"}, {"id": "gate", "kind": "person"}, {"id": "lib_w", "kind": "person"}, {"id": "lib_w", "kind": "sick"}],
-		"phone": [{}], "drip": [{}], "gate_down": [{}], "scene_dark": [{}],
+		"phone": [{}], "drip": [{}], "trays": [{}], "gate_down": [{}], "scene_dark": [{}],
 		"dialog": [{"id": "strange"}], "mutter": _mutters(),
 		"stairs": [{"who": "player", "from": 0, "up": true}, {"who": "cen", "from": 0, "up": false}], "stairs_no": [{"why": "wheels"}], "look_on": [{"id": "terrace_e"}], "look_off": [{"id": "terrace_e"}],
 		"lock_start": [{"id": "x"}], "lock_set": [{"id": "x", "n": 1}, {"id": "x", "n": 3}], "lock_miss": [{"id": "x", "broke": false, "left": 2}, {"id": "x", "broke": true, "left": 1}], "lock_open": [{"id": "x"}], "lock_stop": [{"id": "x"}],
