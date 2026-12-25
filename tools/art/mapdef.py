@@ -273,7 +273,7 @@ ANCHORS = {
     "clinic_flee": P(72.0, 33.4), "roster": P(17.4, 4.4), "intercom": P(5.8, 4.4),
     "seat_player": P(8.5, 9.0), "seat_cen": P(11.5, 9.0), "seat_you": P(14.5, 9.0), "seat_man": P(11.5, 11.6),
     "breakfast": P(11.5, 7.4), "bedroll": P(5.0, 11.6), "coop_supplies": P(13.0, 26.0),
-    "bus_exit": P(20.5, 45.0), "gate_out": P(84.5, 19.5),
+    "bus_exit": P(22.625, 45.0), "gate_out": P(84.5, 19.5),
     "base_center": P(11.5, 9.5), "base_e_in": P(19.6, 11.5), "base_s_in": P(10.5, 13.2),
     "cooker": P(13.7, 5.1), "base_lamp": P(16.6, 5.1),
     "hide_store": P(77.4, 33.4), "hide_bikes": P(22.6, 28.4), "hide_tent": P(70.0, 42.0), "hide_service": P(7.6, 37.0),
@@ -306,7 +306,7 @@ SICK_SPAWNS = {
     "field": [(52.5, 41.8), (57.4, 43.6), (33.6, 44.6)],
     "service": [(11.6, 33.9), (13.2, 34.1), (14.9, 34.0)],
     # both ends of the quiet way round: without the song somebody has to be dealt with here
-    "lane": [(21.4, 26.6), (19.8, 30.4), (22.4, 33.0), (62.8, 27.6)],
+    "lane": [(21.4, 26.6), (19.8, 30.4), (22.4, 33.0), (55.6, 25.8)],
     "street": [(82.8, 18.6), (82.8, 19.6), (82.9, 20.5), (84.0, 19.0), (84.1, 20.1), (85.4, 19.5)],
 }
 CROWD_PATHS = [

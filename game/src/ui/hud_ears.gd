@@ -174,6 +174,7 @@ func _lay_out(w: World, view: Node, dt: float) -> void:
 	var room := Rect2(12, 40, win.x - 24, win.y - 40 - 84)      # clear of clock, hands, remote and subtitles
 	var me: Vector2 = view.to_screen(w.player.pos) / u
 	var used: Array[Rect2] = []
+	var people := _people(w, view, u)
 	for m in marks:
 		var q: Vector2 = view.to_screen(m.at) / u
 		var side := 0
@@ -195,11 +196,21 @@ func _lay_out(w: World, view: Node, dt: float) -> void:
 		p.x = clampf(p.x, room.position.x + half, room.end.x - half)
 		p.y = clampf(p.y, room.position.y + (26.0 if side == 3 else 10.0), room.end.y - (28.0 if side == 4 else 10.0))
 		var r := Rect2(p - Vector2(half, 11.0), Vector2(half * 2.0, 22.0))
+		if side == 0:    # above whoever is standing there, never across a fight
+			for k in people.size():
+				var top := INF
+				for o in people:
+					if o.intersects(r):
+						top = minf(top, o.position.y)
+				if top == INF:
+					break
+				r.position.y = top - 23.0
+			r.position.y = maxf(r.position.y, room.position.y)
 		for k in 4:      # two marks on one edge sit under each other
 			var hit := false
 			for o in used:
 				if o.intersects(r):
-					r.position.y = o.end.y + 1.0 if o.end.y + 23.0 < room.end.y else o.position.y - 23.0
+					r.position.y = o.end.y + 1.0 if side > 0 and o.end.y + 23.0 < room.end.y else o.position.y - 23.0
 					hit = true
 			if not hit:
 				break
@@ -208,3 +219,18 @@ func _lay_out(w: World, view: Node, dt: float) -> void:
 		if m.jolt > 0.0 and side in [1, 2]:
 			p.x += m.jolt * 3.0 * (1.0 if side == 1 else -1.0)
 		m.put(p.x, p.y)
+
+
+static func _people(w: World, view: Node, u: float) -> Array[Rect2]:
+	## Where the player and everyone within reach of them stands on the screen.
+	var out: Array[Rect2] = []
+	var who: Array = [w.player]
+	who.append_array(w.mates.values())
+	who.append_array(w.sick)
+	var k: float = (view.to_screen(Vector2(16, 0)).x - view.to_screen(Vector2.ZERO).x) / 16.0 / u
+	for b: Body in who:
+		if b.pos.distance_to(w.player.pos) > 64.0 or b is Sick and (b as Sick).delay > 0.0:
+			continue
+		var q: Vector2 = view.to_screen(b.pos) / u
+		out.append(Rect2(q.x - 10.0 * k, q.y - 38.0 * k, 20.0 * k, 41.0 * k))
+	return out

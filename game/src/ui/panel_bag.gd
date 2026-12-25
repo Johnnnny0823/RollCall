@@ -26,10 +26,11 @@ func open() -> void:
 
 func layout() -> void:
 	var tall := Items.open(w)
-	var top := 154 if tall else 88
+	var top := 154 if tall else 82
+	var step := 41 if tall else 39
 	for i in SLOTS.size():
 		var th := Items.worn(w, SLOTS[i])
-		spot("unwear:" + SLOTS[i], 22, top + i * 41, 34, 34, "gear", {"on": th != null, "kind_of": th.kind if th != null else "", "slot": SLOTS[i]})
+		spot("unwear:" + SLOTS[i], 22, top + i * step, 34, 34, "gear", {"on": th != null, "kind_of": th.kind if th != null else "", "slot": SLOTS[i]})
 	var n := 0
 	for tid: String in w.player.bag:
 		var th: Thing = w.things[tid]
@@ -306,7 +307,8 @@ func _card(pen: UiPen, x: int, y: int, high: int) -> void:
 	pen.tex(UiLook.made("bag_card%d" % high, func() -> Texture2D: return UiArt.slip(158, high, UiLook.PAPER, 71).tex()), x, y)
 	pen.tape(x + 56, y - 5, 46, 11, "cream", 5)
 	if at >= spots.size() or not spots[at].on:
-		pen.hand_lines(UiLook.block(Words.BAG.empty, 134, 15), x + 12, y + 22, UiLook.INK4, 15, 20)
+		var bare: bool = at < spots.size() and spots[at].kind == "gear"
+		pen.hand_lines(UiLook.block(Words.BAG.bare if bare else Words.BAG.empty, 134, 15), x + 12, y + 22, UiLook.INK4, 15, 20)
 		return
 	var s := spots[at]
 	var icon := ""

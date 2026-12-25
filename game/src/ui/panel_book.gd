@@ -2,6 +2,7 @@ extends UiPage
 ## The roll book, open on two pages: four names on the left, today on the right.
 
 const LINES := 12
+const ROOM := 190              ## px from the photo to the spiral
 
 var w: World
 var who := ""
@@ -71,11 +72,14 @@ func _names(pen: UiPen, x: int, y: int) -> void:
 		photo(pen, id, "calm" if info.sure else "tense", x, top)
 		pen.hand(Words.name_of(id), x + 62, top + 2, UiLook.INK1, 20)
 		pen.hand(Words.ABOUT[id], x + 66 + UiLook.hand_width(Words.name_of(id), 20), top + 8, UiLook.INK4, 12)
-		pen.hand(info.text, x + 62, top + 28, UiLook.BLUE if info.sure else UiLook.RED0, 15)
-		if not info.sure:
-			var wide := UiLook.hand_width(info.text, 15)
-			for k in range(0, wide, 6):
-				pen.box(x + 62 + k, top + 46, 4, 1, Color(UiLook.RED0, 0.5))
+		var px := 15 if UiLook.hand_width(info.text, 15) <= ROOM else 13       # a long one takes two lines
+		var y0 := top + (28 if px == 15 else 24)
+		for part in UiLook.block(info.text, ROOM, px):
+			pen.hand(part, x + 62, y0, UiLook.BLUE if info.sure else UiLook.RED0, px)
+			if not info.sure and px == 15:
+				for k in range(0, UiLook.hand_width(part, px), 6):
+					pen.box(x + 62 + k, y0 + 18, 4, 1, Color(UiLook.RED0, 0.5))
+			y0 += 15
 		i += 1
 	var g := Story.goal(w)
 	if Lines.GOAL.has(g):

@@ -11,6 +11,8 @@ func _init() -> void:
 	_bleeding()
 	_unlock()
 	_boarding()
+	_invasion()
+	_side_gate()
 	print("rules: %s" % ("all ok" if bad == 0 else "%d FAILED" % bad))
 	quit(1 if bad > 0 else 0)
 
@@ -172,3 +174,50 @@ func _boarding() -> void:
 		w.player.pos = ct.pos + Vector2(0, -26)
 		w.player.face = Vector2.UP
 		_check(Reach.list(w)[0].tap == "revive", "%s beside the cart: somebody on the ground comes before her" % mode, str(Reach.list(w)[0].tap))
+
+
+func _invasion() -> void:
+	## Everyone who comes in at night comes through the gate, and everyone does come in.
+	for n in [1, 2, 3]:
+		var w := Scenes.night(n, "a", false, 0.0)
+		for m: Mate in w.mates.values():
+			m.pos = w.anchor("base_center")
+			m.enter("seat")
+		w.player.pos = w.anchor("base_center")
+		w.player.hp = 3
+		var from := {}
+		var last := {}
+		var jump := 0.0
+		var inside := {}
+		var when := {}
+		for t in 60 * 75:
+			w.player.hp = 3
+			w.tick(Orders.new())
+			w.events.clear()
+			for s in w.sick:
+				if s.delay > 0.0:
+					continue
+				if not from.has(s.id):
+					from[s.id] = s.pos
+				elif not s.id in inside and s.pos.x < 81.0 * 16.0:
+					inside[s.id] = s.pos
+					when[s.id] = t / 60.0
+				if last.has(s.id):
+					jump = maxf(jump, s.pos.distance_to(last[s.id]))
+				last[s.id] = s.pos
+		var out := from.values().filter(func(p: Vector2) -> bool: return p.x > 81.0 * 16.0)
+		var gate := inside.values().filter(func(p: Vector2) -> bool: return p.y > 17.0 * 16.0 and p.y < 21.5 * 16.0)
+		_check(out.size() == w.sick.size() and from.size() == w.sick.size(), "seed %d: all of them start outside the gate" % n, "%d of %d" % [out.size(), w.sick.size()])
+		_check(inside.size() == w.sick.size() and gate.size() == inside.size(), "seed %d: all of them walk in through it" % n, "%d, the last after %.0f s" % [inside.size(), when.values().max()])
+		_check(jump < 8.0, "seed %d: nobody jumps" % n, "%.1f px at most" % jump)
+
+
+func _side_gate() -> void:
+	var w := Scenes.night(1, "a", false, 0.0)
+	for s in w.sick:
+		s.delay = 1e6
+	w.player.pos = w.anchor("bus_exit")
+	var q := _tap(w, "side_gate")
+	_check(not q.is_empty(), "the side gate answers when it is tried")
+	Verbs.run(w, "side_gate", q)
+	_check(w.player.pos.x < 81.0 * 16.0 and not w.nav.walk.is_in_boundsv(Vector2i(22, 48)) or w.nav.walk.is_point_solid(Vector2i(22, 47)), "and nobody gets out there")

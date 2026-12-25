@@ -83,11 +83,12 @@ static func _sick(w: World, group: String, at: Vector2) -> Sick:
 
 
 static func night_wave(w: World) -> void:
-	## The school gate gives way. Whoever was beating on it comes through first, more follow
-	## from the street, and the rest walk in where the buses leave. Nobody appears inside.
+	## The school gate gives way. Whoever was beating on it comes through first and the rest
+	## follow from the street. Those with the longest way are in front, so that they are past the
+	## canopy by the time a player who waited sets out. Nobody appears inside.
 	var d := w.campus.data.sick as Dictionary
 	var posts: Array = d.corridor
-	var road := [Vector2(84.6, 14.8) * 16.0, Vector2(84.6, 26.6) * 16.0]
+	var road := [Vector2(84.8, 14.9) * 16.0, Vector2(84.8, 22.4) * 16.0]      # both ends of the street outside
 	var front: Array[Sick] = []
 	for s in w.sick:
 		if s.group == "street":
@@ -111,14 +112,13 @@ static func night_wave(w: World) -> void:
 			s.beat = 0.0
 			s.heat = 0.0
 		else:
-			s.delay = 1.0 + (i - front.size()) * 1.4
+			s.delay = 6.0 + (i - front.size()) * 1.2
 	var k := 0
 	for q: Array in d.courtyard:
 		var s := _sick(w, "courtyard", road[k % 2] + _jit(w, 10.0))
 		s.home = Vector2(q[0], q[1]) * 16.0 + _jit(w, 20.0)
-		s.delay = 5.0 + k * 1.6
+		s.delay = 5.0 + k * 1.2
 		k += 1
-	var bus := w.anchor("bus_exit")
 	var skip := w.rng.randi() % 3
 	k = 0
 	var m := 0
@@ -128,9 +128,9 @@ static func night_wave(w: World) -> void:
 				m += 1
 				continue
 			m += 1 if g == "field" else 0
-			var s := _sick(w, g, bus + Vector2(w.rng.randf_range(-20, 20), w.rng.randf_range(-6, 6)))
+			var s := _sick(w, g, road[k % 2] + _jit(w, 10.0))
 			s.home = Vector2(q[0], q[1]) * 16.0 + _jit(w, 14.0 if g == "field" else 4.0)
-			s.delay = 2.0 + k * 1.3
+			s.delay = 0.4 + k * 0.5
 			k += 1
 
 

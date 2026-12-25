@@ -303,6 +303,74 @@ func shot_bag() -> void:
 	hud._drop_panel()
 
 
+func shot_fixes() -> void:
+	## What the independent check of 0.2 found, set up again.
+	teach()
+	# the corner the visitors leave by, in the afternoon and during the siren
+	use(Scenes.day(1, "a", 1.0), Vector2(400, 690))
+	w.player.pos = Vector2(420, 680)
+	await play(0.6)
+	await snap("fix_side_gate_day")
+	w.flags.tested = true
+	Story._start_siren(w)
+	await play(9.0)
+	await snap("fix_side_gate_siren")
+	# captions over a fight
+	use(Scenes.night(2, "a", false, 0.0), Vector2(320, 520))
+	w.player.pos = Vector2(330, 520)
+	w.player.face = Vector2.DOWN
+	var n := 0
+	for s in w.sick:
+		s.delay = 1e6
+		if n < 2:
+			s.delay = 0.0
+			s.pos = w.player.pos + Vector2(-12 + n * 24, 22)
+			s._prev = s.pos
+			s.enter("windup")
+			s.tgt = "player"
+		n += 1
+	await play(0.1)
+	hud.ears.hear(w, view, "growl", w.player.pos + Vector2(0, 22), 12.0, "sick")
+	hud.ears.hear(w, view, "fall", w.player.pos + Vector2(10, 4), 12.0, "sick")
+	await still(0.4)
+	await snap("fix_caption_fight")
+	# the bag before the shelter, with an empty weapon slot under the cursor
+	use(Scenes.night(2, "a", false, 0.0), Vector2(320, 520))
+	_fill(["can", "pack", "pad"])
+	for th: Thing in w.things.values():
+		if th.kind in ["pack", "pad"] and th.id in w.player.bag:
+			Items.wear(w, th)
+	for th: Thing in w.things.values():
+		if th.id == w.player.gear.weapon:
+			w.player.gear.weapon = ""
+	await play(0.1)
+	hud.toggle_bag()
+	await still(0.6)
+	hud.panel.focus("unwear:weapon")
+	await still(0.2)
+	await snap("fix_bag_slot")
+	hud._drop_panel()
+	# the longest lines of the roll book
+	use(Scenes.night(2, "a", false, 0.0), Vector2(320, 520))
+	w.player.pos = Vector2(330, 520)
+	var man: Mate = w.mates.man
+	man.pos = w.anchor("man_stall")
+	man.mode = "dead"
+	man.last_place = "store"
+	man.last_clock = 1111.0
+	w.note("silent_man")
+	var you: Mate = w.mates.you
+	you.mode = "hide"
+	you.pos = Vector2(1200, 330)
+	you.last_place = "canopy"
+	you.last_clock = 1092.0
+	you.last_note = "seen"
+	hud.toggle_book()
+	await still(0.8)
+	await snap("fix_book")
+	hud._drop_panel()
+
+
 func shot_body() -> void:
 	teach()
 	use(Scenes.night(5, "b", false, 20.0))

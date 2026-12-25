@@ -210,6 +210,8 @@ static func _spots(w: World, out: Array[Dictionary]) -> void:
 			var d := at.distance_to(w.player.pos)
 			if d < 31.0 and Items.in_front(w, id):
 				_add(w, out, "s_" + id, at, d, 4.0, "search", "search")
+	if w.phase != "day":
+		_spot(w, out, "side_gate", "bus_exit", "side_gate", "side_gate", "", 0.0, 34.0)
 	match w.phase:
 		"day":
 			if w.is_set("tested"):

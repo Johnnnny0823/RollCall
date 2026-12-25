@@ -101,6 +101,7 @@ static func _day(w: World) -> void:
 		w.flags.socket = sp.socket
 		_speaker_moved(w, sp, cen)
 	if sp.playing and sp.socket != "" and not w.is_set("tested"):
+		w.unsay("cen_test")
 		if _add(w, "test_t", Tune.DT) > 3.2:
 			w.flags.tested = true
 			w.unsay("cen_test")

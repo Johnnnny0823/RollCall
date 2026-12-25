@@ -249,6 +249,8 @@ func _furnish() -> void:
 		var s := _put(q[0], Vector2(q[1], q[3] + 0.2), _stage, mat_prop)
 		s.offset.y += q[2] - q[3]
 		_props[q[0]] = s
+	_put("door_metal_h", Vector2(362, 753), _stage, mat_prop)       # the side gate the visitors leave by, shut again
+	_put("sign_exit", Vector2(362, 722), _over, mat_prop)
 	_props["sign_queue"] = _put("sign_queue", Vector2(656, 383), _over, mat_prop)
 	_props["sign_queue"].offset.y -= 14.0
 
