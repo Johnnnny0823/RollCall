@@ -1,0 +1,462 @@
+class_name Mates
+extends RefCounted
+## Companion behaviour. They always walk, always give a reason when they stop, and when
+## things go wrong they run and hide. Nobody is ever written off as dead.
+
+const HIDES := ["cen_hide_a", "cen_hide_b", "clinic_flee", "hide_store", "hide_bikes", "hide_tent", "hide_service"]
+
+
+static func step(w: World) -> void:
+	for m: Mate in w.mates.values():
+		m.t += Tune.DT
+		if (w.tick_n + m.id.hash()) % 6 == 0:
+			_sense(w, m)
+		_act(w, m)
+		if m.mode == "ride" or m.mode == "push":
+			continue
+		if m.vel.length_squared() > 0.5:
+			var from := m.pos
+			w.shift(m, m.vel * Tune.DT)
+			var got := m.pos.distance_to(from)
+			var was := m.walked
+			m.walked += got
+			if w.phase != "day" and int(was / 19.0) != int(m.walked / 19.0):
+				var quick := m.vel.length() > 80.0
+				w.cue("step", m.pos, {"who": m.id, "g": w.campus.ground(m.pos), "run": quick, "sneak": false})
+				w.noise(m.pos, 4.5 if quick else 2.2, "step", m.id)
+
+
+static func _sense(w: World, m: Mate) -> void:
+	m._threat_d = 9999.0
+	if w.phase == "day":
+		return
+	for s in w.sick:
+		if s.delay > 0.0 or s.group == "street":
+			continue
+		var d := s.pos.distance_to(m.pos)
+		if d < 170.0 and d < m._threat_d and w.sees(m.pos, s.pos, false):
+			m._threat_d = d
+			m._threat = s.pos
+
+
+static func hunted(w: World, m: Mate) -> bool:
+	for s in w.sick:
+		if s.tgt == m.id and s.mode in ["chase", "windup", "lunge", "recover"]:
+			return true
+	return false
+
+
+# --------------------------------------------------------------------------
+# Orders
+# --------------------------------------------------------------------------
+static func order(w: World, m: Mate, what: String) -> void:
+	if m.mode in ["ride", "flee", "scene"] or w.phase == "day":
+		return
+	var man: Mate = w.mates.man
+	if m.id == "you" and what != "wait" and m.mode == "care" and not _man_covered(w):
+		w.say("you", "you_wont_leave")
+		return
+	if m.mode == "work" and m.id == "cen":
+		w.say("cen", "cen_leaves_cable" if m.pack < 1.0 else "cen_coming")
+	match what:
+		"follow":
+			if m.id == "man" and m.lame and m.pos.distance_to(w.player.pos) < 40.0:
+				m.enter("lean")
+				if m.once("lean"):
+					w.say("man", "man_lean")
+			else:
+				m.enter("follow")
+				w.cue("obey", m.pos, {"who": m.id, "what": "follow"})
+			m.crouch = false
+			m._lost_t = 0.0
+		"wait":
+			m.enter("wait")
+			m.post = m.pos
+			w.cue("obey", m.pos, {"who": m.id, "what": "wait"})
+		"home":
+			if w.campus.in_zone(m.pos, "base"):
+				return
+			if m.id == "you" and man.mode == "ride" and w.cart().pos.distance_to(m.pos) < 90.0 and w.player.grab != "cart":
+				start_push(w, m)
+				return
+			m.enter("home")
+			m.crouch = false
+			m.drop_path()
+			w.say(m.id, m.id + "_home")
+			w.note("sent_home_" + m.id)
+
+
+static func _man_covered(w: World) -> bool:
+	var man: Mate = w.mates.man
+	return man.mode in ["ride", "lean", "follow", "home"] or w.campus.in_zone(man.pos, "base")
+
+
+static func start_push(w: World, m: Mate) -> void:
+	m.enter("push")
+	m.drop_path()
+	m._push_v = 0.0
+	m._wait_t = 0.0
+	w.say("you", "you_push")
+	w.note("you_pushed")
+
+
+static func struck(w: World, m: Mate, s: Sick) -> void:
+	m.hits += 1
+	w.cue("mate_hurt", m.pos, {"who": m.id})
+	Infected.knock(w, s, (s.pos - m.pos).normalized(), 0.8)
+	if m.mode == "ride":
+		if m.hits < 3:
+			w.say("man", "man_grabbed" if m.hits == 1 else "man_grabbed2")
+			return
+		w.cart().rider = ""
+	elif m.hits < 2:
+		m.vel = (m.pos - s.pos).normalized() * 120.0
+		w.say(m.id, m.id + "_hurt")
+		return
+	flee(w, m)
+
+
+static func flee(w: World, m: Mate) -> void:
+	## Pick the nearest place to disappear that the infected are not already standing in.
+	if m.mode == "ride":
+		w.cart().rider = ""
+	var best := ""
+	var cost := 1e9
+	for k: String in HIDES:
+		var at := w.anchor(k)
+		var route := w.nav.path(w.nav.walk, m.pos, at)
+		if route.is_empty() or route[route.size() - 1].distance_to(at) > 24.0:
+			continue
+		var c := route.size() * 16.0
+		for s in w.sick:
+			if s.delay <= 0.0 and s.group != "street" and s.pos.distance_to(at) < 80.0:
+				c += 260.0
+		if c < cost:
+			cost = c
+			best = k
+	if best == "":
+		return
+	m.hide_at = w.anchor(best)
+	m.crouch = false
+	m.enter("flee")
+	m.drop_path()
+	w.say(m.id, m.id + "_flee")
+	w.note("fled_" + m.id, {"place": w.campus.zone_id(m.hide_at)})
+
+
+# --------------------------------------------------------------------------
+# Modes
+# --------------------------------------------------------------------------
+static func _speed(m: Mate, quick: bool) -> float:
+	if m.lame:
+		return Tune.LIMP_FIXED if m.ankle >= 1.0 else Tune.LIMP_RAW
+	return Tune.MATE_RUN if quick else Tune.MATE_WALK
+
+
+static func _act(w: World, m: Mate) -> void:
+	var p := w.player
+	var danger := m._threat_d < 46.0 or (m._threat_d < 90.0 and hunted(w, m))
+	match m.mode:
+		"stay", "care", "talk":
+			if m.pos.distance_to(m.post) > 10.0:
+				_walk(w, m, m.post, _speed(m, false), 6.0)
+			else:
+				Walk.brake(m)
+			if w.phase != "day" and danger:
+				flee(w, m)
+			elif m.mode == "care":
+				_care(w, m)
+		"work":
+			_pack_up(w, m)
+		"scene":
+			if _walk(w, m, m.goal, m._scene_speed, 7.0):
+				m.enter("stay")
+				m.post = m.goal
+		"follow":
+			var d := m.pos.distance_to(p.pos)
+			if d > 30.0:
+				var there := _walk(w, m, p.pos, _speed(m, d > 74.0 or p.running or danger), 26.0)
+				if not there and m.vel.length() < 5.0:
+					m._wait_t += Tune.DT
+					if m._wait_t > 2.5 and m._wait_t < 2.6:
+						w.say(m.id, "blocked_" + _reason(w, m, p.pos))
+				else:
+					m._wait_t = 0.0
+			else:
+				Walk.brake(m)
+				if p.vel.length() < 5.0:
+					m.turn_to(p.pos - m.pos, 0.08)
+			m.crouch = p.sneak and d < 90.0
+			if d > 330.0:
+				m._lost_t += Tune.DT
+				if m._lost_t > 5.0:
+					m.enter("wait")
+					m.post = m.pos
+					w.say(m.id, "lost_you")
+			else:
+				m._lost_t = 0.0
+			if danger and m.hits > 0 and m._threat_d < 24.0:
+				flee(w, m)
+		"lean":
+			_lean(w, m)
+		"wait":
+			Walk.brake(m)
+			m.crouch = m._threat_d < 150.0
+			if danger and hunted(w, m):
+				flee(w, m)
+		"home":
+			_go_home(w, m, danger)
+		"seat":
+			m.crouch = false
+			if m.pos.distance_to(m.post) > 7.0:
+				_walk(w, m, m.post, _speed(m, false), 4.0)
+			else:
+				Walk.brake(m)
+			if w.phase == "night" and danger:
+				m.enter("wait")
+				m.post = m.pos
+		"flee":
+			if _walk(w, m, m.hide_at, _speed(m, true) * (1.25 if m.lame else 1.0), 8.0):
+				m.enter("hide")
+				m.vel = Vector2.ZERO
+				m.crouch = true
+				m.hits = 0
+				w.cue("hidden", m.pos, {"who": m.id})
+		"hide":
+			m.vel = Vector2.ZERO
+			m.crouch = true
+			if m.id == "cen" and m.pos.distance_to(m.hide_at) > 14.0:
+				_walk(w, m, m.hide_at, 60.0, 6.0)
+			if p.pos.distance_to(m.pos) < 44.0 and w.phase == "night" and m.once("found_n"):
+				w.say(m.id, m.id + "_found")
+		"ride":
+			var ct := w.cart()
+			m.pos = ct.pos
+			m.vel = Vector2.ZERO
+			m.face = Vector2.from_angle(ct.head)
+			m.crouch = false
+			if p.grab != "cart" and w.campus.in_zone(ct.pos, "base") and w.mates.you.mode != "push":
+				step_off(w, m)
+		"push":
+			_push_home(w, m)
+
+
+static func _walk(w: World, m: Mate, goal: Vector2, speed: float, near: float) -> bool:
+	var there := Walk.go(w, m, goal, speed, w.nav.walk, near, 0.9)
+	_doors(w, m)
+	return there
+
+
+static func _doors(w: World, m: Mate) -> void:
+	## Open what is in the way; pull it shut again when leaving danger behind.
+	if m.vel.length_squared() < 40.0:
+		return
+	var ahead := m.pos + m.vel.normalized() * 13.0
+	for d: Door in w.doors.values():
+		if d.broken:
+			continue
+		if not d.open and not d.latched and Campus.circle_rect(ahead, 7.0, d._rect) != Vector2.ZERO:
+			var stuck := false
+			for th: Thing in w.things.values():
+				if th.kind == "table" and th.wedge == d.id:
+					stuck = true
+			if not stuck:
+				Gear.swing(w, d, true, true, m.id)
+				m._shut = d.id
+		elif d.open and m._shut == d.id and m.mode in ["home", "seat", "flee", "scene"]:
+			if d._mid.distance_to(m.pos) > 21.0 and d._mid.distance_to(m.pos) < 60.0:
+				Gear.swing(w, d, false, true, m.id)
+				m._shut = ""
+
+
+static func _reason(w: World, m: Mate, goal: Vector2) -> String:
+	for th: Thing in w.things.values():
+		if th.kind == "table" and th.wedge != "" and th.pos.distance_to(m.pos) < 90.0:
+			return "table"
+	if m._threat_d < 160.0:
+		return "sick"
+	return "way"
+
+
+static func _care(w: World, m: Mate) -> void:
+	var man: Mate = w.mates.man
+	if man.ankle >= 1.0 or not man.lame or man.mode in ["ride", "lean"] or m.pos.distance_to(man.pos) > 46.0:
+		return
+	var before := man.ankle
+	man.ankle = minf(1.0, man.ankle + Tune.DT / (Tune.FIX_LIT if w.is_set("clinic_lamp") else Tune.FIX_DARK))
+	if man.ankle >= 1.0 and before < 1.0:
+		w.say("you", "you_wrapped")
+		w.note("wrapped", {"lamp": w.is_set("clinic_lamp")})
+		if w.is_set("clinic_lamp"):
+			w.flags.clinic_lamp = false     # saves what is left for whoever comes
+			w.cue("lamp_off", w.anchor("clinic_lamp"))
+
+
+static func _pack_up(w: World, m: Mate) -> void:
+	## 阿岑 coils cable beside the speaker and slips behind the backdrop when it gets close.
+	if m.pos.distance_to(m.post) > 10.0:
+		_walk(w, m, m.post, _speed(m, false), 6.0)
+	else:
+		Walk.brake(m)
+	if w.phase == "day":
+		return
+	if m._threat_d < 118.0:
+		m.enter("hide")
+		m.crouch = true
+		m.drop_path()
+		w.cue("hidden", m.pos, {"who": m.id})
+		w.say("cen", "cen_hides")
+		w.note("cen_hid", {"song": w.speaker().playing})
+		return
+	var before := m.pack
+	m.pack = minf(1.0, m.pack + Tune.DT / Tune.PACK_TIME)
+	if m.pack >= 1.0 and before < 1.0:
+		w.say("cen", "cen_packed")
+		m.enter("hide")
+		m.drop_path()
+
+
+static func _lean(w: World, m: Mate) -> void:
+	var p := w.player
+	var side := Vector2(-p.face.y, p.face.x)
+	if side.dot(m.pos - p.pos) < 0.0:
+		side = -side
+	var spot := p.pos + side * 11.0
+	var d := m.pos.distance_to(spot)
+	if d > 46.0 or p.grab != "" or p.hurt_t > 0.0:
+		m.enter("follow")
+		return
+	m.vel = (spot - m.pos) * 9.0
+	m.vel = m.vel.limit_length(62.0)
+	if p.vel.length() > 5.0:
+		m.turn_to(p.face, 0.2)
+
+
+static func _go_home(w: World, m: Mate, danger: bool) -> void:
+	if w.campus.in_zone(m.pos, "base") and m.pos.distance_to(w.anchor("base_e_in")) > 20.0 and m.pos.distance_to(w.anchor("base_s_in")) > 16.0:
+		arrive(w, m)
+		return
+	# hold back when infected stand on the way, but never for long
+	if m._threat_d < 100.0 and not hunted(w, m) and not m.lame:
+		var ahead := (m._threat - m.pos).normalized().dot(m.vel.normalized())
+		if (ahead > 0.4 or m.vel.length() < 4.0) and m._wait_t < 7.0:
+			m._wait_t += Tune.DT
+			m.crouch = true
+			Walk.brake(m)
+			if m.once("hold_" + w.campus.zone_id(m.pos)):
+				w.say(m.id, "holding")
+			return
+	elif m._threat_d > 160.0:
+		m._wait_t = 0.0
+	m.crouch = false
+	var there := _walk(w, m, w.anchor("base_center"), _speed(m, danger or m._threat_d < 150.0), 8.0)
+	if m.vel.length() < 4.0 and not there:
+		m._lost_t += Tune.DT
+		if m._lost_t > 3.0 and m._lost_t < 3.1:
+			w.say(m.id, "blocked_" + _reason(w, m, w.anchor("base_center")))
+	else:
+		m._lost_t = 0.0
+	if danger and m.hits > 0 and m._threat_d < 26.0:
+		flee(w, m)
+
+
+static func arrive(w: World, m: Mate) -> void:
+	m.post = w.anchor("seat_" + m.id)
+	m.enter("seat")
+	m.drop_path()
+	m.crouch = false
+	m.hits = 0
+	if not m.home_night and w.phase == "night":
+		m.home_night = true
+		w.say(m.id, m.id + "_arrived")
+		w.cue("arrived", m.pos, {"who": m.id})
+		w.note("home_" + m.id)
+
+
+static func step_off(w: World, m: Mate) -> void:
+	var ct := w.cart()
+	ct.rider = ""
+	var h := Vector2.from_angle(ct.head)
+	for k: Vector2 in [Vector2(-h.y, h.x) * 17.0, Vector2(h.y, -h.x) * 17.0, h * 24.0, -h * 24.0]:
+		if w.fits(ct.pos + k, 5.0, "cart"):
+			m.pos = ct.pos + k
+			break
+	m._prev = m.pos
+	if w.campus.in_zone(m.pos, "base"):
+		arrive(w, m)
+	else:
+		m.enter("wait")
+		m.post = m.pos
+	w.cue("off_cart", m.pos, {"who": m.id})
+
+
+static func _push_home(w: World, m: Mate) -> void:
+	var ct := w.cart()
+	var man: Mate = w.mates.man
+	if ct.rider == "" or w.player.grab == "cart":
+		m.enter("follow")
+		return
+	var h := Vector2.from_angle(ct.head)
+	var hand := ct.pos - h * Tune.CART_HANDLE
+	if m.t < 4.0 and m.pos.distance_to(hand) > 7.0 and not m._on_cart:
+		if (m.pos - ct.pos).dot(h) > 4.0 and m.pos.distance_to(ct.pos) < 30.0:
+			ct.head = wrapf(ct.head + PI, -PI, PI)
+			ct._prev_head = ct.head
+		Walk.go(w, m, hand, 80.0, w.nav.walk, 6.0, 0.5)
+		w.shift(m, m.vel * Tune.DT)
+		return
+	if not m._on_cart:
+		m._on_cart = true
+		m.pos = Gear._solid_out(w, hand, m.r)
+	if w.campus.in_zone(ct.pos, "base") and ct.pos.distance_to(w.anchor("base_e_in")) > 26.0 and ct.pos.distance_to(w.anchor("base_s_in")) > 22.0:
+		m._on_cart = false
+		step_off(w, man)
+		arrive(w, m)
+		return
+	var want := Vector2.ZERO
+	if m._threat_d < 104.0 and m._wait_t < 9.0:
+		m._wait_t += Tune.DT
+		if m.once("push_hold_" + w.campus.zone_id(m.pos)):
+			w.say("you", "you_holds_cart")
+	else:
+		if m._threat_d > 170.0:
+			m._wait_t = 0.0
+		want = _cart_route(w, m, ct)
+	var from := ct.pos
+	Gear.drive(w, m, ct, want, Tune.MATE_CART)
+	Gear._wheels(w, m, ct, from, false)
+	m.walked += m.pos.distance_to(m._prev)
+	m.vel = Vector2.from_angle(ct.head) * maxf(1.0, m._push_v)
+	_doors(w, m)
+	for d: Door in w.doors.values():
+		if not d.open and not d.latched and not d.broken and d._mid.distance_to(ct.pos) < 40.0 and m._push_v > -1.0:
+			var to := (d._mid - ct.pos).normalized()
+			if to.dot(Vector2.from_angle(ct.head)) > 0.5:
+				Gear.swing(w, d, true, true, m.id)
+	if m._stuck_cart > 2.2:       # wedged on a corner: back off, then try again
+		Gear.drive(w, m, ct, -Vector2.from_angle(ct.head), 40.0)
+		if m._stuck_cart > 3.0:
+			m._stuck_cart = 0.0
+			m.drop_path()
+	if want != Vector2.ZERO and from.distance_to(ct.pos) < 0.15:
+		m._stuck_cart += Tune.DT
+	elif m._stuck_cart <= 2.2:
+		m._stuck_cart = maxf(0.0, m._stuck_cart - Tune.DT)
+	else:
+		m._stuck_cart += Tune.DT
+
+
+static func _cart_route(w: World, m: Mate, ct: Thing) -> Vector2:
+	m._repath -= Tune.DT
+	if m._path.is_empty() or m._repath <= 0.0:
+		m._path = w.nav.path(w.nav.roll, ct.pos, w.anchor("base_center"))
+		m._pi = 0
+		m._repath = 1.6
+	if m._path.is_empty():
+		return Vector2.ZERO
+	var last := m._path.size() - 1
+	while m._pi < last and ct.pos.distance_to(m._path[m._pi]) < 15.0:
+		m._pi += 1
+	if m._pi < last and w.nav.clear(w.nav.roll, ct.pos, m._path[m._pi + 1]):
+		m._pi += 1
+	return (m._path[m._pi] - ct.pos).normalized()

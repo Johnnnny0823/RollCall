@@ -1,0 +1,615 @@
+class_name Story
+extends RefCounted
+## The director. It watches the world and reacts; it never moves a person or an object by
+## itself, apart from the night passing while the player sleeps.
+
+const OPENING := Rect2(38.4 * 16.0, 22.3 * 16.0, 5.2 * 16.0, 2.4 * 16.0)
+const ROLL := ["cen", "you", "man", "player"]
+
+
+static func step(w: World, o: Orders) -> void:
+	if o.choose != "":
+		_choice(w, o.choose)
+	match w.phase:
+		"day":
+			_day(w)
+		"siren":
+			_siren(w)
+		"night":
+			_night(w)
+		"dawn":
+			_dawn(w)
+
+
+static func _once(w: World, key: String) -> bool:
+	if w.flags.get("once_" + key, false):
+		return false
+	w.flags["once_" + key] = true
+	return true
+
+
+static func _add(w: World, key: String, v: float) -> float:
+	w.flags[key] = float(w.flags.get(key, 0.0)) + v
+	return w.flags[key]
+
+
+# --------------------------------------------------------------------------
+# Afternoon
+# --------------------------------------------------------------------------
+static func _day(w: World) -> void:
+	var sp := w.speaker()
+	var cen: Mate = w.mates.cen
+	if w.phase_t > 1.2 and _once(w, "intro"):
+		w.say("cen", "cen_intro")
+	if w.player.grab == "speaker" and _once(w, "wheel"):
+		w.say("cen", "cen_wheel", 2.2)
+	if w.player.grab.begins_with("table") and OPENING.has_point((w.things[w.player.grab] as Thing).pos) and _once(w, "tables"):
+		w.say("man", "man_tables")
+	if sp.socket != w.flags.get("socket", ""):
+		w.flags.socket = sp.socket
+		_speaker_moved(w, sp, cen)
+	if sp.playing and sp.socket != "" and not w.is_set("tested"):
+		if _add(w, "test_t", Tune.DT) > 3.2:
+			w.flags.tested = true
+			w.clock = 980.0
+			w.flags.gate_at = w.time + 1.3
+	if w.flags.has("gate_at") and w.time > float(w.flags.gate_at):
+		w.flags.erase("gate_at")
+		for s in w.sick:
+			s.beat = w.rng.randf_range(0.0, 0.7)
+			s.heat = 14.0
+		w.cue("gate_first", (w.doors.gate as Door)._mid)
+		w.say("cen", "cen_gate", 1.6)
+		w.say("cen", "cen_board", 6.0)
+	if w.tick_n % 30 == 0:
+		recheck_tasks(w)
+	if w.flags.has("closing_at") and w.time > float(w.flags.closing_at):
+		w.flags.erase("closing_at")
+		_start_closing(w)
+	if w.is_set("closing"):
+		_closing(w)
+
+
+static func _speaker_moved(w: World, sp: Thing, cen: Mate) -> void:
+	if sp.socket == "":
+		if cen.mode in ["stay", "scene"] and not w.is_set("did_cen"):
+			cen.enter("follow")
+		return
+	w.flags.place = "a" if sp.socket == "socket_a" else "b"
+	Visitors.follow_speaker(w)
+	if w.is_set("did_cen"):
+		return
+	cen.goal = w.anchor("cen_" + String(w.flags.place))
+	cen._scene_speed = 70.0
+	cen.enter("scene")
+	if _once(w, "at_" + String(w.flags.place)):
+		w.say("cen", "cen_at_" + String(w.flags.place), 0.4)
+	if not w.is_set("tested"):
+		w.say("cen", "cen_test", 3.4)
+
+
+static func slots_left(w: World) -> int:
+	return 2 - int(w.flags.get("slots_used", 0))
+
+
+static func can_early(w: World) -> bool:
+	return w.phase == "day" and w.is_set("tested") and not w.is_set("closing") and not w.is_set("did_cen") and slots_left(w) > 0 and not w.flags.has("closing_at")
+
+
+static func early_shift(w: World) -> void:
+	if not can_early(w):
+		return
+	var cen: Mate = w.mates.cen
+	w.say("cen", "cen_early_ok")
+	cen.goal = w.anchor("seat_cen")
+	cen._scene_speed = 82.0
+	cen.pack = 1.0
+	cen.enter("scene")
+	_done(w, "cen")
+
+
+static func recheck_tasks(w: World) -> void:
+	if w.phase != "day" or not w.is_set("tested") or w.is_set("closing") or w.flags.has("closing_at"):
+		return
+	if not w.is_set("did_clear") and not w.player.grab.begins_with("table"):
+		var open := true
+		for id: String in ["table_1", "table_2"]:
+			if OPENING.has_point((w.things[id] as Thing).pos):
+				open = false
+		if open and w.nav.clear(w.nav.roll, Vector2(41, 21.8) * 16.0, Vector2(41, 25.3) * 16.0):
+			_done(w, "clear")
+	if not w.is_set("did_power") and w.battery_at("clinic") != null:
+		w.say("you", "you_power", 0.4)
+		_done(w, "power")
+
+
+static func _done(w: World, task: String) -> void:
+	if slots_left(w) <= 0:
+		return
+	w.flags["did_" + task] = true
+	w.flags.slots_used = int(w.flags.get("slots_used", 0)) + 1
+	w.clock += 42.0
+	w.note("did_" + task)
+	w.cue("slot_used", w.player.pos, {"task": task, "left": slots_left(w)})
+	if slots_left(w) == 0:
+		w.flags.closing_at = w.time + 5.0
+
+
+static func _start_closing(w: World) -> void:
+	w.flags.closing = true
+	w.flags.close_t = 0.0
+	w.clock = maxf(w.clock, 1066.0)
+	w.cue("announce", w.player.pos, {"key": "announce_close"})
+	var i := 0
+	for q in w.crowd:
+		q.wait = 0.4 * (i % 12)
+		i += 1
+
+
+static func _closing(w: World) -> void:
+	## 小滿 twists her ankle in the crush and 阿佑 walks over to fetch her. Both of them
+	## really cross the courtyard, so the player can watch, or get in the way.
+	var t := _add(w, "close_t", Tune.DT)
+	var man: Mate = w.mates.man
+	var you: Mate = w.mates.you
+	w.clock = minf(1079.0, w.clock + Tune.DT * 0.4)
+	if t > 3.0 and _once(w, "ankle"):
+		man.lame = true
+		w.cue("stumble", man.pos)
+		w.say("man", "man_ankle")
+	if t > 5.4 and _once(w, "fetch_man"):
+		w.say("you", "you_going")
+		you._scene_speed = 100.0
+		you.goal = man.pos + Vector2(13, 3)
+		you.enter("scene")
+	if t > 4.0 and not w.is_set("did_cen") and _once(w, "cen_closing"):
+		w.say("cen", "cen_closing", 5.0)
+	if w.is_set("once_fetch_man") and not w.is_set("walking") and you.mode == "stay" and you.pos.distance_to(man.pos) < 40.0:
+		w.flags.walking = true
+		w.say("you", "you_got_her")
+		for m: Mate in [man, you]:
+			m._scene_speed = 47.0
+			m.goal = w.anchor("man_bed") if m == man else w.anchor("you_clinic")
+			m.enter("scene")
+	if w.is_set("walking") and you.mode == "scene":
+		# he keeps to her pace and her side until they are through the door
+		you._scene_speed = 47.0 if you.pos.distance_to(man.pos) < 26.0 else 20.0
+	if (w.campus.in_zone(man.pos, "clinic") and man.pos.x > 63.5 * 16.0 and t > 14.0) or t > 75.0:
+		_start_siren(w)
+
+
+static func _start_siren(w: World) -> void:
+	w.phase = "siren"
+	w.phase_t = 0.0
+	w.clock = 1079.0
+	w.flags.erase("closing")
+	w.note("placed", {"place": w.flags.get("place", "none")})
+	w.cue("siren", w.player.pos)
+	w.cue("save", w.player.pos, {"slot": "crisis"})
+	if not w.is_set("did_cen"):
+		w.say("cen", "cen_siren", 1.4)
+
+
+# --------------------------------------------------------------------------
+# Siren and blackout
+# --------------------------------------------------------------------------
+static func _siren(w: World) -> void:
+	if w.phase_t > 3.6 and _once(w, "flicker"):
+		w.cue("flicker", w.player.pos)
+	if w.phase_t > 6.0:
+		_blackout(w)
+
+
+static func _blackout(w: World) -> void:
+	w.phase = "night"
+	w.phase_t = 0.0
+	w.clock = 1080.0
+	w.mains = false
+	var sp := w.speaker()
+	if sp.playing:
+		sp.playing = false
+		w.cue("song_stop", sp.pos, {"at": sp.song, "why": "blackout"})
+	sp.song = 0.0
+	w.cue("blackout", w.player.pos)
+	Setup.night_wave(w)
+	var cen: Mate = w.mates.cen
+	var place: String = w.flags.get("place", "a")
+	if w.is_set("did_cen"):
+		if w.campus.in_zone(cen.pos, "base"):
+			cen.post = w.anchor("seat_cen")
+			cen.enter("seat")
+			cen.home_night = true
+			w.note("home_cen", {"early": true})
+		else:
+			cen.enter("home")
+		Gear.swing(w, w.doors.base_e, false, true, "cen")
+	elif sp.socket == "":
+		cen.enter("follow")
+	else:
+		cen.post = w.anchor("cen_" + place)
+		cen.hide_at = w.anchor("cen_hide_" + place)
+		cen.enter("work")
+	var you: Mate = w.mates.you
+	var man: Mate = w.mates.man
+	you.post = w.anchor("you_clinic")
+	you.enter("care")
+	man.lame = true
+	man.post = w.anchor("man_bed")
+	man.enter("stay")
+	for s in w.sick:
+		if s.group == "street":
+			s.heat = 0.0
+			s.beat = w.rng.randf_range(0.0, 2.0)
+	if w.battery_at("clinic") != null:
+		w.flags.clinic_lamp = true
+		w.cue("lamp_on", w.anchor("clinic_lamp"))
+	w.say("you", "you_trapped", 5.0)
+	w.say("you", "you_need_cart", 10.5)
+	w.say("cen", "cen_home_wait" if w.is_set("did_cen") else "cen_battery", 16.0)
+
+
+# --------------------------------------------------------------------------
+# Night
+# --------------------------------------------------------------------------
+static func _night(w: World) -> void:
+	var t := w.phase_t
+	w.clock = 1080.0 + t / Tune.MINUTE
+	w.rain = clampf(0.1 + 0.9 * smoothstep(15.0, Tune.STORM_FULL, t), 0.0, 1.0)
+	var sp := w.speaker()
+	var cen: Mate = w.mates.cen
+	if sp.playing and sp.song > 8.4 and sp.song < 12.4 and cen.mode == "work" and _once(w, "dont_chorus"):
+		w.say("cen", "cen_dont_chorus")
+		w.note("cen_asked")
+	if sp.playing and Tune.section(sp.song) == 2 and _once(w, "chorus"):
+		w.note("chorus", {"place": w.campus.zone_id(sp.pos)})
+	if w.tick_n % 20 == 0:
+		_clinic_watch(w)
+	open_for_knock(w)
+	if w.is_set("evac"):
+		_evacuate(w)
+	if w.rain > 0.62 and _once(w, "rain_up"):
+		w.cue("rain_up", w.player.pos)
+	if w.rain >= 0.97 and _once(w, "storm"):
+		w.cue("storm", w.player.pos)
+		w.note("storm")
+	if w.campus.in_zone(w.player.pos, "base") and t > 6.0 and _once(w, "base_first"):
+		w.flags.base_clock = w.clock
+		if w.campus.in_zone(cen.pos, "base"):
+			w.say("cen", "cen_welcome", 0.3)
+
+
+static func _clinic_watch(w: World) -> void:
+	var you: Mate = w.mates.you
+	var d: Door = w.doors.clinic_w
+	if not w.campus.in_zone(you.pos, "clinic") or you.mode != "care":
+		return
+	var near := 0
+	for s in w.sick:
+		if s.delay <= 0.0 and s.pos.distance_to(d._mid) < 120.0 and s.group != "street":
+			near += 1
+	if near >= 2 and not w.is_set("crowded"):
+		w.flags.crowded = true
+		if w.is_set("once_quiet") and _once(w, "back"):
+			w.say("you", "you_back")
+	elif near == 0 and w.is_set("crowded"):
+		w.flags.crowded = false
+		if _once(w, "quiet"):
+			w.say("you", "you_quiet")
+			w.note("corridor_cleared")
+	var left := d.hp / d._hp_max
+	if left <= 0.5 and _once(w, "crack"):
+		w.say("you", "you_crack")
+	var inside := false
+	for s in w.sick:
+		if s.delay <= 0.0 and w.campus.in_zone(s.pos, "clinic") and s.pos.x > 62.0 * 16.0:
+			inside = true
+	if (left <= 0.2 or d.broken or inside) and not w.is_set("evac") and not w.is_set("evac_done"):
+		w.flags.evac = true
+		w.flags.erase("open_for")
+		w.say("you", "you_evac")
+		you.goal = Vector2(71.5, 12.8) * 16.0
+		you._scene_speed = 92.0
+		you.enter("scene")
+		var man: Mate = w.mates.man
+		if man.mode in ["stay", "wait"]:
+			man.goal = Vector2(70.4, 12.2) * 16.0
+			man._scene_speed = Tune.LIMP_RAW * 1.3
+			man.enter("scene")
+
+
+static func _evacuate(w: World) -> void:
+	## Out by the canopy door and over to the storeroom, on foot.
+	var you: Mate = w.mates.you
+	var man: Mate = w.mates.man
+	var d: Door = w.doors.clinic_s
+	if you.mode != "stay" or you.pos.distance_to(d._mid) > 60.0:
+		return
+	if d.latched:
+		d.latched = false
+		w._dirty = true
+		w.cue("unlatch", d._mid, {"id": d.id})
+	if man.pos.distance_to(you.pos) > 40.0 and man.mode in ["stay", "scene", "wait"]:
+		return
+	w.flags.evac = false
+	w.flags.evac_done = true
+	you.hide_at = w.anchor("clinic_flee")
+	you.enter("flee")
+	if man.mode in ["stay", "scene", "wait"]:
+		man.hide_at = w.anchor("clinic_flee") + Vector2(16, 6)
+		man.enter("flee")
+	for m: Mate in [you, man]:
+		if m.mode == "flee":
+			m.last_place = "store"
+			m.last_clock = w.clock
+			m.last_note = "radio"
+	w.note("evacuated")
+
+
+static func knocked(w: World, id: String) -> void:
+	var you: Mate = w.mates.you
+	if id != "clinic_s" or not w.campus.in_zone(you.pos, "clinic") or you.mode != "care":
+		return
+	if w.danger_near((w.doors.clinic_s as Door)._mid, 90.0):
+		w.say("you", "you_knock_no", 0.6)
+		return
+	if w.flags.has("open_for"):
+		return
+	w.say("you", "you_knock_ok", 0.7)
+	w.flags.open_for = w.time + 0.8
+
+
+static func open_for_knock(w: World) -> void:
+	## 阿佑 walks to the side door, lifts the latch and goes back to his patient.
+	if not w.flags.has("open_for") or w.time < float(w.flags.open_for):
+		return
+	var you: Mate = w.mates.you
+	var d: Door = w.doors.clinic_s
+	if you.mode == "care":
+		you._scene_speed = 80.0
+		you.goal = d._mid + Vector2(0, -16)
+		you.enter("scene")
+	elif you.mode == "stay" and you.pos.distance_to(d._mid) < 26.0:
+		d.latched = false
+		w._dirty = true
+		w.cue("unlatch", d._mid, {"id": d.id})
+		Gear.swing(w, d, true, true, "you")
+		w.flags.erase("open_for")
+		you.post = w.anchor("you_clinic")
+		you.enter("care")
+
+
+static func sealed(w: World) -> bool:
+	for id: String in ["base_e", "base_s"]:
+		var d: Door = w.doors[id]
+		if not d.blocks() and not Reach.wedge_on(w, id):
+			return false
+	return true
+
+
+static func can_sleep(w: World) -> String:
+	## Empty when it is safe to lie down, otherwise the reason it is not.
+	if w.phase_t < 20.0:
+		return "soon"
+	if not sealed(w):
+		return "door"
+	for s in w.sick:
+		if s.delay > 0.0 or s.group == "street":
+			continue
+		if w.campus.in_zone(s.pos, "base") or (s.mode == "bang" and s.door in ["base_e", "base_s"]) or (s.mode == "chase" and s.pos.distance_to(w.player.pos) < 240.0):
+			return "danger"
+	return ""
+
+
+static func share_meal(w: World) -> void:
+	var home := w.home_mates()
+	if home.is_empty():
+		return
+	w.say(home[0].id, "meal_" + home[0].id, 0.5)
+	w.flags.shared_meal = true
+
+
+static func sleep(w: World) -> void:
+	## The only jump in time. Everyone stays exactly where the night left them.
+	w.phase = "dawn"
+	w.phase_t = 0.0
+	w.clock = 400.0
+	w.rain = 0.0
+	w.pending.clear()
+	var sp := w.speaker()
+	sp.playing = false
+	var b := w.battery_at("strip")
+	if b != null and w.is_set("base_lamp"):
+		b.charge = maxf(0.0, b.charge - 6.0)
+	w.flags.clinic_lamp = false
+	w.flags.cooking = false
+	w.flags.erase("evac")
+	w.flags.erase("open_for")
+	var home := []
+	for m: Mate in w.mates.values():
+		m.vel = Vector2.ZERO
+		if w.campus.in_zone(m.pos, "base"):
+			home.append(m.id)
+			m.post = w.anchor("seat_" + m.id)
+			m.enter("seat")
+		elif m.mode == "ride":
+			m.crouch = false
+		elif m.mode != "hide":
+			m.hide_at = m.pos
+			m.enter("hide")
+			m.crouch = true
+	w.flags.home_ids = home
+	for s in w.sick:
+		s.heat = 0.0
+		s.mem = 0.0
+		s.delay = 0.0
+		s.beat = w.rng.randf_range(0.0, 3.0)
+		if s.group != "street":
+			s.calm_post = ""
+			s.home = s.pos
+			s.tgt = ""
+			s.door = ""
+			s.enter("idle")
+	w.player.vel = Vector2.ZERO
+	w.player.stamina = w.player.stamina_max
+	w.note("slept", {"home": home, "battery": b.charge if b != null else 0.0})
+	if "you" in home and w.player.hp >= Tune.HP_MAX and not w.things.has("kit_gift"):
+		Setup._thing(w, "kit_gift", "kit", w.anchor("seat_player") + Vector2(14, 6))
+		w.flags.kit_gift = true
+	w.cue("dawn", w.player.pos)
+	w.cue("save", w.player.pos, {"slot": "dawn"})
+
+
+# --------------------------------------------------------------------------
+# Dawn
+# --------------------------------------------------------------------------
+static func start_roll(w: World) -> void:
+	if w.is_set("rolled") or w.is_set("rolling"):
+		return
+	w.flags.rolling = true
+	w.flags.roll_i = -1
+	w.flags.roll_t = 0.0
+	w.cue("roll_start", w.player.pos)
+
+
+static func _dawn(w: World) -> void:
+	w.clock = 400.0 + w.phase_t / 9.0
+	if w.is_set("rolling"):
+		if _add(w, "roll_t", -Tune.DT) <= 0.0:
+			_next_name(w)
+	var horn: float = w.flags.get("horn_t", 0.0)
+	if horn > 0.0:
+		w.flags.horn_t = maxf(0.0, horn - Tune.DT)
+		if int(horn / 0.8) != int(float(w.flags.horn_t) / 0.8):
+			w.noise(w.anchor("horn_" + String(w.flags.horn)), Tune.L_HORN, "horn", "horn")
+	if w.is_set("rolled") and not w.is_set("goal_done") and w.tick_n % 20 == 0:
+		_check_plan(w)
+
+
+static func _next_name(w: World) -> void:
+	w.flags.roll_i = int(w.flags.roll_i) + 1
+	var i: int = w.flags.roll_i
+	if i >= ROLL.size():
+		w.flags.rolling = false
+		w.flags.rolled = true
+		w.flags.erase("roll_who")
+		w.cue("roll_end", w.player.pos, {"n": w.home_mates().size() + 1})
+		return
+	var who: String = ROLL[i]
+	var here := who == "player" or w.campus.in_zone((w.mates[who] as Mate).pos, "base")
+	w.flags.roll_who = who if here else ""
+	w.flags.roll_t = 2.3 if here else 3.6
+	w.cue("roll_name", w.anchor("seat_" + who), {"who": who, "here": here})
+
+
+static func eat_breakfast(w: World) -> void:
+	w.flags.ate = true
+	w.player.stamina_max = minf(Tune.STAMINA, w.player.stamina_max + 30.0)
+	var from := "none"
+	for id: String in ["man", "you", "cen"]:
+		if w.campus.in_zone((w.mates[id] as Mate).pos, "base"):
+			from = id
+			break
+	if from == "man":
+		w.flags.has_key = true
+		w.note("got_key")
+	w.flags.breakfast_from = from
+	w.note("breakfast", {"from": from})
+	w.cue("panel", w.player.pos, {"name": "breakfast", "who": from})
+
+
+static func _choice(w: World, pick: String) -> void:
+	var k := pick.get_slice(":", 0)
+	var v := pick.get_slice(":", 1)
+	match k:
+		"duty":
+			if v == "finish" and w.phase == "day" and w.is_set("tested") and not w.is_set("closing"):
+				w.flags.erase("closing_at")
+				w.note("finished_early", {"slots": slots_left(w)})
+				_start_closing(w)
+		"plan":
+			if w.phase == "dawn" and w.is_set("rolled"):
+				if v == "end":
+					_finish(w, "end")
+				else:
+					w.flags.plan = v
+					w.note("plan", {"what": v})
+					w.cue("plan_set", w.player.pos, {"what": v})
+		"horn":
+			if w.phase == "dawn" and not w.is_set("horn_used") and w.campus.in_zone((w.mates.cen as Mate).pos, "base"):
+				w.flags.horn_used = true
+				w.flags.horn = v
+				w.flags.horn_t = 6.4
+				w.note("horn", {"place": v})
+				w.cue("horn", w.anchor("horn_" + v), {"place": v})
+				w.noise(w.anchor("horn_" + v), Tune.L_HORN, "horn", "horn")
+
+
+static func _check_plan(w: World) -> void:
+	var plan: String = w.flags.get("plan", "")
+	if plan == "supplies":
+		var c: Thing = w.things.get("crate")
+		if c != null:
+			var at := w.cart().pos if c.at == "cart" else c.pos
+			if w.campus.in_zone(at, "base"):
+				_finish(w, "supplies")
+	var known: Array = w.flags.get("home_ids", [])
+	for id: String in w.mates:
+		if id in known:
+			continue
+		var m: Mate = w.mates[id]
+		if w.campus.in_zone(m.pos, "base"):
+			known.append(id)
+			w.flags.home_ids = known
+			w.note("found_" + id)
+			w.say(id, id + "_late", 0.5)
+			if plan == id:
+				_finish(w, id)
+
+
+static func _finish(w: World, how: String) -> void:
+	if w.is_set("goal_done"):
+		return
+	w.flags.goal_done = true
+	w.flags.ending = how
+	w.note("done", {"how": how})
+	w.cue("panel", w.player.pos, {"name": "recap", "delay": 0.0 if how == "end" else 2.6})
+
+
+# --------------------------------------------------------------------------
+# Small talk and the one-line objective
+# --------------------------------------------------------------------------
+static func talk(w: World, id: String) -> void:
+	var base := id + "_talk"
+	if w.phase == "dawn":
+		base = id + "_dawn"
+	elif w.phase == "night":
+		base = id + "_seat"
+	var i: int = w.flags.get("n_" + base, 0)
+	w.flags["n_" + base] = i + 1
+	w.say(id, base + str(i % maxi(1, Lines.count(base))))
+
+
+static func goal(w: World) -> String:
+	## Key into Lines.GOAL; empty when nothing presses.
+	match w.phase:
+		"day":
+			if not w.is_set("tested"):
+				return "test" if w.speaker().socket != "" else "place"
+			return "closing" if w.is_set("closing") or w.flags.has("closing_at") else "tasks"
+		"night":
+			var missing := w.home_mates().size() < 3
+			if w.campus.in_zone(w.player.pos, "base"):
+				return "hold_missing" if missing else "hold"
+			return "rescue" if missing else "go_base"
+		"dawn":
+			if not w.is_set("rolled"):
+				return "" if w.is_set("rolling") else "roll"
+			if not w.is_set("ate"):
+				return "eat"
+			if w.is_set("goal_done"):
+				return ""
+			var plan: String = w.flags.get("plan", "")
+			if plan == "":
+				return "plan"
+			return "supplies" if plan == "supplies" else "find_" + plan
+	return ""

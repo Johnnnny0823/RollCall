@@ -1,0 +1,149 @@
+class_name Sound
+extends RefCounted
+## The one system every noise goes through. Walls, shut doors and rain make a sound
+## travel "further" than it looks, so it arrives weaker or not at all.
+
+const SPEED := 5          ## quarter tiles per tick, about 75 tiles a second
+const MAX_WAVES := 20
+
+
+static func emit(w: World, at: Vector2, loud: float, kind: String, src: String) -> void:
+	if loud <= 0.0:
+		return
+	var v := Wave.new()
+	v.at = at
+	v.loud = loud
+	v.kind = kind
+	v.src = src
+	v.limit = int(loud * 4.0)
+	v.dist.resize(w.campus.w * w.campus.h)
+	v.dist.fill(Wave.FAR)
+	v.rings.resize(v.limit + 1)
+	var i := w.campus.cell_index(at)
+	v.dist[i] = 0
+	v.rings[0].append(i)
+	w._waves.append(v)
+	if w._waves.size() > MAX_WAVES:
+		w._waves.pop_front()
+
+
+static func rebuild_cost(w: World) -> void:
+	## Cost of entering each cell. Only redone when a door changes or the rain steps up.
+	var c := w.campus
+	var n := c.w * c.h
+	if w._cost.size() != n:
+		w._cost.resize(n)
+	var out := 4 + w._rain_step
+	for i in n:
+		var base := 4 if c.roof[i] else out
+		match c.cells[i]:
+			Campus.WALL:
+				base += int(Tune.WALL_COST * 4.0)
+			Campus.FACE:
+				base += 6
+			Campus.GLASS:
+				base += int(Tune.GLASS_COST * 2.0)
+			Campus.TALL, Campus.VOID:
+				base += 6
+		w._cost[i] = base
+	for d: Door in w.doors.values():
+		if d.blocks():
+			for cell in d._cells:
+				w._cost[cell.y * c.w + cell.x] += int(Tune.DOOR_COST * 4.0)
+	w._cost_dirty = false
+
+
+static func step(w: World) -> void:
+	var rs := int(round(w.rain * 5.6))
+	if rs != w._rain_step:
+		w._rain_step = rs
+		w._cost_dirty = true
+	if w._cost_dirty or w._cost.is_empty():
+		rebuild_cost(w)
+	var i := 0
+	while i < w._waves.size():
+		var v := w._waves[i]
+		_grow(w, v, v.cur + SPEED)
+		_deliver(w, v)
+		if v.done:
+			w._waves.remove_at(i)
+		else:
+			i += 1
+
+
+static func _grow(w: World, v: Wave, upto: int) -> void:
+	var c := w.campus
+	var gw := c.w
+	var last := gw * c.h
+	var cost := w._cost
+	var dist := v.dist
+	var limit := v.limit
+	while v.cur <= upto:
+		if v.cur > limit:
+			v.done = true
+			break
+		var ring := v.rings[v.cur]
+		var here := v.cur
+		for i in ring:
+			if dist[i] != here:
+				continue
+			var x := i % gw
+			for k in 4:
+				var j := i
+				match k:
+					0:
+						if x == 0: continue
+						j = i - 1
+					1:
+						if x == gw - 1: continue
+						j = i + 1
+					2:
+						j = i - gw
+						if j < 0: continue
+					3:
+						j = i + gw
+						if j >= last: continue
+				var nd := here + cost[j]
+				if nd < dist[j]:
+					dist[j] = nd
+					if nd <= limit:
+						v.rings[nd].append(j)
+			if x > 0 and x < gw - 1:
+				for k in 4:
+					var j := i
+					match k:
+						0: j = i - gw - 1
+						1: j = i - gw + 1
+						2: j = i + gw - 1
+						3: j = i + gw + 1
+					if j < 0 or j >= last:
+						continue
+					var nd := here + (cost[j] * 3 >> 1)
+					if nd < dist[j]:
+						dist[j] = nd
+						if nd <= limit:
+							v.rings[nd].append(j)
+		v.cur += 1
+	v.dist = dist
+
+
+static func _deliver(w: World, v: Wave) -> void:
+	var c := w.campus
+	for s in w.sick:
+		if s.delay > 0.0 or v.told.has(s.n):
+			continue
+		var i := c.cell_index(s.pos)
+		var q := v.dist[i]
+		if q < v.cur or v.done:
+			v.told[s.n] = true
+			if q <= v.limit:
+				var hush := w.rain * (Tune.RAIN_FLOOR if c.roof[i] == 0 else 0.7)
+				var level := v.loud - q / 4.0 - hush
+				if level > 0.25:
+					Infected.hear(w, s, v, level)
+	if not v.told.has(-1):
+		var q := v.dist[c.cell_index(w.player.pos)]
+		if q < v.cur or v.done:
+			v.told[-1] = true
+			var level := maxf(0.0, v.loud - q / 4.0) if q <= v.limit else 0.0
+			w.events.append({"e": "heard", "kind": v.kind, "pos": v.at, "level": level, "loud": v.loud, "src": v.src})

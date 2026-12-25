@@ -1,0 +1,130 @@
+class_name Tune
+extends RefCounted
+## Every balance number in one place. Distances in px (16 px = 1 tile), time in seconds,
+## loudness in tiles of open air.
+
+const T := 16.0
+const DT := 1.0 / 60.0
+
+# --- player -----------------------------------------------------------------
+const WALK := 66.0
+const RUN := 108.0
+const SNEAK := 35.0
+const ACCEL := 980.0
+const DECEL := 1250.0
+const BODY := 5.0
+const HP_MAX := 3
+const STAMINA := 100.0
+const STAMINA_RUN := 13.0
+const STAMINA_REGEN := 20.0
+const STAMINA_DELAY := 0.55
+const SHOVE_COST := 20.0
+const SHOVE_REACH := 27.0
+const SHOVE_TIME := 0.34
+const SHOVE_LAND := 0.09
+const SHOVE_KNOCK := 175.0
+const IFRAMES := 1.6
+const THROW_MAX := 176.0
+const THROW_SPEED := 230.0
+const REACH := 25.0
+
+# --- things that move with you ------------------------------------------------
+const PUSH_SPEAKER := 46.0
+const PUSH_TABLE := 40.0
+const CART_EMPTY := 82.0
+const CART_LOADED := 64.0
+const CART_RUN := 1.32
+const CART_TURN := 3.7
+const CART_TURN_LOADED := 3.0
+const CART_AXLE := 9.0
+const CART_R := 7.5
+const CART_HANDLE := 19.0
+const SUPPORT := 45.0
+
+# --- companions ---------------------------------------------------------------
+const MATE_WALK := 68.0
+const MATE_RUN := 98.0
+const MATE_CART := 60.0
+const LIMP_RAW := 24.0
+const LIMP_FIXED := 40.0
+const FIX_DARK := 58.0
+const FIX_LIT := 20.0
+const PACK_TIME := 75.0
+
+# --- infected -----------------------------------------------------------------
+const SICK_DRIFT := 18.0
+const SICK_SEEK := 45.0
+const SICK_CHASE := 83.0
+const SICK_LUNGE := 172.0
+const SIGHT_NIGHT := 104.0
+const SIGHT_DAY := 128.0
+const SIGHT_NEAR := 24.0
+const SIGHT_SNEAK := 0.56
+const SIGHT_COS := 0.34
+const WINDUP := 0.46
+const LUNGE := 0.24
+const RECOVER := 0.85
+const STAGGER := 0.95
+const MEMORY := 9.0
+const SEARCH := 7.0
+
+# --- loudness (tiles) ---------------------------------------------------------
+const L_SNEAK := 1.0
+const L_WALK := 3.2
+const L_RUN := 8.0
+const L_CART := 6.0
+const L_CART_RUN := 10.0
+const L_SPEAKER_ROLL := 5.0
+const L_TABLE := 7.0
+const L_SHOVE := 5.0
+const L_CAN := 13.0
+const L_DOOR := 4.5
+const L_DOOR_SNEAK := 1.5
+const L_BANG := 10.0
+const L_SHOUT := 7.0
+const L_WHISPER := 2.5
+const L_BEEP := 16.0
+const L_CRASH := 15.0
+const L_HORN := 30.0
+
+const WALL_COST := 5.0
+const GLASS_COST := 2.5
+const DOOR_COST := 3.0
+const RAIN_FACTOR := 0.42
+const RAIN_FLOOR := 2.2
+
+# --- the song: [name, start, end, loudness] -------------------------------------
+const SONG := [
+	["前奏", 0.0, 4.0, 13.0],
+	["安靜段", 4.0, 13.0, 21.0],
+	["副歌", 13.0, 26.0, 44.0],
+	["尾奏", 26.0, 30.0, 16.0],
+]
+const SONG_LEN := 30.0
+const VOLUMES := [0.5, 0.75, 1.0]
+const VOLUME_DRAIN := [0.45, 0.7, 1.0]
+
+# --- power: one battery holds 30 seconds of full-volume song ----------------------
+const BATTERY := 30.0
+const LAMP_DRAIN := 0.5
+const MEAL_COST := 9.0
+const NIGHT_LAMP_DRAIN := 0.16
+const HORN_COST := 0.0
+
+# --- doors --------------------------------------------------------------------
+const CALM_HIT := 0.24
+const ANGRY_HIT := 3.0
+const HIT_EVERY := 1.25
+const BRACE := 0.28
+const TABLE_HP := 90.0
+
+# --- night --------------------------------------------------------------------
+const MINUTE := 4.0            ## real seconds per in-game minute during the rescue
+const STORM_FULL := 430.0      ## seconds from blackout until rain covers most sound
+
+
+static func section(at: float) -> int:
+	for i in SONG.size():
+		if at < SONG[i][2]:
+			return i
+	return SONG.size() - 1

@@ -1,0 +1,427 @@
+class_name Infected
+extends RefCounted
+## Infected behaviour. Close sight wins over sound, sound wins over drifting. Every goal
+## comes from a sighting or a heard wave, never from where the player actually is.
+
+
+static func step(w: World) -> void:
+	var dt := Tune.DT
+	for s in w.sick:
+		if s.delay > 0.0:
+			s.delay -= dt
+			if s.delay <= 0.0:
+				s.enter("enter")
+				w.cue("arrive", s.pos, {"n": s.n})
+			continue
+		s.t += dt
+		s.heat = maxf(0.0, s.heat - dt * 1.7)
+		s.mem = maxf(0.0, s.mem - dt)
+		s.tough_t -= dt
+		if s.tough_t <= 0.0:
+			s.tough = 0
+		if (w.tick_n + s.n) % 4 == 0 and s.group != "street":
+			_watch(w, s)
+		_act(w, s, dt)
+		if s.vel.length_squared() > 0.5:
+			var from := s.pos
+			w.shift(s, s.vel * dt)
+			var got := s.pos.distance_to(from)
+			s.walked += got
+			if s.mode == "stagger" and got < s.vel.length() * dt * 0.4 and s.vel.length() > 60.0:
+				w.cue("thud", s.pos)
+				s.vel *= 0.1
+
+
+# --------------------------------------------------------------------------
+# Senses
+# --------------------------------------------------------------------------
+static func exposed(w: World, b: Body) -> bool:
+	if b == w.player:
+		return w.player.hp > 0
+	return (b as Mate).mode != "hide"
+
+
+static func _low(b: Body) -> bool:
+	if b is Player:
+		return (b as Player).sneak
+	return (b as Mate).crouch
+
+
+static func _watch(w: World, s: Sick) -> void:
+	if w.phase == "day" or s.mode in ["stagger", "enter"]:
+		return
+	var hunting := s.mode in ["chase", "windup", "lunge", "recover"]
+	var best: Body = null
+	var bd := 1e9
+	var br := 1.0
+	var who: Array = [w.player]
+	who.append_array(w.mates.values())
+	for b: Body in who:
+		var to := b.pos - s.pos
+		var d := to.length()
+		if d > 175.0 or not exposed(w, b):
+			continue
+		var low := _low(b)
+		var reach := Tune.SIGHT_DAY if w.phase == "dawn" else Tune.SIGHT_NIGHT
+		if hunting:
+			reach *= 1.35
+		if low:
+			reach *= Tune.SIGHT_SNEAK
+		if b == w.player and w.player.running:
+			reach *= 1.15
+		if d > reach or d > bd:
+			continue
+		var close := Tune.SIGHT_NEAR * (0.55 if low else 1.0)
+		if d > close and s.face.dot(to / d) < (-0.2 if hunting else Tune.SIGHT_COS):
+			continue
+		if not w.sees(s.pos, b.pos, low):
+			continue
+		best = b
+		bd = d
+		br = reach
+	var gap := Tune.DT * 4.0
+	s._sees = best != null
+	if best == null:
+		s.notice = maxf(0.0, s.notice - gap * 0.9)
+		s.unseen += gap
+		return
+	s.notice = minf(1.2, s.notice + lerpf(1.3, 0.15, clampf(bd / br, 0.0, 1.0)))
+	if s.notice < 1.0 and not hunting:
+		if s.mode in ["idle", "drift", "search", "gather"]:
+			s.turn_to(best.pos - s.pos, 0.4)
+		return
+	var fresh := s.tgt == "" or not hunting
+	s.tgt = best.id
+	s.seen = best.pos
+	s.unseen = 0.0
+	s.goal = best.pos
+	if not hunting:
+		s.door = ""
+		s.enter("chase")
+		s.drop_path()
+		if fresh:
+			w.cue("spotted", s.pos, {"n": s.n, "who": best.id})
+
+
+static func hear(w: World, s: Sick, v: Wave, level: float) -> void:
+	if s.group == "street":     # locked outside the gate: it only gets angrier
+		if v.kind != "bang":
+			s.heat = maxf(s.heat, level)
+			s.goal = v.at
+		return
+	if v.kind in ["bang", "crash", "scratch"] and s.pos.distance_to(v.at) < 48.0:
+		return
+	if s.mode == "enter" and level < 6.0:
+		return
+	var hunting := s.mode in ["chase", "windup", "lunge", "recover", "stagger"]
+	var value := level
+	if v.kind in ["bang", "crash"]:
+		value *= 0.5
+	if hunting:
+		if s.mode == "chase" and s.unseen > 1.2 and value > 3.0:
+			s.goal = v.at          # lost them, but something moved over there
+			s.seen = v.at
+			s.heat = value
+			s.mem = Tune.MEMORY
+		return
+	if value < s.heat * 0.6 and s.goal.distance_to(v.at) > 40.0:
+		return
+	var same := s.goal.distance_to(v.at) < 30.0 and s.mode in ["seek", "gather", "bang", "alert"]
+	s.goal = v.at
+	s.heat = maxf(value, s.heat if same else 0.0)
+	s.mem = Tune.MEMORY + minf(4.0, value * 0.12)
+	s.ear = v.kind
+	if same:
+		return
+	var spread := clampf(6.0 + value * 0.9, 8.0, 34.0)
+	s._jit = Vector2.from_angle(w.rng.randf() * TAU) * spread * sqrt(w.rng.randf())
+	s.door = ""
+	if s.mode in ["seek", "bang"]:
+		s.enter("seek")
+		s.drop_path()
+	else:
+		s.enter("alert")
+		s.wait = w.rng.randf_range(0.18, 0.55)
+	w.cue("turned", s.pos, {"n": s.n, "to": v.at})
+
+
+static func knock(w: World, s: Sick, dir: Vector2, power: float) -> void:
+	s.tough += 1
+	s.tough_t = 2.6
+	var k := power * pow(0.76, s.tough - 1)
+	s.vel = dir * Tune.SHOVE_KNOCK * (0.55 + 0.45 * k)
+	s.wait = Tune.STAGGER * k
+	s.door = ""
+	s.notice = 1.0
+	s.tgt = "player" if s.tgt == "" else s.tgt
+	s.seen = w.player.pos
+	s.unseen = 0.0
+	s.enter("stagger")
+
+
+# --------------------------------------------------------------------------
+# Modes
+# --------------------------------------------------------------------------
+static func _act(w: World, s: Sick, dt: float) -> void:
+	match s.mode:
+		"enter":
+			if Walk.go(w, s, s.home, 42.0, w.nav.claw, 14.0, 2.0) or s.t > 40.0:
+				_calm(w, s)
+		"idle":
+			Walk.brake(s)
+			if s.calm_post != "" and _go_scratch(w, s):
+				return
+			s.wait -= dt
+			if s.wait <= 0.0:
+				s._jit = Vector2.from_angle(w.rng.randf() * TAU) * w.rng.randf_range(10.0, 40.0)
+				if w.fits(s.home + s._jit, 6.0) and w.sees(s.pos, s.home + s._jit, false):
+					s.enter("drift")
+				else:
+					s.wait = 0.6
+		"drift":
+			if Walk.go(w, s, s.home + s._jit, Tune.SICK_DRIFT, w.nav.claw, 6.0, 3.0) or s.t > 6.0:
+				s.enter("idle")
+				s.wait = w.rng.randf_range(1.5, 6.0)
+		"alert":
+			Walk.brake(s)
+			s.turn_to(s.goal - s.pos, 0.16)
+			s.wait -= dt
+			if s.wait <= 0.0:
+				s.enter("seek")
+				s.drop_path()
+		"seek":
+			_seek(w, s)
+		"gather":
+			Walk.brake(s)
+			s.turn_to(s.goal - s.pos, 0.1)
+			if s.mem <= Tune.MEMORY - 2.4:
+				_search(w, s)
+		"search":
+			s.wait -= dt
+			if s.wait <= 0.0:
+				s._jit = s.home + Vector2.from_angle(w.rng.randf() * TAU) * w.rng.randf_range(14.0, 52.0)
+				s.wait = w.rng.randf_range(1.0, 2.2)
+			if w.nav.clear(w.nav.claw, s.pos, s._jit):
+				Walk.go(w, s, s._jit, 32.0, w.nav.claw, 6.0, 2.0)
+			else:
+				Walk.brake(s)
+				s.turn_to(s._jit - s.pos, 0.07)
+			if s.t > Tune.SEARCH:
+				_calm(w, s)
+		"chase":
+			_chase(w, s)
+		"windup":
+			s.vel = s.vel.move_toward(Vector2.ZERO, 11.0)
+			var b := w.person(s.tgt)
+			if s.t < Tune.WINDUP * 0.7 and b != null and s._sees:
+				s.turn_to(b.pos - s.pos, 0.09)
+			if s.t >= Tune.WINDUP:
+				s._hit = false
+				s.enter("lunge")
+				w.cue("lunge", s.pos, {"n": s.n})
+		"lunge":
+			s.vel = s.face * Tune.SICK_LUNGE * (1.0 - 0.45 * s.t / Tune.LUNGE)
+			_bite(w, s)
+			if s.t >= Tune.LUNGE:
+				s.enter("recover")
+		"recover":
+			s.vel = s.vel.move_toward(Vector2.ZERO, 9.0)
+			if s.t >= Tune.RECOVER:
+				s.enter("chase")
+		"stagger":
+			s.vel = s.vel.move_toward(Vector2.ZERO, 520.0 * dt)
+			if s.t >= s.wait:
+				s.enter("chase")
+				s.drop_path()
+		"bang":
+			_bang(w, s, dt)
+
+
+static func _calm(w: World, s: Sick) -> void:
+	s.home = s.pos
+	s.tgt = ""
+	s.door = ""
+	s.notice = 0.0
+	s.heat = 0.0
+	s.enter("idle")
+	s.wait = w.rng.randf_range(0.5, 4.0)
+
+
+static func _search(w: World, s: Sick) -> void:
+	s.home = s.pos
+	s.tgt = ""
+	s.door = ""
+	s.enter("search")
+	s.wait = 0.0
+	s._jit = s.pos
+
+
+static func _go_scratch(w: World, s: Sick) -> bool:
+	## A few of them drift to the door that voices come through and scrape at it.
+	var d: Door = w.doors.get(s.calm_post)
+	if d == null or not d.blocks():
+		s.calm_post = ""
+		return false
+	if s.pos.distance_to(d._mid) > 180.0:
+		return false
+	s.door = d.id
+	s.enter("bang")
+	return true
+
+
+static func _seek(w: World, s: Sick) -> void:
+	var speed := Tune.SICK_SEEK * (1.18 if s.heat > 18.0 else 1.0)
+	var goal := s.goal + s._jit
+	if not w.fits(goal, 5.0):
+		goal = s.goal
+	var there := Walk.go(w, s, goal, speed, w.nav.claw, 9.0, 1.6)
+	if _blocked(w, s):
+		return
+	if there or s.pos.distance_to(s.goal) < 13.0:
+		if s.ear == "song" and s.mem > Tune.MEMORY - 2.0:
+			s.enter("gather")
+		else:
+			_search(w, s)
+	elif s.mem <= 0.0:
+		_search(w, s)
+
+
+static func _chase(w: World, s: Sick) -> void:
+	var b := w.person(s.tgt)
+	if b == null or not exposed(w, b):
+		_search(w, s)
+		return
+	var d := s.pos.distance_to(s.seen)
+	if s._sees and s.pos.distance_to(b.pos) < 28.0 and _tokens(w) < 2 and w.sees(s.pos, b.pos, false):
+		s.face = (b.pos - s.pos).normalized()
+		s.enter("windup")
+		w.cue("windup", s.pos, {"n": s.n})
+		return
+	if s._sees and w.nav.clear(w.nav.claw, s.pos, s.seen):
+		var dir := (s.seen - s.pos).normalized()
+		var speed := Tune.SICK_CHASE
+		if d < 34.0:
+			speed *= 0.5      # waiting for an opening rather than piling on
+		s.vel = s.vel.lerp(dir * speed, 0.16)
+		s.turn_to(dir, 0.2)
+		s.drop_path()
+	else:
+		var there := Walk.go(w, s, s.seen, Tune.SICK_CHASE, w.nav.claw, 10.0, 0.7)
+		if _blocked(w, s):
+			return
+		if there and s.unseen > 0.4:
+			_search(w, s)
+			return
+	if s.unseen > Tune.MEMORY:
+		_search(w, s)
+
+
+static func _tokens(w: World) -> int:
+	var n := 0
+	for s in w.sick:
+		if s.mode == "windup" or s.mode == "lunge":
+			n += 1
+	return n
+
+
+static func _bite(w: World, s: Sick) -> void:
+	if s._hit:
+		return
+	var who: Array = [w.player]
+	who.append_array(w.mates.values())
+	for b: Body in who:
+		if b.pos.distance_squared_to(s.pos) > 132.0 or not exposed(w, b):
+			continue
+		if not w.sees(s.pos, b.pos, false):
+			continue
+		s._hit = true
+		if b == w.player:
+			Act.hurt(w, s.pos)
+		else:
+			Mates.struck(w, b, s)
+		return
+
+
+# --------------------------------------------------------------------------
+# Doors in the way
+# --------------------------------------------------------------------------
+static func _blocked(w: World, s: Sick) -> bool:
+	if not w._solid[w.campus.cell_index(s.pos)]:
+		return false
+	var ahead := s.pos + s.vel.normalized() * 6.0
+	for th: Thing in w.things.values():
+		if th.kind == "table" and th.wedge != "" and Campus.circle_rect(ahead, 6.5, th.rect()) != Vector2.ZERO:
+			var behind: Door = w.doors[th.wedge]
+			if behind.broken or behind.open:
+				s.door = th.id
+				s.enter("bang")
+				return true
+	for d: Door in w.doors.values():
+		if d.blocks() and Campus.circle_rect(ahead, 6.5, d._rect) != Vector2.ZERO:
+			s.door = d.id
+			s.enter("bang")
+			return true
+	return false
+
+
+static func _bang(w: World, s: Sick, dt: float) -> void:
+	var at := Vector2.ZERO
+	var gone := false
+	var d: Door = w.doors.get(s.door)
+	var th: Thing = w.things.get(s.door)
+	if d != null:
+		at = d._mid
+		gone = not d.blocks()
+	elif th != null:
+		at = th.pos
+		gone = th.wedge == ""
+	else:
+		gone = true
+	if gone:
+		s.door = ""
+		if s.tgt != "":
+			s.enter("chase")
+		elif s.mem > 0.0:
+			s.enter("seek")
+		else:
+			_calm(w, s)
+		s.drop_path()
+		return
+	var calm := s.tgt == "" and s.heat <= 4.0
+	if d != null:
+		# line up along the leaf so three can stand side by side
+		var slot := (s.n % 3 - 1) * 14.0
+		var side := s.pos - at
+		var spot := at + (Vector2(slot, signf(side.y) * 11.0) if d._axis == "h" else Vector2(signf(side.x) * 11.0, slot))
+		if s.pos.distance_to(spot) > 5.0 and s.beat <= 0.4:
+			if s.pos.distance_to(at) > 40.0:
+				Walk.go(w, s, spot, 34.0, w.nav.claw, 5.0, 1.5)
+			else:
+				s.vel = s.vel.lerp((spot - s.pos).limit_length(1.0) * 34.0, 0.2)
+				s.turn_to(at - s.pos, 0.12)
+		else:
+			Walk.brake(s)
+			s.turn_to(at - s.pos, 0.15)
+	else:
+		Walk.brake(s)
+		s.turn_to(at - s.pos, 0.15)
+	s.beat -= dt
+	if s.beat <= 0.0 and s.pos.distance_to(at) < 34.0:
+		s.beat = Tune.HIT_EVERY * (1.5 if calm else 1.0) * w.rng.randf_range(0.85, 1.2)
+		var rank := 0
+		for q in w.sick:
+			if q.door == s.door and q.mode == "bang" and q.n < s.n:
+				rank += 1
+		if rank < 3:
+			var power := Tune.CALM_HIT if calm else Tune.ANGRY_HIT
+			if d != null:
+				Gear.door_hit(w, d, power, not calm)
+			else:
+				Gear.table_hit(w, th, power)
+			w.noise(at, 2.5 if calm else Tune.L_BANG, "scratch" if calm else "bang", "sick")
+	if s.group == "street":
+		return
+	if s.tgt != "" and s.unseen > Tune.MEMORY:
+		s.tgt = ""
+	if s.tgt == "" and s.mem <= 0.0 and s.calm_post != s.door:
+		_search(w, s)

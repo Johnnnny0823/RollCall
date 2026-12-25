@@ -1,0 +1,496 @@
+class_name World
+extends RefCounted
+## The whole game state and its 60 Hz clock. No nodes, no rendering: the view reads this,
+## saves write this, and the headless tests run exactly this.
+
+const VERSION := 1
+
+var seed_value := 1
+var tick_n := 0
+var time := 0.0
+var phase := "day"          ## day, siren, night, dawn
+var phase_t := 0.0
+var clock := 966.0          ## minutes since midnight
+var rain := 0.0             ## 0 dry .. 1 storm
+var mains := true
+var flags := {}             ## named facts, all JSON-safe
+var log_book: Array = []    ## dated causes and effects, read back in the recap
+var pending: Array = []     ## lines waiting to be spoken: [at, who, key]
+
+var player := Player.new()
+var mates := {}
+var sick: Array[Sick] = []
+var crowd: Array[Passer] = []
+var things := {}
+var doors := {}
+var rng := RandomNumberGenerator.new()
+
+var campus: Campus
+var nav: Nav
+var events: Array[Dictionary] = []
+
+var _waves: Array[Wave] = []
+var _cost := PackedInt32Array()
+var _cost_dirty := true
+var _rain_step := 0
+var _budget := 6
+var _solid := PackedByteArray()
+var _dyn: Array[Rect2] = []
+var _dyn_low: Array[Rect2] = []
+var _dirty := true
+var _slow_t := 0.0
+
+
+static func fresh(seed_number: int) -> World:
+	var w := World.new()
+	w._bind()
+	w.seed_value = seed_number
+	w.rng.seed = seed_number * 7919 + 17
+	Setup.fill(w)
+	w._after_load()
+	return w
+
+
+func _bind() -> void:
+	campus = Campus.shared()
+	nav = Nav.new(campus)
+
+
+func _after_load() -> void:
+	player.id = "player"
+	_dirty = true
+	settle()
+	for b in bodies():
+		b._prev = b.pos
+		b._mark = b.pos
+	for th: Thing in things.values():
+		th._prev = th.pos
+		th._prev_head = th.head
+
+
+# --------------------------------------------------------------------------
+# Tick
+# --------------------------------------------------------------------------
+func tick(o: Orders) -> void:
+	tick_n += 1
+	time += Tune.DT
+	phase_t += Tune.DT
+	_budget = 6
+	player._prev = player.pos
+	for m: Mate in mates.values():
+		m._prev = m.pos
+	for s in sick:
+		s._prev = s.pos
+	for q in crowd:
+		q._prev = q.pos
+	for th: Thing in things.values():
+		th._prev = th.pos
+		th._prev_head = th.head
+	if _dirty:
+		settle()
+	Story.step(self, o)
+	Act.step(self, o)
+	Gear.step(self)
+	Mates.step(self)
+	if not crowd.is_empty():
+		Visitors.step(self)
+	Sound.step(self)
+	Infected.step(self)
+	_separate()
+	_slow_t -= Tune.DT
+	if _slow_t <= 0.0:
+		_slow_t = 0.5
+		_look_around()
+	_speak()
+
+
+func settle() -> void:
+	## Rebuild everything derived from doors and tables.
+	_dirty = false
+	_cost_dirty = true
+	if _solid.size() != campus.w * campus.h:
+		_solid.resize(campus.w * campus.h)
+	_solid.fill(0)
+	_dyn.clear()
+	_dyn_low.clear()
+	for d: Door in doors.values():
+		if d.blocks():
+			_dyn.append(d._rect)
+	for th: Thing in things.values():
+		if th.kind == "table" and th.at == "":
+			_dyn_low.append(th.rect())
+	for q in _dyn + _dyn_low:
+		var g := q.grow(16.0)
+		for y in range(maxi(0, int(g.position.y) / 16), mini(campus.h, int(g.end.y) / 16 + 1)):
+			for x in range(maxi(0, int(g.position.x) / 16), mini(campus.w, int(g.end.x) / 16 + 1)):
+				_solid[y * campus.w + x] = 1
+	nav.refresh(self)
+
+
+func _look_around() -> void:
+	## Twice a second: what companions know about the infected, and where each companion
+	## was last seen by the player.
+	var spots: Array[Vector2] = []
+	for s in sick:
+		if s.delay > 0.0 or s.group == "street":
+			continue
+		for m: Mate in mates.values():
+			if m.pos.distance_squared_to(s.pos) < 230.0 * 230.0 and sees(m.pos, s.pos, false):
+				spots.append(s.pos)
+				break
+	nav.avoid(spots)
+	for m: Mate in mates.values():
+		if m.pos.distance_squared_to(player.pos) < 260.0 * 260.0 and (m.pos.distance_to(player.pos) < 40.0 or sees(player.pos, m.pos, false)):
+			saw(m, "")
+
+
+func saw(m: Mate, note: String) -> void:
+	m.last_place = campus.zone_id(m.pos)
+	m.last_clock = clock
+	if note != "":
+		m.last_note = note
+
+
+# --------------------------------------------------------------------------
+# Bodies
+# --------------------------------------------------------------------------
+func bodies() -> Array[Body]:
+	var out: Array[Body] = [player]
+	for m: Mate in mates.values():
+		out.append(m)
+	for s in sick:
+		out.append(s)
+	for q in crowd:
+		out.append(q)
+	return out
+
+
+func person(pid: String) -> Body:
+	if pid == "player":
+		return player
+	return mates.get(pid)
+
+
+func shift(b: Body, d: Vector2, under := false) -> void:
+	## Move one body and keep it out of everything solid. `under` lets a crouching person
+	## crawl below tables.
+	b.pos = campus.push_out(b.pos + d, b.r)
+	var i := campus.cell_index(b.pos)
+	if _solid[i]:
+		for q in _dyn:
+			b.pos += Campus.circle_rect(b.pos, b.r, q)
+		if not under:
+			for q in _dyn_low:
+				b.pos += Campus.circle_rect(b.pos, b.r, q)
+		b.pos = campus.push_out(b.pos, b.r)
+
+
+func fits(p: Vector2, r: float, skip := "") -> bool:
+	## Could a circle stand here without touching anything solid?
+	if not campus._clear_static(p, r):
+		return false
+	for q in _dyn:
+		if Campus.circle_rect(p, r, q) != Vector2.ZERO:
+			return false
+	for th: Thing in things.values():
+		if th.id == skip or th.at != "":
+			continue
+		if th.kind == "table" and Campus.circle_rect(p, r, th.rect()) != Vector2.ZERO:
+			return false
+		if (th.kind == "speaker" or th.kind == "cart") and th.pos.distance_to(p) < r + 8.0:
+			return false
+	return true
+
+
+func _separate() -> void:
+	var list: Array[Body] = [player]
+	for m: Mate in mates.values():
+		if m.mode != "ride" and m.mode != "hide":
+			list.append(m)
+	for s in sick:
+		if s.delay <= 0.0:
+			list.append(s)
+	for q in crowd:
+		if not q.gone:
+			list.append(q)
+	var n := list.size()
+	for i in n:
+		var a := list[i]
+		for j in range(i + 1, n):
+			var b := list[j]
+			var dx := b.pos.x - a.pos.x
+			if dx > 11.0 or dx < -11.0:
+				continue
+			var dy := b.pos.y - a.pos.y
+			if dy > 11.0 or dy < -11.0:
+				continue
+			var l2 := dx * dx + dy * dy
+			if l2 >= 100.0:
+				continue
+			var l := sqrt(maxf(l2, 0.01))
+			var push := (10.0 - l) * 0.5
+			var nx := dx / l
+			var ny := dy / l
+			if l2 < 0.02:
+				nx = 1.0 if (i + j) % 2 == 0 else -1.0
+				ny = 0.3
+			var v := Vector2(nx, ny) * push
+			if i == 0:  # the player yields less, so a crowd cannot shove them around
+				var held := player.grab != ""
+				if not held:
+					shift(a, -v * 0.35, player.sneak)
+				shift(b, v * 1.5)
+			else:
+				shift(a, -v)
+				shift(b, v)
+	for th: Thing in things.values():
+		if th.at != "":
+			continue
+		if th.kind == "speaker":
+			_bump(th.pos, 8.5, th, list)
+		elif th.kind == "cart":
+			var h := Vector2.from_angle(th.head)
+			_bump(th.pos + h * 6.0, Tune.CART_R, th, list)
+			_bump(th.pos - h * 5.0, Tune.CART_R, th, list)
+
+
+func _bump(at: Vector2, r: float, th: Thing, list: Array[Body]) -> void:
+	for b in list:
+		if b == player and player.grab == th.id:
+			continue
+		if b is Mate and (b as Mate).mode == "push" and th.kind == "cart":
+			continue
+		var d := b.pos - at
+		var need := r + b.r
+		if absf(d.x) < need and absf(d.y) < need:
+			var l := d.length()
+			if l < need:
+				if l < 0.1:
+					d = Vector2(1, 0)
+					l = 1.0
+				shift(b, d * ((need - l) / l), b == player and player.sneak)
+
+
+# --------------------------------------------------------------------------
+# Sight
+# --------------------------------------------------------------------------
+func sees(a: Vector2, b: Vector2, low: bool) -> bool:
+	## Straight line over the tile grid. Glass is clear, shut doors are not, and low cover
+	## or a table hides someone who is crouching.
+	var c := campus
+	var x := int(a.x) >> 4
+	var y := int(a.y) >> 4
+	var x1 := int(b.x) >> 4
+	var y1 := int(b.y) >> 4
+	var dx := b.x - a.x
+	var dy := b.y - a.y
+	var sx := 1 if dx > 0.0 else -1
+	var sy := 1 if dy > 0.0 else -1
+	var ix := 1e9 if absf(dx) < 0.001 else absf(16.0 / dx)
+	var iy := 1e9 if absf(dy) < 0.001 else absf(16.0 / dy)
+	var tx := 1e9 if ix > 1e8 else absf(((x + (1 if sx > 0 else 0)) * 16.0 - a.x) / dx)
+	var ty := 1e9 if iy > 1e8 else absf(((y + (1 if sy > 0 else 0)) * 16.0 - a.y) / dy)
+	var guard := 0
+	while (x != x1 or y != y1) and guard < 120:
+		guard += 1
+		if tx < ty:
+			tx += ix
+			x += sx
+		else:
+			ty += iy
+			y += sy
+		if x < 0 or y < 0 or x >= c.w or y >= c.h:
+			return false
+		var i := y * c.w + x
+		var s := c.sight_wall[i]
+		if s == 1 and not (x == x1 and y == y1):
+			return false
+		if s == 2 and low:
+			return false
+		if _solid[i]:
+			for q in _dyn:
+				if q.grow(1.0).intersects(Rect2(x * 16, y * 16, 16, 16)) and _crosses(a, b, q):
+					return false
+			if low:
+				for q in _dyn_low:
+					if _crosses(a, b, q):
+						return false
+	return true
+
+
+static func _crosses(a: Vector2, b: Vector2, q: Rect2) -> bool:
+	if q.has_point(a) or q.has_point(b):
+		return true
+	var e := q.end
+	var p := q.position
+	return Geometry2D.segment_intersects_segment(a, b, p, Vector2(e.x, p.y)) != null \
+		or Geometry2D.segment_intersects_segment(a, b, Vector2(e.x, p.y), e) != null \
+		or Geometry2D.segment_intersects_segment(a, b, e, Vector2(p.x, e.y)) != null \
+		or Geometry2D.segment_intersects_segment(a, b, Vector2(p.x, e.y), p) != null
+
+
+# --------------------------------------------------------------------------
+# Talking to the rest of the game
+# --------------------------------------------------------------------------
+func noise(at: Vector2, loud: float, kind: String, src := "") -> void:
+	events.append({"e": "noise", "pos": at, "loud": loud, "kind": kind, "src": src})
+	Sound.emit(self, at, loud, kind, src)
+
+
+func cue(kind: String, at: Vector2, more := {}) -> void:
+	## Something visible or audible that has no effect on the simulation.
+	var d := {"e": kind, "pos": at}
+	d.merge(more)
+	events.append(d)
+
+
+func say(who: String, key: String, wait := 0.0) -> void:
+	pending.append([time + wait, who, key])
+
+
+func _speak() -> void:
+	var i := 0
+	while i < pending.size():
+		if pending[i][0] <= time:
+			var who: String = pending[i][1]
+			var b := person(who)
+			var far := b != null and b != player and (b.pos.distance_to(player.pos) > 150.0 or not sees(player.pos, b.pos, false))
+			events.append({"e": "say", "who": who, "key": pending[i][2], "pos": b.pos if b else player.pos, "radio": far})
+			pending.remove_at(i)
+		else:
+			i += 1
+
+
+func note(key: String, more := {}) -> void:
+	## One dated line in the log book; each key is written once.
+	for q: Dictionary in log_book:
+		if q.key == key:
+			return
+	var d := {"key": key, "clock": clock}
+	d.merge(more)
+	log_book.append(d)
+
+
+func noted(key: String) -> bool:
+	for q: Dictionary in log_book:
+		if q.key == key:
+			return true
+	return false
+
+
+func is_set(k: String) -> bool:
+	return flags.get(k, false)
+
+
+func speaker() -> Thing:
+	return things["speaker"]
+
+
+func cart() -> Thing:
+	return things["cart"]
+
+
+func battery_at(place: String) -> Thing:
+	for th: Thing in things.values():
+		if th.kind == "battery" and th.at == place:
+			return th
+	return null
+
+
+func held(kind: String) -> Thing:
+	for tid: String in player.hands:
+		var th: Thing = things[tid]
+		if th.kind == kind:
+			return th
+	return null
+
+
+func anchor(k: String) -> Vector2:
+	return campus.anchors[k]
+
+
+func home_mates() -> Array[Mate]:
+	var out: Array[Mate] = []
+	for m: Mate in mates.values():
+		if campus.in_zone(m.pos, "base"):
+			out.append(m)
+	return out
+
+
+func danger_near(p: Vector2, dist: float) -> bool:
+	for s in sick:
+		if s.delay <= 0.0 and s.pos.distance_squared_to(p) < dist * dist:
+			return true
+	return false
+
+
+# --------------------------------------------------------------------------
+# Saving
+# --------------------------------------------------------------------------
+func to_dict() -> Dictionary:
+	var d := {
+		"version": VERSION, "seed": seed_value, "rng": str(rng.state), "tick": tick_n, "time": time, "phase": phase, "phase_t": phase_t,
+		"clock": clock, "rain": rain, "mains": mains, "flags": Pack.enc(flags), "log": Pack.enc(log_book), "pending": Pack.enc(pending),
+		"player": Pack.save(player), "mates": {}, "sick": [], "crowd": [], "things": {}, "doors": {},
+	}
+	for k: String in mates:
+		d.mates[k] = Pack.save(mates[k])
+	for s in sick:
+		d.sick.append(Pack.save(s))
+	for q in crowd:
+		d.crowd.append(Pack.save(q))
+	for k: String in things:
+		d.things[k] = Pack.save(things[k])
+	for k: String in doors:
+		d.doors[k] = Pack.save(doors[k])
+	return d
+
+
+static func from_dict(d: Dictionary) -> World:
+	## Returns null when the data is not a world this build understands.
+	for k: String in ["version", "seed", "rng", "phase", "player", "mates", "sick", "things", "doors", "flags"]:
+		if not d.has(k):
+			return null
+	if int(d.version) != VERSION:
+		return null
+	var w := World.new()
+	w._bind()
+	w.seed_value = int(d.seed)
+	w.rng.seed = w.seed_value * 7919 + 17
+	w.rng.state = String(d.rng).to_int()
+	w.tick_n = int(d.tick)
+	w.time = d.time
+	w.phase = d.phase
+	w.phase_t = d.phase_t
+	w.clock = d.clock
+	w.rain = d.rain
+	w.mains = d.mains
+	w.flags = d.flags
+	w.log_book = d.log
+	w.pending = d.pending
+	Pack.load_into(w.player, d.player)
+	for k: String in d.mates:
+		var m := Mate.new()
+		Pack.load_into(m, d.mates[k])
+		w.mates[k] = m
+	for e: Dictionary in d.sick:
+		var s := Sick.new()
+		Pack.load_into(s, e)
+		w.sick.append(s)
+	for e: Dictionary in d.get("crowd", []):
+		var q := Passer.new()
+		Pack.load_into(q, e)
+		w.crowd.append(q)
+	for k: String in d.things:
+		var th := Thing.new()
+		Pack.load_into(th, d.things[k])
+		w.things[k] = th
+	for def: Dictionary in w.campus.doors:
+		var door := Door.new()
+		if not d.doors.has(def.id):
+			return null
+		Pack.load_into(door, d.doors[def.id])
+		door.bind(def)
+		w.doors[def.id] = door
+	w._after_load()
+	return w

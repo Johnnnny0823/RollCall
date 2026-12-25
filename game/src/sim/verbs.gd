@@ -1,0 +1,208 @@
+class_name Verbs
+extends RefCounted
+## What each prompt does. Short actions finish at once; anything that takes effort goes
+## through Act.start_work and lands in finish().
+
+
+static func run(w: World, verb: String, f: Dictionary) -> void:
+	var p := w.player
+	var id: String = f.get("id", "")
+	match verb:
+		"":
+			pass
+		# --- things ---
+		"pick":
+			Act.take(w, w.things[id])
+		"take_battery":
+			var b := w.battery_at("speaker")
+			if not p.free_hand():
+				w.cue("full", p.pos)
+				return
+			var sp := w.speaker()
+			if sp.playing:
+				sp.playing = false
+				w.cue("song_stop", sp.pos, {"at": sp.song, "why": "battery"})
+			Act.take(w, b)
+			w.note("took_battery", {"left": b.charge})
+		"load_battery":
+			_plug(w, w.held("battery"), "speaker")
+		"unload":
+			Mates.step_off(w, w.mates[w.cart().rider])
+		"take_cargo":
+			var th: Thing = w.things[w.cart().cargo]
+			if Act.take(w, th):
+				w.cart().cargo = ""
+		"load_cargo":
+			var th := Reach._cart_load(w)
+			if th != null:
+				p.hands.erase(th.id)
+				th.at = "cart"
+				w.cart().cargo = th.id
+				w.cue("load", w.cart().pos, {"kind": th.kind})
+		# --- doors ---
+		"open", "shut":
+			Gear.swing(w, w.doors[id], verb == "open", p.sneak, "player")
+		"unlatch":
+			Act.start_work(w, "unlatch", 0.45, id)
+		"unlock":
+			Act.start_work(w, "unlock", 0.7, id)
+		"locked":
+			w.cue("locked", (w.doors[id] as Door)._mid)
+			w.say("player", "locked_key")
+		"knock":
+			w.cue("knock", (w.doors[id] as Door)._mid)
+			w.noise((w.doors[id] as Door)._mid, 4.0, "knock", "player")
+			Story.knocked(w, id)
+		# --- people ---
+		"early":
+			Story.early_shift(w)
+		"talk":
+			Story.talk(w, id)
+		"follow", "wait", "support", "fetch":
+			if verb == "fetch":
+				w.say(id, id + "_fetched")
+				w.note("fetched_" + id, {"place": w.campus.zone_id((w.mates[id] as Mate).pos)})
+			Mates.order(w, w.mates[id], "wait" if verb == "wait" else "follow")
+		"board":
+			Act.start_work(w, "board", 0.75, id)
+		"you_push":
+			Mates.start_push(w, w.mates.you)
+		"bandage":
+			Act.start_work(w, "bandage", 1.6, id)
+		# --- places ---
+		"duty":
+			w.cue("panel", p.pos, {"name": "duty"})
+		"clinic_plug":
+			Act.start_work(w, "clinic_plug", 0.5)
+		"clinic_pull":
+			var b := w.battery_at("clinic")
+			if Act.take(w, b):
+				w.flags.clinic_lamp = false
+				w.cue("lamp_off", w.anchor("clinic_lamp"))
+				Story.recheck_tasks(w)
+		"strip_plug":
+			_plug(w, w.held("battery"), "strip")
+			w.flags.base_lamp = true
+			w.note("battery_home", {"left": w.battery_at("strip").charge})
+		"strip_pull":
+			if Act.take(w, w.battery_at("strip")):
+				w.flags.base_lamp = false
+				w.flags.cooking = false
+		"lamp_on":
+			w.flags.base_lamp = true
+			w.cue("lamp_on", w.anchor("base_lamp"))
+		"lamp_off":
+			w.flags.base_lamp = false
+			w.cue("lamp_off", w.anchor("base_lamp"))
+		"cook":
+			var b := w.battery_at("strip")
+			b.charge = maxf(0.0, b.charge - Tune.MEAL_COST)
+			w.flags.cooking = true
+			w.flags.cook_t = 0.0
+			w.cue("cook", w.anchor("cooker"))
+			w.note("cooked")
+		"eat":
+			Act.start_work(w, "eat", 1.6)
+		"cold":
+			Act.start_work(w, "cold", 1.2)
+		"sleep":
+			var why := Story.can_sleep(w)
+			if why != "":
+				w.cue("sleep_no", p.pos, {"why": why})
+			else:
+				Act.start_work(w, "sleep", 1.6)
+		"roll":
+			Story.start_roll(w)
+		"clue":
+			w.cue("panel", p.pos, {"name": "clue", "who": f.arg})
+			w.flags["read_" + String(f.arg)] = true
+		"breakfast":
+			Act.start_work(w, "breakfast", 1.4)
+		"plan":
+			w.cue("panel", p.pos, {"name": "plan"})
+		"intercom":
+			w.cue("panel", p.pos, {"name": "intercom"})
+		"supplies":
+			Act.start_work(w, "supplies", 1.0)
+
+
+static func _plug(w: World, b: Thing, where: String) -> void:
+	if b == null:
+		return
+	w.player.hands.erase(b.id)
+	b.at = where
+	w.cue("battery_in", w.player.pos, {"where": where, "left": b.charge})
+
+
+static func finish(w: World, kind: String, on: String) -> void:
+	var p := w.player
+	match kind:
+		"unlatch":
+			var d: Door = w.doors[on]
+			d.latched = false
+			w._dirty = true
+			w.cue("unlatch", d._mid, {"id": on})
+			w.note("side_door")
+			Gear.swing(w, d, true, p.sneak, "player")
+		"unlock":
+			var d: Door = w.doors[on]
+			d.latched = false
+			w._dirty = true
+			w.cue("unlock", d._mid, {"id": on})
+			w.note("used_key")
+			Gear.swing(w, d, true, p.sneak, "player")
+		"board":
+			var m: Mate = w.mates[on]
+			var ct := w.cart()
+			if ct.rider == "" and ct.cargo == "" and ct.pos.distance_to(m.pos) < 60.0 and m.mode != "flee":
+				ct.rider = on
+				m.enter("ride")
+				m.hits = 0
+				m.pos = ct.pos
+				w.cue("on_cart", ct.pos, {"who": on})
+				w.note("carried_man")
+				w.say(on, on + "_ride")
+				var you: Mate = w.mates.you
+				if you.mode == "care":
+					you.enter("follow")
+					w.say("you", "you_comes", 1.8)
+		"clinic_plug":
+			_plug(w, w.held("battery"), "clinic")
+			if not w.mains:
+				w.flags.clinic_lamp = true
+				w.cue("lamp_on", w.anchor("clinic_lamp"))
+			Story.recheck_tasks(w)
+		"eat":
+			w.flags.meal_ready = false
+			w.flags.meal_done = true
+			p.stamina_max = Tune.STAMINA
+			p.stamina = Tune.STAMINA
+			w.cue("ate", p.pos, {"hot": true})
+			w.note("hot_meal", {"with": w.home_mates().size()})
+			Story.share_meal(w)
+		"cold":
+			w.flags.cold_done = true
+			p.stamina_max = minf(Tune.STAMINA, p.stamina_max + 14.0)
+			w.cue("ate", p.pos, {"hot": false})
+			w.note("cold_meal")
+		"sleep":
+			Story.sleep(w)
+		"breakfast":
+			Story.eat_breakfast(w)
+		"bandage":
+			p.hp = Tune.HP_MAX
+			p.bandaged = true
+			w.cue("bandaged", p.pos)
+			w.say("you", "you_bandaged")
+			w.note("bandaged")
+		"supplies":
+			var th := Thing.new()
+			th.id = "crate"
+			th.kind = "crate"
+			th.pos = w.anchor("coop_supplies")
+			w.things[th.id] = th
+			w.flags.took_supplies = true
+			if not Act.take(w, th):
+				th.pos = p.pos
+			w.cue("supplies", p.pos)
+			w.note("found_supplies")

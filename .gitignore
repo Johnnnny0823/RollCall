@@ -1,0 +1,7 @@
+.godot/
+*.import.tmp
+__pycache__/
+*.pyc
+/build/
+/scratch/
+export_credentials.cfg

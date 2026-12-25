@@ -1,0 +1,158 @@
+class_name Lines
+extends RefCounted
+## Every word the player reads. Keys are stable, text is Traditional Chinese (Taiwan).
+## {0} is filled in by the caller.
+
+const NAMES := {"cen": "阿岑", "you": "阿佑", "man": "小滿", "player": "你", "pa": "校園廣播"}
+
+const SAY := {
+	# --- afternoon ---
+	"cen_intro": "音箱交給你推。電源有兩個，舞台前一個，中庭一個，你挑。",
+	"cen_wheel": "左邊輪子會飄，轉彎慢一點。",
+	"cen_at_a": "舞台前面。整個操場都聽得到。",
+	"cen_at_b": "中庭好，離走廊近，收工少搬一段。",
+	"cen_test": "放一小段就好，試個音。",
+	"cen_gate": "雨棚那邊有人在撞鐵門。…誰啊？",
+	"cen_board": "收攤前還來得及做兩件事。值班表在舞台左邊。",
+	"cen_early_ok": "真的？那我先回教室。線收好了，音箱交給你。",
+	"cen_talk0": "麥克風線要繞八字，下次拉才不會打結。",
+	"cen_talk1": "這首我寫的。副歌很大聲，先跟你說。",
+	"cen_talk2": "社長說繞得漂亮沒有用。我覺得有用。",
+	"cen_closing": "我把麥克風線收完就回去。",
+	"cen_siren": "這不是學校的警報。",
+	"you_talk0": "今天擦傷六個，全部是套圈圈來的。",
+	"you_talk1": "紗布的包裝紙拿來摺紙鶴剛剛好。別笑。",
+	"you_talk2": "第七隻了。摺到一千隻要多少傷患啊。",
+	"you_power": "放這裡就好。上次跳電，冰箱裡的藥全部報銷。",
+	"you_going": "不要站起來，我過去。",
+	"you_got_her": "靠著我，保健室不遠。",
+	"man_talk0": "餐券一張都不能少，我數過三次了。",
+	"man_talk1": "菠蘿麵包留了一個給你，壓扁的那個。",
+	"man_talk2": "明天的酵母我養在宿舍，牠叫阿發。",
+	"man_tables": "要搬桌子？等我，餐券先收起來。",
+	"man_ankle": "啊，腳。…沒事，餐券沒掉。",
+	"announce_close": "校慶活動提前結束，請各位來賓由公車站方向離場。",
+	# --- night, over the radio or in person ---
+	"you_trapped": "有東西在抓保健室的門。小滿走不了，我不會丟下她。",
+	"you_need_cart": "器材庫是不是有一台推車？",
+	"cen_battery": "音箱裡有顆電池，滿的。整首歌剛好三十秒。",
+	"cen_home_wait": "我在教室，門關著。你們回來我再開。",
+	"cen_dont_chorus": "先別放副歌。我還在拆麥克風。",
+	"cen_hides": "他們過來了，我先躲。你別往這邊走。",
+	"cen_packed": "線收好了。我躲在音箱附近，等你來。",
+	"cen_found": "噓。這邊。",
+	"cen_fetched": "走吧。線我揹著，不重。",
+	"cen_leaves_cable": "好啦，線不要了。",
+	"cen_coming": "來了。",
+	"cen_home": "我先回教室。",
+	"cen_arrived": "阿岑，到。",
+	"cen_hurt": "放手！",
+	"cen_flee": "不行，我先躲起來！",
+	"cen_welcome": "快進來，門帶上。",
+	"cen_seat0": "你聽，雨把他們的聲音蓋過去了。",
+	"cen_seat1": "我剛剛把線又繞了一次。手比較不會抖。",
+	"you_wont_leave": "小滿還在這裡，我不能走。",
+	"you_wrapped": "固定好了，可以扶著走了。",
+	"you_comes": "我跟在旁邊。你累了換我推。",
+	"you_push": "我來推，你看前面。",
+	"you_holds_cart": "前面有人，等他們過去。",
+	"you_home": "好，教室見。",
+	"you_arrived": "阿佑，到。",
+	"you_found": "是我們。小滿也在。",
+	"you_fetched": "外面現在怎麼樣？",
+	"you_flee": "退後，先躲！",
+	"you_hurt": "沒事，沒咬到。",
+	"you_quiet": "門外安靜了。他們走了？",
+	"you_back": "又有東西在抓門。",
+	"you_crack": "門板裂了一條縫。",
+	"you_evac": "門撐不住了。我帶小滿走側門，去器材庫躲。",
+	"you_knock_ok": "等一下，我開門。",
+	"you_knock_no": "外面還有東西，先不要敲。",
+	"you_bandaged": "手伸過來。…好了，先不要碰水。",
+	"you_seat0": "先坐下，讓我看看你的手。",
+	"you_seat1": "紙鶴剩三隻，其他的應該泡水了。",
+	"man_ride": "我抓緊了。餐券也抓緊了。",
+	"man_lean": "慢慢來，我可以。",
+	"man_grabbed": "他抓到我袖子了！",
+	"man_grabbed2": "再一下我會掉下去！",
+	"man_home": "我自己扶著牆走，沒問題。",
+	"man_arrived": "小滿，到。餐券一張沒少。",
+	"man_found": "我在這裡，小聲一點。",
+	"man_fetched": "我就知道會有人來。",
+	"man_flee": "我先爬到旁邊！",
+	"man_hurt": "不要拉我！",
+	"man_seat0": "腳不痛了。騙你的，還是很痛。",
+	"man_seat1": "合作社左邊架子最上層有麵包，我藏的。",
+	"holding": "前面有人，我等一下再過。",
+	"blocked_table": "桌子擋著，我過不去。",
+	"blocked_sick": "路上有他們，我繞一下。",
+	"blocked_way": "這邊走不通。",
+	"lost_you": "我跟丟了，先待在這裡。",
+	"locked_key": "鎖著，要鑰匙。",
+	"meal_cen": "泡麵加蛋，校慶限定。",
+	"meal_you": "吃慢一點，燙。",
+	"meal_man": "等我，我有帶吐司邊。",
+	# --- morning ---
+	"cen_dawn0": "分區廣播修好了，只夠叫一次。喇叭你挑。",
+	"cen_dawn1": "最後一小節我昨天沒彈完。等人到齊再彈。",
+	"you_dawn0": "護理包放在你位子上了。",
+	"you_dawn1": "睡得好嗎？你講夢話，一直在點名。",
+	"man_dawn0": "鑰匙拿了嗎？後門出去往下走，就是側門。",
+	"man_dawn1": "阿發還在宿舍。牠很會發，撐得住。",
+	"cen_late": "…我是不是錯過點名了？",
+	"you_late": "補點一下。阿佑，到。",
+	"man_late": "小滿，補到。早餐有留我的嗎？",
+}
+
+## Prompt next to the use key.
+const ACT := {
+	"push_speaker": "推音箱", "take_battery": "取下電池（{0} 秒）", "load_battery": "裝上電池（{0} 秒）",
+	"push_cart": "推車", "unload": "扶小滿下車", "take_cargo_battery": "拿起電池", "take_cargo_crate": "搬起補給箱",
+	"load_cargo_battery": "電池放上推車", "load_cargo_crate": "補給箱放上推車", "push_table": "搬折桌",
+	"pick_can": "撿起空罐", "pick_kit": "撿起護理包", "pick_battery": "拿起電池（{0} 秒）", "pick_crate": "搬起補給箱",
+	"early": "請阿岑提早交班", "talk_cen": "跟阿岑說話", "talk_you": "跟阿佑說話", "talk_man": "跟小滿說話",
+	"fetch_cen": "叫阿岑出來", "fetch_you": "叫阿佑出來", "fetch_man": "扶小滿出來",
+	"board": "扶小滿上車", "support": "扶著小滿走", "you_push": "請阿佑推車",
+	"follow_cen": "請阿岑跟上", "follow_you": "請阿佑跟上", "follow_man": "請小滿跟上",
+	"wait_cen": "請阿岑在這裡等", "wait_you": "請阿佑在這裡等", "wait_man": "讓小滿在這裡等",
+	"shut": "關門", "open": "開門", "brace": "頂住門", "unlatch": "拉開門閂", "knock": "敲門", "unlock": "用鑰匙開門", "locked": "鎖住了",
+	"duty": "看值班表", "clinic_plug": "電池接上保健室插座", "clinic_pull": "拔下電池（{0} 秒）",
+	"strip_plug": "電池接上延長線（{0} 秒）", "strip_pull": "拔下電池（{0} 秒）",
+	"cook": "煮一鍋熱食（用掉 {0} 秒電）", "eat": "吃熱食", "cold": "吃冷罐頭", "lamp_on": "開燈看守門口", "lamp_off": "關燈省電",
+	"sleep": "睡到天亮", "sleep_no": "現在還不能睡", "bandage": "讓阿佑包紮",
+	"roll": "開始點名", "clue_cen": "看阿岑的空位", "clue_you": "看阿佑的空位", "clue_man": "看小滿的空位",
+	"breakfast": "吃早餐", "plan": "看今天的黑板", "intercom": "用分區廣播", "supplies": "搬補給箱",
+}
+
+const GOAL := {
+	"place": "把音箱推到舞台前或中庭的插座", "test": "按 {remote} 試音", "tasks": "收攤前還能做 {0} 件事", "closing": "校慶收攤中",
+	"rescue": "把同學帶回基地教室", "go_base": "回基地教室", "hold": "關好門，撐到天亮", "hold_missing": "還有人沒回來",
+	"roll": "到黑板前點名", "eat": "你的位子上有早餐", "plan": "看黑板，決定今天做什麼",
+	"supplies": "把合作社的補給箱搬回教室", "find_cen": "去找阿岑", "find_you": "去找阿佑", "find_man": "去找小滿",
+}
+
+const WHY := {
+	"no_socket": "音箱還沒接電", "no_battery": "音箱裡沒有電池", "dead": "電池沒電了",
+	"soon": "還睡不著", "door": "兩扇門要先關好或擋住", "danger": "他們就在附近",
+	"full": "雙手都滿了", "empty": "手上沒有空罐", "no_room": "轉不過去",
+}
+
+
+static func say(key: String) -> String:
+	return SAY.get(key, key)
+
+
+static func count(prefix: String) -> int:
+	var n := 0
+	while SAY.has(prefix + str(n)):
+		n += 1
+	return n
+
+
+static func act(key: String, arg: Variant = "") -> String:
+	return String(ACT.get(key, key)).replace("{0}", str(arg))
+
+
+static func clock(minutes: float) -> String:
+	var m := int(minutes)
+	return "%02d:%02d" % [m / 60 % 24, m % 60]

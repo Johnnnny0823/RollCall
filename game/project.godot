@@ -1,0 +1,47 @@
+; Engine configuration file. Edited by hand; Godot keeps the format.
+config_version=5
+
+[application]
+
+config/name="RollCall"
+config/version="0.1.0"
+config/description="明天還要點名 M0"
+run/main_scene="res://main.tscn"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="RollCall"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+config/icon="res://assets/art/icon.png"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.0901961, 0.0745098, 0.121569, 1)
+
+[autoload]
+
+Settings="*res://src/core/settings.gd"
+Art="*res://src/core/art.gd"
+
+[debug]
+
+gdscript/warnings/integer_division=0
+gdscript/warnings/narrowing_conversion=0
+gdscript/warnings/shadowed_global_identifier=0
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="disabled"
+
+[physics]
+
+common/physics_ticks_per_second=60
+common/max_physics_steps_per_frame=6
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+2d/snap/snap_2d_transforms_to_pixel=true
+environment/defaults/default_clear_color=Color(0.0823529, 0.0705882, 0.109804, 1)

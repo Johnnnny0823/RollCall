@@ -1,0 +1,94 @@
+"""Runs the game from a private copy, so several people (or agents) can work at once
+without sharing one .godot cache. Sources are always edited in game/, never in the copy.
+
+  python tools/dev/sbx.py NAME [--no-import] [--timeout S] -- GODOT ARGS...
+  python tools/dev/sbx.py view -- --headless -s res://tests/smoke.gd
+  python tools/dev/sbx.py view            (copy and import only: reports script errors)
+Windows open off screen without focus; add --show before -- to see them.
+"""
+from __future__ import annotations
+
+import msvcrt
+import os
+import re
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+GODOT = r"D:\AI-Workspace\tools\godot\4.8\Godot_v4.8-stable_win64_console.exe"
+BOX = r"D:\AI-Workspace\scratch\RollCall\sbx"
+NOISE = re.compile(r"^\s*$|^Godot Engine|^OpenGL API|^Using |^WARNING: ObjectDB|at: cleanup")
+
+
+def slot():
+    """At most two engines run at once on this machine; the lock dies with the process."""
+    os.makedirs(BOX, exist_ok=True)
+    files = [open(os.path.join(BOX, f"slot{i}.lock"), "a+") for i in range(2)]
+    while True:
+        for f in files:
+            try:
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                return f
+            except OSError:
+                pass
+        time.sleep(0.4)
+
+
+def main() -> int:
+    argv = sys.argv[1:]
+    extra: list[str] = []
+    if "--" in argv:
+        i = argv.index("--")
+        argv, extra = argv[:i], argv[i + 1:]
+    name = argv[0]
+    timeout = int(argv[argv.index("--timeout") + 1]) if "--timeout" in argv else 100
+    box = os.path.join(BOX, name)
+    os.makedirs(box, exist_ok=True)
+    r = subprocess.run(["robocopy", os.path.join(ROOT, "game"), box, "/MIR", "/XD", ".godot", "/XF", "*.uid", "*.import",
+                        "/NFL", "/NDL", "/NJH", "/NJS", "/NP"], capture_output=True)
+    if r.returncode >= 8:
+        print("copy failed", r.returncode, r.stdout.decode("utf-8", "replace"))
+        return 2
+    if "--show" not in argv:   # keep test windows off the desktop and never take the focus
+        with open(os.path.join(box, "override.cfg"), "w", encoding="utf-8") as f:
+            f.write('[autoload]\nOffScreen="*res://_offscreen.gd"\n[display]\nwindow/size/no_focus=true\nwindow/size/borderless=true\n')
+        with open(os.path.join(box, "_offscreen.gd"), "w", encoding="utf-8") as f:
+            f.write("extends Node\n\nvar n := 0\n\n\nfunc _enter_tree() -> void:\n\t_away()\n\n\nfunc _process(_d: float) -> void:\n\tn += 1\n\tif n < 30:\n\t\t_away()\n\n\n"
+                    "func _away() -> void:\n\tif DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:\n\t\tDisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)\n"
+                    "\tif DisplayServer.window_get_position().x > -9000:\n\t\tDisplayServer.window_set_position(Vector2i(-12000, -12000))\n")
+    hold = slot()  # noqa: F841  kept open until this process ends
+    bad = 0
+    if "--no-import" not in argv:
+        out = subprocess.run([GODOT, "--headless", "--path", box, "--import"], capture_output=True, timeout=180)
+        text = (out.stdout + out.stderr).decode("utf-8", "replace").splitlines()
+        keep = [t for i, t in enumerate(text) if re.search(r"ERROR|Parse Error|Failed", t) or (i and re.search(r"ERROR", text[i - 1]))]
+        for t in keep[:60]:
+            print("import:", t)
+        bad = len(keep)
+        print(f"import finished, {bad} error lines")
+    if not extra:
+        return 1 if bad else 0
+    try:
+        out = subprocess.run([GODOT, "--path", box, *extra], capture_output=True, timeout=timeout)
+        code = out.returncode
+        text = (out.stdout + b"\n" + out.stderr).decode("utf-8", "replace")
+    except subprocess.TimeoutExpired as e:
+        code = 124
+        text = ((e.stdout or b"") + b"\n" + (e.stderr or b"")).decode("utf-8", "replace") + f"\nTIMEOUT after {timeout} s"
+    lines = [t for t in text.splitlines() if not NOISE.search(t)]
+    if len(lines) > 160:
+        log = os.path.join(BOX, name + ".log")
+        with open(log, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines))
+        print("\n".join(lines[:80]), f"\n... {len(lines) - 140} more lines in {log} ...\n", "\n".join(lines[-60:]))
+    else:
+        print("\n".join(lines))
+    print("exit", code)
+    return code
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(main())

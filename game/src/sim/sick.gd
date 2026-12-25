@@ -1,0 +1,29 @@
+class_name Sick
+extends Body
+## One infected. It only knows what it has seen or heard: goal and seen are never read
+## from a target that is out of sight.
+
+var n := 0                  ## index, staggers expensive checks
+var look := 0               ## sprite variant
+var group := ""             ## corridor, courtyard, field, service, street
+var home := Vector2.ZERO    ## drifts around here when calm
+var goal := Vector2.ZERO    ## last place a sound came from
+var heat := 0.0             ## how loud that sound was, fades with time
+var mem := 0.0              ## seconds left before the sound is forgotten
+var ear := ""               ## what kind of sound it was
+var tgt := ""               ## id of the person being chased
+var seen := Vector2.ZERO    ## where that person was last visible
+var unseen := 0.0           ## seconds since then
+var notice := 0.0           ## 0..1 build-up before a chase starts
+var door := ""              ## door or table being beaten
+var beat := 0.0
+var tough := 0              ## shoves absorbed recently, each one staggers less
+var tough_t := 0.0
+var calm_post := ""         ## door it idly scratches at while nothing else happens
+var wait := 0.0
+var delay := 0.0            ## seconds until it walks in at the siren
+
+var _jit := Vector2.ZERO
+var _hit := false
+var _sees := false
+var _vis := 0.0
