@@ -69,6 +69,8 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 			Mates.start_push(w, w.mates.you)
 		"bandage":
 			Act.start_work(w, "bandage", 1.6, id)
+		"heal":
+			Act.start_work(w, "heal", 1.8)
 		# --- places ---
 		"duty":
 			w.cue("panel", p.pos, {"name": "duty"})
@@ -186,7 +188,7 @@ static func finish(w: World, kind: String, on: String) -> void:
 			w.cue("ate", p.pos, {"hot": false})
 			w.note("cold_meal")
 		"sleep":
-			Story.sleep(w)
+			Story.rest(w)
 		"breakfast":
 			Story.eat_breakfast(w)
 		"bandage":
@@ -195,6 +197,15 @@ static func finish(w: World, kind: String, on: String) -> void:
 			w.cue("bandaged", p.pos)
 			w.say("you", "you_bandaged")
 			w.note("bandaged")
+		"heal":
+			var kit := w.held("kit")
+			if kit != null:
+				p.hands.erase(kit.id)
+				w.things.erase(kit.id)
+				p.hp = Tune.HP_MAX
+				p.bandaged = true
+				w.cue("bandaged", p.pos)
+				w.note("used_kit")
 		"supplies":
 			var th := Thing.new()
 			th.id = "crate"

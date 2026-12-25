@@ -1,7 +1,10 @@
 class_name Pack
 extends RefCounted
 ## Turns plain state objects into JSON-safe dictionaries and back, field by field.
-## Fields whose name starts with "_" are scratch values and are never written.
+## Everything is written by default, working memory such as the current path included, so a
+## loaded night goes on exactly as the saved one would have. SKIP lists what is rebuilt.
+
+const SKIP := ["_prev", "_prev_head", "_name", "_axis", "_rect", "_latch", "_kind", "_hp_max", "_cells", "_mid", "_solid"]
 
 static var _fields := {}
 
@@ -11,7 +14,7 @@ static func fields(o: Object) -> Array:
 	if not _fields.has(key):
 		var out := []
 		for p: Dictionary in o.get_property_list():
-			if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not String(p.name).begins_with("_"):
+			if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not p.name in SKIP:
 				out.append(p.name)
 		_fields[key] = out
 	return _fields[key]
@@ -28,7 +31,7 @@ static func enc(v: Variant) -> Variant:
 	match typeof(v):
 		TYPE_VECTOR2:
 			return [v.x, v.y]
-		TYPE_ARRAY:
+		TYPE_PACKED_VECTOR2_ARRAY, TYPE_ARRAY:
 			var a := []
 			for e: Variant in v:
 				a.append(enc(e))
@@ -41,6 +44,13 @@ static func enc(v: Variant) -> Variant:
 		TYPE_STRING_NAME:
 			return String(v)
 	return v
+
+
+static func points(a: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for e: Array in a:
+		out.append(Vector2(e[0], e[1]))
+	return out
 
 
 static func load_into(o: Object, d: Dictionary) -> void:
@@ -62,5 +72,7 @@ static func load_into(o: Object, d: Dictionary) -> void:
 				o.set(f, bool(v))
 			TYPE_ARRAY:
 				(now as Array).assign(v)
+			TYPE_PACKED_VECTOR2_ARRAY:
+				o.set(f, points(v))
 			_:
 				o.set(f, v)

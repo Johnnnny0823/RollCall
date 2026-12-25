@@ -4,6 +4,11 @@ extends RefCounted
 ## comes from a sighting or a heard wave, never from where the player actually is.
 
 
+## Corridor, stall awnings, canopy, backstage: anywhere a person would stand out of the rain.
+const SHELTERS := [[24.6, 11.6], [28.0, 12.4], [32.4, 11.0], [36.6, 12.2], [46.4, 12.4], [52.0, 11.4], [57.4, 12.2],
+	[28.4, 21.6], [35.0, 21.8], [47.0, 21.8], [54.0, 21.8], [63.6, 19.6], [68.6, 19.0], [74.6, 19.4]]
+
+
 static func step(w: World) -> void:
 	var dt := Tune.DT
 	for s in w.sick:
@@ -17,6 +22,8 @@ static func step(w: World) -> void:
 		s.heat = maxf(0.0, s.heat - dt * 1.7)
 		s.mem = maxf(0.0, s.mem - dt)
 		s.tough_t -= dt
+		if w.phase == "dawn":
+			_tire(w, s, dt)
 		if s.tough_t <= 0.0:
 			s.tough = 0
 		if (w.tick_n + s.n) % 4 == 0 and s.group != "street":
@@ -51,6 +58,8 @@ static func _watch(w: World, s: Sick) -> void:
 	if w.phase == "day" or s.mode in ["stagger", "enter"]:
 		return
 	var hunting := s.mode in ["chase", "windup", "lunge", "recover"]
+	if w.phase == "dawn" and s.spent > 0.0 and not hunting:
+		return
 	var best: Body = null
 	var bd := 1e9
 	var br := 1.0
@@ -87,7 +96,7 @@ static func _watch(w: World, s: Sick) -> void:
 		return
 	s.notice = minf(1.2, s.notice + lerpf(1.3, 0.15, clampf(bd / br, 0.0, 1.0)))
 	if s.notice < 1.0 and not hunting:
-		if s.mode in ["idle", "drift", "search", "gather"]:
+		if s.mode in ["idle", "drift", "search", "gather", "shelter"]:
 			s.turn_to(best.pos - s.pos, 0.4)
 		return
 	var fresh := s.tgt == "" or not hunting
@@ -101,6 +110,7 @@ static func _watch(w: World, s: Sick) -> void:
 		s.drop_path()
 		if fresh:
 			w.cue("spotted", s.pos, {"n": s.n, "who": best.id})
+			w.noise(s.pos, Tune.L_GROWL, "growl", "sick")
 
 
 static func hear(w: World, s: Sick, v: Wave, level: float) -> void:
@@ -109,7 +119,7 @@ static func hear(w: World, s: Sick, v: Wave, level: float) -> void:
 			s.heat = maxf(s.heat, level)
 			s.goal = v.at
 		return
-	if v.kind in ["bang", "crash", "scratch"] and s.pos.distance_to(v.at) < 48.0:
+	if v.kind in ["bang", "crash", "scratch", "growl"] and s.pos.distance_to(v.at) < (48.0 if v.kind != "growl" else 4.0):
 		return
 	if s.mode == "enter" and level < 6.0:
 		return
@@ -145,7 +155,8 @@ static func hear(w: World, s: Sick, v: Wave, level: float) -> void:
 	w.cue("turned", s.pos, {"n": s.n, "to": v.at})
 
 
-static func knock(w: World, s: Sick, dir: Vector2, power: float) -> void:
+static func knock(w: World, s: Sick, dir: Vector2, power: float, by: Body) -> void:
+	## Pushed back by somebody. It learns where that person stands, and nothing else.
 	s.tough += 1
 	s.tough_t = 2.6
 	var k := power * pow(0.76, s.tough - 1)
@@ -153,8 +164,9 @@ static func knock(w: World, s: Sick, dir: Vector2, power: float) -> void:
 	s.wait = Tune.STAGGER * k
 	s.door = ""
 	s.notice = 1.0
-	s.tgt = "player" if s.tgt == "" else s.tgt
-	s.seen = w.player.pos
+	if s.tgt == "" or s.tgt == by.id:
+		s.tgt = by.id
+		s.seen = by.pos
 	s.unseen = 0.0
 	s.enter("stagger")
 
@@ -172,6 +184,8 @@ static func _act(w: World, s: Sick, dt: float) -> void:
 			if s.calm_post != "" and _go_scratch(w, s):
 				return
 			s.wait -= dt
+			if s.wait <= 0.0 and _wants_roof(w, s):
+				return
 			if s.wait <= 0.0:
 				s._jit = Vector2.from_angle(w.rng.randf() * TAU) * w.rng.randf_range(10.0, 40.0)
 				if w.fits(s.home + s._jit, 6.0) and w.sees(s.pos, s.home + s._jit, false):
@@ -182,6 +196,11 @@ static func _act(w: World, s: Sick, dt: float) -> void:
 			if Walk.go(w, s, s.home + s._jit, Tune.SICK_DRIFT, w.nav.claw, 6.0, 3.0) or s.t > 6.0:
 				s.enter("idle")
 				s.wait = w.rng.randf_range(1.5, 6.0)
+		"shelter":
+			if Walk.go(w, s, s.home, Tune.SHELTER_SPEED, w.nav.claw, 16.0, 2.0) or s.t > 60.0:
+				_calm(w, s)
+			elif _blocked(w, s):
+				_calm(w, s)      # someone shut the way in; stay out here
 		"alert":
 			Walk.brake(s)
 			s.turn_to(s.goal - s.pos, 0.16)
@@ -199,7 +218,7 @@ static func _act(w: World, s: Sick, dt: float) -> void:
 		"search":
 			s.wait -= dt
 			if s.wait <= 0.0:
-				s._jit = s.home + Vector2.from_angle(w.rng.randf() * TAU) * w.rng.randf_range(14.0, 52.0)
+				s._jit = s.home + Vector2.from_angle(w.rng.randf() * TAU) * w.rng.randf_range(18.0, 84.0)
 				s.wait = w.rng.randf_range(1.0, 2.2)
 			if w.nav.clear(w.nav.claw, s.pos, s._jit):
 				Walk.go(w, s, s._jit, 32.0, w.nav.claw, 6.0, 2.0)
@@ -247,6 +266,31 @@ static func _calm(w: World, s: Sick) -> void:
 	s.wait = w.rng.randf_range(0.5, 4.0)
 
 
+static func _wants_roof(w: World, s: Sick) -> bool:
+	## Heavy rain sends them under cover. Nothing is spawned: the corridor fills up again
+	## with the same ones the song pulled out of it.
+	if w.phase != "night" or w.rain < Tune.SHELTER_RAIN + 0.045 * (s.n % 9) or s.group == "street" or w.campus.indoor(s.pos):
+		return false
+	for q: Array in SHELTERS:
+		if s.pos.distance_squared_to(Vector2(q[0], q[1]) * 16.0) < 900.0:
+			return false
+	var best := Vector2.ZERO
+	var cost := 1e9
+	for q: Array in SHELTERS:
+		var at := Vector2(q[0], q[1]) * 16.0
+		var c := at.distance_to(s.pos) + w.rng.randf_range(0.0, 190.0)
+		for k in w.sick:
+			if k != s and k.home.distance_squared_to(at) < 900.0:
+				c += 90.0
+		if c < cost:
+			cost = c
+			best = at
+	s.home = best + Vector2(w.rng.randf_range(-9, 9), w.rng.randf_range(-7, 7))
+	s.enter("shelter")
+	s.drop_path()
+	return true
+
+
 static func _search(w: World, s: Sick) -> void:
 	s.home = s.pos
 	s.tgt = ""
@@ -292,6 +336,7 @@ static func _chase(w: World, s: Sick) -> void:
 		_search(w, s)
 		return
 	var d := s.pos.distance_to(s.seen)
+	var top := Tune.SICK_CHASE * (Tune.DAY_SLOW if w.phase == "dawn" else 1.0)
 	if s._sees and s.pos.distance_to(b.pos) < 28.0 and _tokens(w) < 2 and w.sees(s.pos, b.pos, false):
 		s.face = (b.pos - s.pos).normalized()
 		s.enter("windup")
@@ -299,21 +344,49 @@ static func _chase(w: World, s: Sick) -> void:
 		return
 	if s._sees and w.nav.clear(w.nav.claw, s.pos, s.seen):
 		var dir := (s.seen - s.pos).normalized()
-		var speed := Tune.SICK_CHASE
+		var speed := top
 		if d < 34.0:
 			speed *= 0.5      # waiting for an opening rather than piling on
 		s.vel = s.vel.lerp(dir * speed, 0.16)
 		s.turn_to(dir, 0.2)
 		s.drop_path()
 	else:
-		var there := Walk.go(w, s, s.seen, Tune.SICK_CHASE, w.nav.claw, 10.0, 0.7)
+		var there := Walk.go(w, s, s.seen, top, w.nav.claw, 10.0, 0.7)
 		if _blocked(w, s):
 			return
 		if there and s.unseen > 0.4:
 			_search(w, s)
 			return
-	if s.unseen > Tune.MEMORY:
+	if s.unseen > (Tune.DAY_MEMORY if w.phase == "dawn" else Tune.MEMORY):
 		_search(w, s)
+
+
+static func _tire(w: World, s: Sick, dt: float) -> void:
+	## Daylight wears them out. After a short chase they turn back to the shade, so one that
+	## follows the player home leaves again instead of standing in the room all morning.
+	if s.mode in ["chase", "windup", "lunge", "recover", "stagger"]:
+		s.spent += dt
+		if s.spent < Tune.DAY_CHASE or s.mode == "windup" or s.mode == "lunge":
+			return
+		s.spent = Tune.DAY_REST
+		s.tgt = ""
+		s.door = ""
+		s.notice = 0.0
+		s.heat = 0.0
+		var best := s.pos
+		var cost := 1e9
+		for q: Array in SHELTERS:
+			var at := Vector2(q[0], q[1]) * 16.0
+			var c := at.distance_to(s.pos)
+			if c < cost and c > 48.0:
+				cost = c
+				best = at
+		s.home = best
+		s.enter("shelter")
+		s.drop_path()
+		w.cue("tired", s.pos, {"n": s.n})
+	else:
+		s.spent = maxf(0.0, s.spent - dt)
 
 
 static func _tokens(w: World) -> int:
@@ -414,6 +487,8 @@ static func _bang(w: World, s: Sick, dt: float) -> void:
 				rank += 1
 		if rank < 3:
 			var power := Tune.CALM_HIT if calm else Tune.ANGRY_HIT
+			if w.phase == "day" or w.phase == "siren" or (s.group == "street" and d != null and d.hp < d._hp_max * 0.45):
+				power = 0.0        # the gate frightens people; it is not a hidden timer
 			if d != null:
 				Gear.door_hit(w, d, power, not calm)
 			else:

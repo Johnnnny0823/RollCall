@@ -162,8 +162,8 @@ func zone_name(id: String) -> String:
 
 func in_zone(p: Vector2, id: String) -> bool:
 	for z: Dictionary in zones:
-		if z.id == id:
-			return p.x >= z.x * T and p.x < (z.x + z.w) * T and p.y >= z.y * T and p.y < (z.y + z.h) * T
+		if z.id == id and p.x >= z.x * T and p.x < (z.x + z.w) * T and p.y >= z.y * T and p.y < (z.y + z.h) * T:
+			return true
 	return false
 
 

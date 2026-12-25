@@ -11,7 +11,11 @@ static func step(w: World) -> void:
 		m.t += Tune.DT
 		if (w.tick_n + m.id.hash()) % 6 == 0:
 			_sense(w, m)
+		m._arm_t = maxf(0.0, m._arm_t - Tune.DT)
+		if m._threat_d < 40.0 and m._arm_t <= 0.0:
+			_push_back(w, m)
 		_act(w, m)
+		_pull_shut(w, m)
 		if m.mode == "ride" or m.mode == "push":
 			continue
 		if m.vel.length_squared() > 0.5:
@@ -39,6 +43,23 @@ static func _sense(w: World, m: Mate) -> void:
 			m._threat = s.pos
 
 
+static func _push_back(w: World, m: Mate) -> void:
+	## Nobody just stands there. Someone on their feet shoves one away now and then, for
+	## themselves or for whoever is next to them.
+	if m.lame or m.mode in ["ride", "hide", "flee", "push", "scene"]:
+		return
+	for s in w.sick:
+		if s.delay > 0.0 or not s.mode in ["chase", "windup"] or s.pos.distance_to(m.pos) > 25.0 or not w.sees(m.pos, s.pos, false):
+			continue
+		var dir := (s.pos - m.pos).normalized()
+		m._arm_t = 3.6
+		m.turn_to(dir, 1.0)
+		Infected.knock(w, s, dir, 0.9, m)
+		w.cue("mate_shove", m.pos, {"who": m.id, "dir": dir})
+		w.noise(m.pos, Tune.L_SHOVE, "shove", m.id)
+		return
+
+
 static func hunted(w: World, m: Mate) -> bool:
 	for s in w.sick:
 		if s.tgt == m.id and s.mode in ["chase", "windup", "lunge", "recover"]:
@@ -64,6 +85,10 @@ static func order(w: World, m: Mate, what: String) -> void:
 				m.enter("lean")
 				if m.once("lean"):
 					w.say("man", "man_lean")
+				var you: Mate = w.mates.you
+				if you.mode == "care":
+					you.enter("follow")
+					w.say("you", "you_comes_foot", 1.6)
 			else:
 				m.enter("follow")
 				w.cue("obey", m.pos, {"who": m.id, "what": "follow"})
@@ -96,6 +121,8 @@ static func start_push(w: World, m: Mate) -> void:
 	m.drop_path()
 	m._push_v = 0.0
 	m._wait_t = 0.0
+	w.unsay("you_comes")
+	w.unsay("you_comes_foot")
 	w.say("you", "you_push")
 	w.note("you_pushed")
 
@@ -103,7 +130,7 @@ static func start_push(w: World, m: Mate) -> void:
 static func struck(w: World, m: Mate, s: Sick) -> void:
 	m.hits += 1
 	w.cue("mate_hurt", m.pos, {"who": m.id})
-	Infected.knock(w, s, (s.pos - m.pos).normalized(), 0.8)
+	Infected.knock(w, s, (s.pos - m.pos).normalized(), 0.8, m)
 	if m.mode == "ride":
 		if m.hits < 3:
 			w.say("man", "man_grabbed" if m.hits == 1 else "man_grabbed2")
@@ -164,6 +191,13 @@ static func _act(w: World, m: Mate) -> void:
 				Walk.brake(m)
 			if w.phase != "day" and danger:
 				flee(w, m)
+			elif m.id == "you" and _front_open(w, m):
+				# the first thing he does when the sirens start, or once the corridor is clear
+				m._scene_speed = 96.0
+				m.goal = (w.doors.clinic_w as Door)._mid + Vector2(24, 6)
+				m._shut = "clinic_w"
+				m.enter("scene")
+				w.flags.back_to_care = true
 			elif m.mode == "care":
 				_care(w, m)
 		"work":
@@ -212,9 +246,14 @@ static func _act(w: World, m: Mate) -> void:
 				_walk(w, m, m.post, _speed(m, false), 4.0)
 			else:
 				Walk.brake(m)
-			if w.phase == "night" and danger:
-				m.enter("wait")
-				m.post = m.pos
+			if w.phase == "night":
+				if danger:
+					m.enter("wait")
+					m.post = m.pos
+				else:
+					_answer_door(w, m)
+		"door":
+			_door_duty(w, m)
 		"flee":
 			if _walk(w, m, m.hide_at, _speed(m, true) * (1.25 if m.lame else 1.0), 8.0):
 				m.enter("hide")
@@ -241,14 +280,38 @@ static func _act(w: World, m: Mate) -> void:
 			_push_home(w, m)
 
 
+static func _front_open(w: World, m: Mate) -> bool:
+	var d: Door = w.doors.clinic_w
+	if w.phase == "day" or w.phase == "dawn" or not d.open or d.broken or not w.campus.in_zone(m.pos, "clinic"):
+		return false
+	if m.t < 0.6 or w.is_set("evac") or w.cart().pos.distance_to(d._mid) < 40.0:
+		return false
+	return w.player.pos.distance_to(d._mid) > 40.0 and not w.danger_near(d._mid, 130.0)
+
+
 static func _walk(w: World, m: Mate, goal: Vector2, speed: float, near: float) -> bool:
 	var there := Walk.go(w, m, goal, speed, w.nav.walk, near, 0.9)
 	_doors(w, m)
 	return there
 
 
+static func _pull_shut(w: World, m: Mate) -> void:
+	## Closes the door they opened behind them, and keeps at it if somebody was in the way.
+	if m._shut == "" or not m.mode in ["home", "seat", "flee", "scene", "stay", "care"]:
+		return
+	var d: Door = w.doors[m._shut]
+	var far := d._mid.distance_to(m.pos)
+	if d.broken or far > 74.0 or (not d.open and d.slide <= 0.0):
+		m._shut = ""
+	elif d.open and far > 21.0 and w.tick_n % 15 == 0:
+		for b in w.bodies():
+			if b.pos.distance_to(d._mid) < 26.0 and (not b is Sick or (b as Sick).delay <= 0.0):
+				return
+		Gear.swing(w, d, false, true, m.id)
+
+
 static func _doors(w: World, m: Mate) -> void:
-	## Open what is in the way; pull it shut again when leaving danger behind.
+	## Open what is in the way.
 	if m.vel.length_squared() < 40.0:
 		return
 	var ahead := m.pos + m.vel.normalized() * 13.0
@@ -263,10 +326,63 @@ static func _doors(w: World, m: Mate) -> void:
 			if not stuck:
 				Gear.swing(w, d, true, true, m.id)
 				m._shut = d.id
-		elif d.open and m._shut == d.id and m.mode in ["home", "seat", "flee", "scene"]:
-			if d._mid.distance_to(m.pos) > 21.0 and d._mid.distance_to(m.pos) < 60.0:
-				Gear.swing(w, d, false, true, m.id)
-				m._shut = ""
+
+
+static func _outside(w: World, d: Door, reach: float, coming := false) -> bool:
+	## Is one of us on the far side of this door, and if asked, on the way in?
+	var people: Array = [w.player]
+	people.append_array(w.mates.values())
+	for b: Body in people:
+		var to := d._mid - b.pos
+		if w.campus.in_zone(b.pos, "base") or to.length() > reach:
+			continue
+		if not coming or b.vel.dot(to.normalized()) > 20.0 or (b == w.player and w.player.grab == "cart" and b.face.dot(to.normalized()) > 0.6):
+			return true
+	return false
+
+
+static func _answer_door(w: World, m: Mate) -> void:
+	## Whoever is already home gets up to open for people coming back.
+	if m.lame or (w.tick_n + m.id.hash()) % 12 != 0:
+		return
+	for q: Mate in w.mates.values():
+		if q.mode == "door":
+			return
+	for id: String in ["base_e", "base_s"]:
+		var d: Door = w.doors[id]
+		if d.open or d.broken or Reach.wedge_on(w, id) or not _outside(w, d, 84.0, true):
+			continue
+		m._shut = id
+		m.enter("door")
+		m.drop_path()
+		if m.once("door_" + id):
+			w.say(m.id, "at_door")
+		return
+
+
+static func _door_duty(w: World, m: Mate) -> void:
+	var d: Door = w.doors.get(m._shut)
+	if d == null or d.broken or m.t > 26.0:
+		m._shut = ""
+		m.enter("seat")
+		return
+	var spot := d._mid + (Vector2(-19, 15) if d._axis == "v" else Vector2(-17, -17))
+	if m.pos.distance_to(spot) > 6.0:
+		Walk.go(w, m, spot, 92.0, w.nav.walk, 5.0, 0.6)
+		return
+	Walk.brake(m)
+	m.turn_to(d._mid - m.pos, 0.2)
+	var waiting := _outside(w, d, 84.0)
+	if not d.open:
+		if waiting and d.slide <= 0.0:
+			Gear.swing(w, d, true, true, m.id)
+			m.t = 0.0
+		elif not waiting and m.t > 1.0:
+			m._shut = ""
+			m.enter("seat")
+	elif not waiting and m.t > 0.8 and d.slide >= 1.0:
+		Gear.swing(w, d, false, true, m.id)
+		m.t = 0.0
 
 
 static func _reason(w: World, m: Mate, goal: Vector2) -> String:

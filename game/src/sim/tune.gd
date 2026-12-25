@@ -57,7 +57,7 @@ const SICK_SEEK := 45.0
 const SICK_CHASE := 83.0
 const SICK_LUNGE := 172.0
 const SIGHT_NIGHT := 104.0
-const SIGHT_DAY := 128.0
+const SIGHT_DAY := 92.0
 const SIGHT_NEAR := 24.0
 const SIGHT_SNEAK := 0.56
 const SIGHT_COS := 0.34
@@ -66,6 +66,10 @@ const LUNGE := 0.24
 const RECOVER := 0.85
 const STAGGER := 0.95
 const MEMORY := 9.0
+const DAY_SLOW := 0.8         ## daylight makes them sluggish: a run always gets away
+const DAY_MEMORY := 4.5
+const DAY_CHASE := 6.5        ## seconds of chase in daylight before it gives up
+const DAY_REST := 11.0        ## and seconds before it bothers again
 const SEARCH := 7.0
 
 # --- loudness (tiles) ---------------------------------------------------------
@@ -106,6 +110,8 @@ const VOLUME_DRAIN := [0.45, 0.7, 1.0]
 
 # --- power: one battery holds 30 seconds of full-volume song ----------------------
 const BATTERY := 30.0
+const SPARE := 8.0               ## what is left in the spare unless someone puts it on charge
+const CHARGE_RATE := 1.6
 const LAMP_DRAIN := 0.5
 const MEAL_COST := 9.0
 const NIGHT_LAMP_DRAIN := 0.16
@@ -120,7 +126,11 @@ const TABLE_HP := 90.0
 
 # --- night --------------------------------------------------------------------
 const MINUTE := 4.0            ## real seconds per in-game minute during the rescue
-const STORM_FULL := 430.0      ## seconds from blackout until rain covers most sound
+const STORM_FULL := 340.0      ## seconds from blackout until rain covers most sound
+const SHELTER_RAIN := 0.36     ## rain level at which infected start looking for a roof
+const SHELTER_SPEED := 36.0
+const L_COOK := 13.0
+const L_GROWL := 8.5          ## one that spots somebody draws in the ones around it
 
 
 static func section(at: float) -> int:

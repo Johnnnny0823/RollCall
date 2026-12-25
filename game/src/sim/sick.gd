@@ -22,6 +22,7 @@ var tough_t := 0.0
 var calm_post := ""         ## door it idly scratches at while nothing else happens
 var wait := 0.0
 var delay := 0.0            ## seconds until it walks in at the siren
+var spent := 0.0            ## daylight only: seconds of chasing it has had to pay for
 
 var _jit := Vector2.ZERO
 var _hit := false

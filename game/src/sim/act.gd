@@ -16,6 +16,8 @@ static func step(w: World, o: Orders) -> void:
 		p.vel = p.vel.move_toward(Vector2.ZERO, 10.0)
 		w.shift(p, p.vel * dt)
 		return
+	if w.is_set("resting") and (o.move.length() > 0.4 or o.use_hit or o.shove or o.throw or p.hurt_t > 0.0):
+		Story.stop_rest(w, "self")
 	_focus(w, p, o)
 	_use(w, p, o)
 	_shove(w, p, o)
@@ -164,7 +166,7 @@ static func _land_shove(w: World, p: Player) -> void:
 			continue
 		if not w.sees(p.pos, s.pos, false):
 			continue
-		Infected.knock(w, s, (d.normalized() + p._shove_dir).normalized(), 0.55 if weak else 1.0)
+		Infected.knock(w, s, (d.normalized() + p._shove_dir).normalized(), 0.55 if weak else 1.0, p)
 		hit += 1
 		if hit >= 3:
 			break
@@ -237,7 +239,7 @@ static func hurt(w: World, from: Vector2) -> void:
 	w.cue("hurt", p.pos, {"hp": p.hp, "dir": d})
 	for s in w.sick:   # the crowd reels too, which opens a way out
 		if s.delay <= 0.0 and s.pos.distance_to(p.pos) < 44.0:
-			Infected.knock(w, s, (s.pos - p.pos).normalized(), 0.6)
+			Infected.knock(w, s, (s.pos - p.pos).normalized(), 0.6, p)
 	if p.hp <= 0:
 		w.cue("down", p.pos)
 		w.flags["down_clock"] = w.clock
@@ -414,9 +416,7 @@ static func call_mates(w: World, home: bool) -> void:
 		for m in near:
 			Mates.order(w, m, "home")
 		return
-	var following := false
-	for m in near:
-		if m.mode in ["follow", "lean", "push"]:
-			following = true
-	for m in near:
-		Mates.order(w, m, "wait" if following else "follow")
+	# Anyone standing around joins in; only when everybody already follows does it mean "stay".
+	var idle := near.filter(func(m: Mate) -> bool: return not m.mode in ["follow", "lean", "push", "ride"])
+	for m: Mate in (near if idle.is_empty() else idle):
+		Mates.order(w, m, "wait" if idle.is_empty() else "follow")

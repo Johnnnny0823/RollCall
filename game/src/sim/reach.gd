@@ -167,6 +167,8 @@ static func _spot(w: World, out: Array[Dictionary], id: String, anchor: String, 
 
 static func _spots(w: World, out: Array[Dictionary]) -> void:
 	var bat := w.held("battery")
+	if w.player.hp < Tune.HP_MAX and w.held("kit") != null:
+		out.append({"id": "self", "pos": w.player.pos, "score": 24.0, "tap": "heal", "text": "heal", "hold": "", "text2": "", "arg": ""})
 	match w.phase:
 		"day":
 			if w.is_set("tested"):
@@ -181,7 +183,14 @@ static func _spots(w: World, out: Array[Dictionary]) -> void:
 			elif w.battery_at("clinic") != null:
 				_spot(w, out, "clinic_plug", "socket_clinic", "clinic_pull", "clinic_pull", int(ceil(w.battery_at("clinic").charge)))
 			_base_power(w, out, bat)
-			_spot(w, out, "bed", "bedroll", "sleep", "sleep" if Story.can_sleep(w) == "" else "sleep_no", Story.can_sleep(w), 0.0, 24.0)
+			var bed := w.anchor("bedroll")
+			if bed.distance_to(w.player.pos) < 24.0:
+				var why := Story.can_sleep(w)
+				var away := 3 - w.home_mates().size()
+				if why != "":
+					_add(w, out, "bed", bed, bed.distance_to(w.player.pos), 0.0, "sleep", "sleep_no", "", "", why)
+				else:      # a long press, because it ends the night for whoever is still outside
+					_add(w, out, "bed", bed, bed.distance_to(w.player.pos), 0.0, "", "", "sleep", "sleep_away" if away > 0 else "sleep", away)
 		"dawn":
 			_base_power(w, out, bat)
 			if not w.is_set("rolled"):

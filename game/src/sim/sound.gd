@@ -27,6 +27,15 @@ static func emit(w: World, at: Vector2, loud: float, kind: String, src: String) 
 		w._waves.pop_front()
 
 
+static func resume(w: World, d: Dictionary) -> void:
+	## Picks a saved wave up where it was, without telling anyone twice.
+	emit(w, Vector2(d.at[0], d.at[1]), d.loud, d.kind, d.src)
+	var v := w._waves[w._waves.size() - 1]
+	_grow(w, v, int(d.cur) - 1)
+	for n: Variant in d.told:
+		v.told[int(n)] = true
+
+
 static func rebuild_cost(w: World) -> void:
 	## Cost of entering each cell. Only redone when a door changes or the rain steps up.
 	var c := w.campus

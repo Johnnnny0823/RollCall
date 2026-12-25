@@ -3,7 +3,7 @@ extends RefCounted
 ## The whole game state and its 60 Hz clock. No nodes, no rendering: the view reads this,
 ## saves write this, and the headless tests run exactly this.
 
-const VERSION := 1
+const VERSION := 2
 
 var seed_value := 1
 var tick_n := 0
@@ -39,6 +39,7 @@ var _dyn: Array[Rect2] = []
 var _dyn_low: Array[Rect2] = []
 var _dirty := true
 var _slow_t := 0.0
+var _seen_spots: Array[Vector2] = []    ## infected the companions know about
 
 
 static func fresh(seed_number: int) -> World:
@@ -48,6 +49,8 @@ static func fresh(seed_number: int) -> World:
 	w.rng.seed = seed_number * 7919 + 17
 	Setup.fill(w)
 	w._after_load()
+	for b in w.bodies():
+		b._mark = b.pos
 	return w
 
 
@@ -62,7 +65,6 @@ func _after_load() -> void:
 	settle()
 	for b in bodies():
 		b._prev = b.pos
-		b._mark = b.pos
 	for th: Thing in things.values():
 		th._prev = th.pos
 		th._prev_head = th.head
@@ -117,7 +119,7 @@ func settle() -> void:
 		if d.blocks():
 			_dyn.append(d._rect)
 	for th: Thing in things.values():
-		if th.kind == "table" and th.at == "":
+		if th.kind == "table" and th.at == "" and th.id != player.grab:
 			_dyn_low.append(th.rect())
 	for q in _dyn + _dyn_low:
 		var g := q.grow(16.0)
@@ -138,7 +140,9 @@ func _look_around() -> void:
 			if m.pos.distance_squared_to(s.pos) < 230.0 * 230.0 and sees(m.pos, s.pos, false):
 				spots.append(s.pos)
 				break
+	_seen_spots = spots
 	nav.avoid(spots)
+	nav.clutter(self)
 	for m: Mate in mates.values():
 		if m.pos.distance_squared_to(player.pos) < 260.0 * 260.0 and (m.pos.distance_to(player.pos) < 40.0 or sees(player.pos, m.pos, false)):
 			saw(m, "")
@@ -318,6 +322,20 @@ func sees(a: Vector2, b: Vector2, low: bool) -> bool:
 	return true
 
 
+func shows(s: Sick) -> bool:
+	## Can the player make this infected out? A clear line, or its shadow on the frosted
+	## glass while the lamp in the base classroom is lit.
+	if s.delay > 0.0:
+		return false
+	if sees(player.pos, s.pos, false):
+		return true
+	if is_set("base_lamp") and campus.in_zone(player.pos, "base"):
+		for id: String in ["base_e", "base_s"]:
+			if s.pos.distance_squared_to((doors[id] as Door)._mid) < 150.0 * 150.0:
+				return true
+	return false
+
+
 static func _crosses(a: Vector2, b: Vector2, q: Rect2) -> bool:
 	if q.has_point(a) or q.has_point(b):
 		return true
@@ -346,6 +364,13 @@ func cue(kind: String, at: Vector2, more := {}) -> void:
 
 func say(who: String, key: String, wait := 0.0) -> void:
 	pending.append([time + wait, who, key])
+
+
+func unsay(key: String) -> void:
+	## Drop a line that events have overtaken.
+	for i in range(pending.size() - 1, -1, -1):
+		if pending[i][2] == key:
+			pending.remove_at(i)
 
 
 func _speak() -> void:
@@ -432,6 +457,7 @@ func to_dict() -> Dictionary:
 		"version": VERSION, "seed": seed_value, "rng": str(rng.state), "tick": tick_n, "time": time, "phase": phase, "phase_t": phase_t,
 		"clock": clock, "rain": rain, "mains": mains, "flags": Pack.enc(flags), "log": Pack.enc(log_book), "pending": Pack.enc(pending),
 		"player": Pack.save(player), "mates": {}, "sick": [], "crowd": [], "things": {}, "doors": {},
+		"slow_t": _slow_t, "spots": Pack.enc(_seen_spots), "waves": _waves.map(func(v: Wave) -> Dictionary: return v.save()),
 	}
 	for k: String in mates:
 		d.mates[k] = Pack.save(mates[k])
@@ -493,4 +519,12 @@ static func from_dict(d: Dictionary) -> World:
 		door.bind(def)
 		w.doors[def.id] = door
 	w._after_load()
+	w._slow_t = float(d.get("slow_t", 0.0))
+	w._seen_spots.assign(Array(Pack.points(d.get("spots", []))))
+	w.nav.avoid(w._seen_spots)
+	w.nav.clutter(w)
+	w._rain_step = int(round(w.rain * 5.6))
+	Sound.rebuild_cost(w)
+	for e: Dictionary in d.get("waves", []):
+		Sound.resume(w, e)
 	return w

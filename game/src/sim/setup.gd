@@ -25,7 +25,7 @@ static func fill(w: World) -> void:
 	var main := _thing(w, "battery_main", "battery", w.anchor("speaker_start"))
 	main.at = "speaker"
 	main.charge = Tune.BATTERY
-	_thing(w, "battery_spare", "battery", w.anchor("battery_spare")).charge = Tune.BATTERY
+	_thing(w, "battery_spare", "battery", w.anchor("battery_spare")).charge = Tune.SPARE
 	_mate(w, "cen", "阿岑", "cen_start", "follow")
 	_mate(w, "you", "阿佑", "you_clinic", "stay")
 	_mate(w, "man", "小滿", "man_stall", "stay")

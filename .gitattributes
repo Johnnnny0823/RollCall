@@ -4,3 +4,6 @@
 *.wav binary
 *.ttf binary
 *.cmd text eol=crlf
+CLAUDE-CODE.md -text
+CODEX-REVIEW.md -text
+START-HERE.md -text

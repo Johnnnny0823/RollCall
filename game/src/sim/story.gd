@@ -5,6 +5,8 @@ extends RefCounted
 
 const OPENING := Rect2(38.4 * 16.0, 22.3 * 16.0, 5.2 * 16.0, 2.4 * 16.0)
 const ROLL := ["cen", "you", "man", "player"]
+const DAYLIGHT := [[34.6, 10.6], [49.4, 12.6], [57.0, 10.6], [29.0, 21.8], [47.0, 21.8], [54.4, 21.6], [36.6, 26.4], [46.6, 26.6],
+	[8.6, 35.6], [13.0, 34.4], [16.0, 37.0], [64.0, 19.6], [70.4, 19.0], [76.0, 19.8], [52.5, 41.8], [57.4, 43.6], [33.6, 44.6], [27.0, 36.0]]
 
 
 static func step(w: World, o: Orders) -> void:
@@ -51,6 +53,7 @@ static func _day(w: World) -> void:
 	if sp.playing and sp.socket != "" and not w.is_set("tested"):
 		if _add(w, "test_t", Tune.DT) > 3.2:
 			w.flags.tested = true
+			w.unsay("cen_test")
 			w.clock = 980.0
 			w.flags.gate_at = w.time + 1.3
 	if w.flags.has("gate_at") and w.time > float(w.flags.gate_at):
@@ -138,6 +141,7 @@ static func _done(w: World, task: String) -> void:
 static func _start_closing(w: World) -> void:
 	w.flags.closing = true
 	w.flags.close_t = 0.0
+	w.unsay("cen_board")
 	w.clock = maxf(w.clock, 1066.0)
 	w.cue("announce", w.player.pos, {"key": "announce_close"})
 	var i := 0
@@ -231,8 +235,9 @@ static func _blackout(w: World) -> void:
 		cen.enter("work")
 	var you: Mate = w.mates.you
 	var man: Mate = w.mates.man
-	you.post = w.anchor("you_clinic")
-	you.enter("care")
+	if not w.is_set("back_to_care"):
+		you.post = w.anchor("you_clinic")
+		you.enter("care")
 	man.lame = true
 	man.post = w.anchor("man_bed")
 	man.enter("stay")
@@ -272,6 +277,9 @@ static func _night(w: World) -> void:
 	if w.rain >= 0.97 and _once(w, "storm"):
 		w.cue("storm", w.player.pos)
 		w.note("storm")
+	if w.is_set("resting"):
+		_resting(w)
+		return
 	if w.campus.in_zone(w.player.pos, "base") and t > 6.0 and _once(w, "base_first"):
 		w.flags.base_clock = w.clock
 		if w.campus.in_zone(cen.pos, "base"):
@@ -281,6 +289,10 @@ static func _night(w: World) -> void:
 static func _clinic_watch(w: World) -> void:
 	var you: Mate = w.mates.you
 	var d: Door = w.doors.clinic_w
+	if w.is_set("back_to_care") and (you.mode == "stay" or you.mode == "scene") and (not d.open or you.t > 2.5 or w.danger_near(d._mid, 70.0)):
+		w.flags.erase("back_to_care")
+		you.post = w.anchor("you_clinic")
+		you.enter("care")
 	if not w.campus.in_zone(you.pos, "clinic") or you.mode != "care":
 		return
 	var near := 0
@@ -400,6 +412,31 @@ static func can_sleep(w: World) -> String:
 	return ""
 
 
+static func rest(w: World) -> void:
+	## Lie down and let the night run. Time only passes faster (main.gd); everybody outside
+	## keeps moving, and anything at the door ends the rest.
+	if can_sleep(w) != "":
+		w.cue("sleep_no", w.player.pos, {"why": can_sleep(w)})
+		return
+	w.flags.resting = true
+	w.note("rested", {"home": w.home_mates().size()})
+	w.cue("rest", w.player.pos)
+
+
+static func stop_rest(w: World, why: String) -> void:
+	w.flags.erase("resting")
+	w.cue("rest_stop", w.player.pos, {"why": why})
+
+
+static func _resting(w: World) -> void:
+	var why := can_sleep(w)
+	if why != "":
+		stop_rest(w, why)
+	elif w.rain >= 0.96:
+		w.flags.erase("resting")
+		sleep(w)
+
+
 static func share_meal(w: World) -> void:
 	var home := w.home_mates()
 	if home.is_empty():
@@ -438,6 +475,7 @@ static func sleep(w: World) -> void:
 			m.enter("hide")
 			m.crouch = true
 	w.flags.home_ids = home
+	var posts := DAYLIGHT.duplicate()
 	for s in w.sick:
 		s.heat = 0.0
 		s.mem = 0.0
@@ -445,9 +483,11 @@ static func sleep(w: World) -> void:
 		s.beat = w.rng.randf_range(0.0, 3.0)
 		if s.group != "street":
 			s.calm_post = ""
-			s.home = s.pos
 			s.tgt = ""
 			s.door = ""
+			s.notice = 0.0
+			_drift_off(w, s, posts)
+			s.home = s.pos
 			s.enter("idle")
 	w.player.vel = Vector2.ZERO
 	w.player.stamina = w.player.stamina_max
@@ -457,6 +497,26 @@ static func sleep(w: World) -> void:
 		w.flags.kit_gift = true
 	w.cue("dawn", w.player.pos)
 	w.cue("save", w.player.pos, {"slot": "dawn"})
+
+
+static func _drift_off(w: World, s: Sick, posts: Array) -> void:
+	## Eleven hours pass. Each one ends up in the nearest free bit of shade it could have
+	## walked to, so a night that pulled them to the stage still leaves them near the stage.
+	for id: String in ["base", "clinic", "coop", "store"]:
+		if w.campus.in_zone(s.pos, id):
+			return
+	var best := -1
+	var cost := 1e9
+	for i in posts.size():
+		var c := Vector2(posts[i][0], posts[i][1]).distance_to(s.pos / 16.0)
+		if c < cost:
+			cost = c
+			best = i
+	if best < 0:
+		return
+	s.pos = Vector2(posts[best][0], posts[best][1]) * 16.0
+	s._prev = s.pos
+	posts.remove_at(best)
 
 
 # --------------------------------------------------------------------------

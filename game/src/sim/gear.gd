@@ -85,8 +85,21 @@ static func push(w: World, p: Player, want: Vector2, fast: bool) -> void:
 	p.walked += pfrom.distance_to(p.pos)
 	if want.length() > 0.3 and pfrom.distance_to(p.pos) < 0.12:
 		p._blocked += Tune.DT
+		if p._blocked > 0.3 and th.kind != "table":
+			_nudge_door(w, p, th, want)
 	else:
 		p._blocked = 0.0
+
+
+static func _nudge_door(w: World, p: Player, th: Thing, want: Vector2) -> void:
+	## Both hands are busy, so an unlocked door gets hooked open with a foot. Not quiet.
+	for d: Door in w.doors.values():
+		if d.open or d.latched or d.broken or Reach.wedge_on(w, d.id):
+			continue
+		if Campus.circle_rect(th.pos + want * 14.0, 13.0, d._rect) != Vector2.ZERO:
+			swing(w, d, true, false, "player")
+			p._blocked = 0.0
+			return
 
 
 static func _wheels(w: World, b: Body, th: Thing, from: Vector2, fast: bool) -> void:
@@ -191,9 +204,18 @@ static func drag(w: World, p: Player, th: Thing, want: Vector2, top: float) -> v
 				continue
 			var q := th.rect()
 			q.position += axis
+			var fits := table_fits(w, th, q)
 			var me := p.pos + axis
-			var free := _rects_out(w, w.campus.push_out(me, p.r), p.r)
-			if table_fits(w, th, q) and free.distance_squared_to(me) < 0.02:
+			if fits and not _stands(w, p, me):
+				# the table goes through but the shoulder catches: shuffle toward its middle
+				var side := Vector2(0, signf(p.grab_off.y)) if axis.x != 0.0 else Vector2(signf(p.grab_off.x), 0)
+				var gap := absf(p.grab_off.y) if axis.x != 0.0 else absf(p.grab_off.x)
+				var step := side * minf(gap, 1.1)
+				if gap > 0.4 and _stands(w, p, p.pos + step):
+					p.pos += step
+					p.grab_off -= step
+					me = p.pos + axis
+			if fits and _stands(w, p, me):
 				th.pos += axis
 				p.pos += axis
 			elif axis.x != 0.0:
@@ -202,6 +224,10 @@ static func drag(w: World, p: Player, th: Thing, want: Vector2, top: float) -> v
 				p.vel.y = 0.0
 	if p.pos.distance_to(th.pos - p.grab_off) > 7.0:
 		release(w, p)
+
+
+static func _stands(w: World, p: Player, at: Vector2) -> bool:
+	return _rects_out(w, w.campus.push_out(at, p.r), p.r).distance_squared_to(at) < 0.02
 
 
 static func _drag_out(w: World, at: Vector2) -> Vector2:
@@ -341,7 +367,7 @@ static func step(w: World) -> void:
 		if not w.mains:
 			if bat != null:
 				bat.charge = maxf(0.0, bat.charge - Tune.VOLUME_DRAIN[sp.vol] * dt)
-			if bat == null or bat.charge <= 0.0:
+			if (bat == null or bat.charge <= 0.0) and sp.song < Tune.SONG_LEN - 0.1:
 				sp.playing = false
 				w.cue("song_stop", sp.pos, {"at": sp.song, "why": "dead"})
 		elif sp.socket == "":
@@ -375,9 +401,11 @@ static func step(w: World) -> void:
 
 
 static func _lamps(w: World, dt: float) -> void:
-	if w.mains:
-		return
 	var c := w.battery_at("clinic")
+	if w.mains:
+		if c != null:
+			c.charge = minf(Tune.BATTERY, c.charge + Tune.CHARGE_RATE * dt)
+		return
 	if w.is_set("clinic_lamp"):
 		if c == null or c.charge <= 0.0:
 			w.flags.clinic_lamp = false
@@ -392,7 +420,10 @@ static func _lamps(w: World, dt: float) -> void:
 		else:
 			b.charge = maxf(0.0, b.charge - Tune.NIGHT_LAMP_DRAIN * dt)
 	if w.is_set("cooking"):
-		w.flags.cook_t = float(w.flags.get("cook_t", 0.0)) + dt
+		var was: float = w.flags.get("cook_t", 0.0)
+		w.flags.cook_t = was + dt
+		if int(was / 1.3) != int(float(w.flags.cook_t) / 1.3):
+			w.noise(w.anchor("cooker"), Tune.L_COOK, "cook", "base")
 		if w.flags.cook_t >= 10.0:
 			w.flags.cooking = false
 			w.flags.meal_ready = true

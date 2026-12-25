@@ -36,6 +36,34 @@ def slot():
         time.sleep(0.4)
 
 
+def squash(lines: list[str]) -> list[str]:
+    """Print each distinct engine error once, with a count, instead of thousands of times."""
+    out: list[str] = []
+    seen: dict[str, int] = {}
+    where: dict[str, int] = {}
+    i = 0
+    while i < len(lines):
+        t = lines[i]
+        if re.match(r"\s*(SCRIPT ERROR|ERROR|WARNING|USER ERROR|USER WARNING):", t):
+            block = [t]
+            i += 1
+            while i < len(lines) and re.match(r"\s+(at:|GDScript backtrace|\[\d+\])", lines[i]):
+                block.append(lines[i])
+                i += 1
+            key = "\n".join(block[:2])
+            seen[key] = seen.get(key, 0) + 1
+            if seen[key] == 1:
+                where[key] = len(out)
+                out.extend(block[:8])
+        else:
+            out.append(t)
+            i += 1
+    for key, n in seen.items():
+        if n > 1:
+            out[where[key]] += f"   (x{n})"
+    return out
+
+
 def main() -> int:
     argv = sys.argv[1:]
     extra: list[str] = []
@@ -77,7 +105,7 @@ def main() -> int:
     except subprocess.TimeoutExpired as e:
         code = 124
         text = ((e.stdout or b"") + b"\n" + (e.stderr or b"")).decode("utf-8", "replace") + f"\nTIMEOUT after {timeout} s"
-    lines = [t for t in text.splitlines() if not NOISE.search(t)]
+    lines = squash([t for t in text.splitlines() if not NOISE.search(t)])
     if len(lines) > 160:
         log = os.path.join(BOX, name + ".log")
         with open(log, "w", encoding="utf-8") as f:

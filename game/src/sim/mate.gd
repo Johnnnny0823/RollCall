@@ -24,6 +24,7 @@ var _threat := Vector2.ZERO
 var _threat_d := 9999.0
 var _shut := ""            ## door they opened and mean to close behind them
 var _on_cart := false
+var _arm_t := 0.0          ## seconds until they can shove again
 var _stuck_cart := 0.0
 var _scene_speed := 68.0
 

@@ -10,6 +10,7 @@ var roll := AStarGrid2D.new()
 var version := 0
 var _touched: Array[Vector2i] = []
 var _warm: Array[Vector2i] = []
+var _messy: Array[Vector2i] = []
 
 
 func _init(campus: Campus) -> void:
@@ -90,6 +91,33 @@ func avoid(spots: Array[Vector2]) -> void:
 				walk.set_point_weight_scale(p, maxf(walk.get_point_weight_scale(p), add))
 				roll.set_point_weight_scale(p, maxf(roll.get_point_weight_scale(p), add))
 				_warm.append(p)
+
+
+func clutter(w: World) -> void:
+	## A parked cart or the speaker is something to walk around, not a wall.
+	for p in _messy:
+		walk.set_point_weight_scale(p, 1.0)
+		claw.set_point_weight_scale(p, 1.0)
+	_messy.clear()
+	var spots: Array[Vector2] = []
+	var sp := w.speaker()
+	if sp.at == "" and w.player.grab != sp.id:
+		spots.append(sp.pos)
+	var ct := w.cart()
+	if w.player.grab != ct.id:
+		var h := Vector2.from_angle(ct.head)
+		spots.append(ct.pos + h * 6.0)
+		spots.append(ct.pos - h * 5.0)
+	for s in spots:
+		var m := c.cell_of(s)
+		for y in range(m.y - 1, m.y + 2):
+			for x in range(m.x - 1, m.x + 2):
+				var p := Vector2i(x, y)
+				if walk.is_in_boundsv(p) and walk.get_point_weight_scale(p) < 1.5 and claw.get_point_weight_scale(p) < 1.5 \
+						and Vector2(x * 16 + 8, y * 16 + 8).distance_squared_to(s) < 170.0:
+					walk.set_point_weight_scale(p, 7.0)
+					claw.set_point_weight_scale(p, 7.0)
+					_messy.append(p)
 
 
 func near_open(g: AStarGrid2D, p: Vector2) -> Vector2i:

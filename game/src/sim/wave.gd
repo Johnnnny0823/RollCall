@@ -15,3 +15,8 @@ var dist := PackedInt32Array()
 var rings: Array[PackedInt32Array] = []
 var told := {}
 var done := false
+
+
+func save() -> Dictionary:
+	## The spread itself is worked out again on loading.
+	return {"at": [at.x, at.y], "loud": loud, "kind": kind, "src": src, "cur": cur, "told": told.keys()}
