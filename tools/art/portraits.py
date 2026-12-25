@@ -1,4 +1,5 @@
-"""Forty-eight pixel portraits of the player and the three friends, three moods each.
+"""Forty-eight pixel portraits, three moods each: the player and the three friends are drawn here,
+the people of the scenes in portraits_scene.py. The dialogue box shows them at two or three times their size.
 
   python tools/art/portraits.py             build portraits.png and portraits.json
   python tools/art/portraits.py check       build again, compare with the files that were there, test every name
@@ -13,78 +14,15 @@ from __future__ import annotations
 import os
 import sys
 
-import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from chars import CAST  # noqa: E402
-from px import ART, DATA, INK, Img, from_pil, lerp_c, ramp, shade, write_json  # noqa: E402
+from chars import CAST, ROLES, role_char  # noqa: E402
+from portraits_kit import AWN, INKR, ORG, PLASTER, RED, SIZE, SKY, TILE, WOOD, hair_key, moved, new, shrug, skin_key, spans, stack, sweat  # noqa: E402
+from portraits_scene import SCENE  # noqa: E402
+from px import ART, DATA, Img, from_pil, lerp_c, ramp, shade, write_json  # noqa: E402
 
-SIZE = 48
 MOODS = ("calm", "tense", "glad")
-PLASTER, INKR, RED, AWN, WOOD = (ramp(n) for n in ("plaster", "ink", "red", "awning", "wood"))
-SKY, TILE, ORG = ramp("sky"), ramp("tile"), ramp("orange")
-
-
-# --------------------------------------------------------------------------
-# Drawing helpers
-# --------------------------------------------------------------------------
-def new() -> Img:
-    return Img(SIZE, SIZE)
-
-
-def spans(im: Img, y: int, rows, c) -> None:
-    """One (first, last) column pair per line, or a list of pairs."""
-    for i, r in enumerate(rows):
-        for a, b in (r if isinstance(r, list) else [r]):
-            im.hl(a, y + i, b - a + 1, c)
-
-
-def stack(layers) -> Img:
-    """(layer, outline darkness or None) from back to front."""
-    out = new()
-    for im, dark in layers:
-        if dark is not None:
-            im.outline(dark)
-        out.blit(im, 0, 0)
-    return out
-
-
-def hair_key(ch, sheen=None) -> dict:
-    """H base, h shade, k strand line, N sheen, L light, M glint."""
-    h = ch.key
-    return {"H": h["H"], "h": lerp_c(h["H"], INK, 0.30), "k": lerp_c(h["H"], INK, 0.62), "N": lerp_c(h["H"], sheen or h["L"], 0.34),
-            "L": h["L"], "M": shade(h["L"], 0.32)}
-
-
-def skin_key(ch) -> dict:
-    s, d = ch.key["S"], ch.key["s"]
-    return {"S": s, "s": d, "T": shade(s, 0.55), "u": lerp_c(s, d, 0.5), "t": shade(d, -0.32), "b": lerp_c(s, RED[3], 0.42),
-            "K": ch.key["e"], "W": PLASTER[4], "w": lerp_c(PLASTER[3], SKY[4], 0.35), "m": ch.key["m"], "n": shade(ch.key["m"], -0.45), "v": PLASTER[2]}
-
-
-def sweat(x: int, y: int, flip: bool = False) -> tuple:
-    """Two drops flying off the brow, as a layer of their own."""
-    rows = [
-        "..d...",
-        ".dD...",
-        ".DDd..",
-        "dDWD.d",
-        "dDDD.D",
-        ".dd..d",
-    ]
-    im = new()
-    im.ascii([r[::-1] for r in rows] if flip else rows, {"d": SKY[4], "D": SKY[5], "W": PLASTER[4]}, x, y)
-    return im, .30
-
-
-def shrug(im: Img) -> Img:
-    """The same layer one pixel higher, bottom row kept."""
-    out = im.copy()
-    out.a[:-1] = im.a[1:]
-    last = int(np.nonzero(im.a[:, :, 3].any(axis=1))[0].max())
-    out.a[last] = im.a[last]
-    return out
 
 
 # --------------------------------------------------------------------------
@@ -205,26 +143,25 @@ def cen(mood: str) -> Img:
             ".hHHH...........",
             ".tttt....ttttt..",
             "KKKKKK..KKKKKKKK",
-            ".WKKKW...WKKKKW.",
-            ".wIKI....wIKKIw.",
-            "..ii......iiii..",
+            "WWKKW...WWKKKWW.",
+            "wWIKI...wWIKKIw.",
+            ".wii.....wiiii..",
         ], k, 12, 18)
         head.ascii(["..u", ".su"], k, 16, 26)
         head.ascii([".......m", "....mmm.", "mmmm....", ".uuu...."], k, 16, 28)
     elif mood == "tense":
         head.ascii([
-            "HHh......hHH....",
-            ".HHHHh.HHHHh....",
-            "...HHh.HH.......",
-            "................",
+            "HH........hHHHH.",
+            ".HHHH...HHHHh...",
+            "...hHh..HH......",
         ], k, 12, 17)
         head.ascii([
-            ".KKKKK..KKKKKKK.",
-            "KWWKKW.KKWWKKKWK",
-            ".wWKKW..wWWKKKW.",
-            ".wwIIw..wwwIIIw.",
+            "KKKKKK..KKKKKKKK",
+            "KWWKKW..KWWKKKWK",
+            ".WWKKW...WWKKKW.",
+            ".wWIIw...wWIIIw.",
             "..uuu.....uuuu..",
-        ], k, 12, 21)
+        ], k, 12, 20)
         head.ascii(["..u", ".su"], k, 16, 26)
         head.ascii([".nnnn.", "n.uu.n"], k, 17, 29)
     else:
@@ -235,14 +172,15 @@ def cen(mood: str) -> Img:
             "................",
             ".KKKK....KKKKKK.",
             "KKKKKK..KKKKKKKK",
-            ".wKWK....wKWKKw.",
-            ".sIIs....sIIIIs.",
-            "..uu......uuuu..",
+            "WKWKKW..WKKWKKKW",
+            "WKKIIW..WKKKIIIW",
+            ".uIIu....uIIIIu.",
         ], k, 12, 17)
         head.ascii(["..u", ".su"], k, 16, 26)
         head.ascii([".......n", "nnnnnnnn", "nWWWWWn.", ".nnnnn.."], k, 16, 28)
         head.ascii(["bb", "bb"], k, 13, 27)
         head.ascii(["bbbb", "bbb."], k, 24, 27)
+        tail, tie, head = (moved(im, -1, -1) for im in (tail, tie, head))
     body = cen_body(ch, k)
     if mood == "tense":
         body = [(shrug(im), d) for im, d in body]
@@ -363,8 +301,8 @@ def you(mood: str) -> Img:
     if mood == "calm":
         head.ascii([".HHHHh", "Hh...."], k, 14, 17)
         head.ascii(["HHHHh.", "....hh"], k, 28, 17)
-        head.ascii([".KKKK.", "KWKKKW", ".WKIIW", "..iii."], k, 15, 21)
-        head.ascii([".KKKK.", "WKKKWK", "WKIIW.", ".iii.."], k, 27, 21)
+        head.ascii([".KKKK.", "WWKKKW", "WWKIIW", ".wiii."], k, 15, 21)
+        head.ascii([".KKKK.", "WKKKWW", "WKIIWW", ".iiiw."], k, 27, 21)
         head.ascii([".u", ".s", "ss"], k, 23, 25)
         head.ascii(["m......m", ".mmmmmm.", "..uuuu.."], k, 20, 30)
         head.ascii(["bbb", ".bb"], k, 15, 28)
@@ -372,10 +310,10 @@ def you(mood: str) -> Img:
     elif mood == "tense":
         head.ascii(["HHH....", "..HHHHh", ".....hh"], k, 14, 16)
         head.ascii(["....HHH", "hHHHH..", "hh....."], k, 27, 16)
-        head.ascii(["KKKKKK", "KWKKKW", ".WKKKW", "..II.."], k, 15, 21)
-        head.ascii(["KKKKKK", "WKKKWK", "WKKKW.", "..II.."], k, 27, 21)
+        head.ascii([".KKKK.", "WWWWWW", "WWKKWW", "WWKKWW", ".wIIw."], k, 15, 20)
+        head.ascii([".KKKK.", "WWWWWW", "WWKKWW", "WWKKWW", ".wIIw."], k, 27, 20)
         head.ascii([".u", ".s", "ss"], k, 23, 25)
-        head.ascii(["mmmmmmm", ".uuuu.m"], k, 20, 30)
+        head.ascii([".nnnnnn.", "nWvWvWvn", ".nnnnnn."], k, 20, 29)
     else:
         head.ascii(["..HHHh", "HHh..."], k, 14, 16)
         head.ascii(["hHHH..", "...hHH"], k, 28, 16)
@@ -389,6 +327,8 @@ def you(mood: str) -> Img:
     body = you_body(ch, k)
     if mood == "tense":
         body = [(shrug(im), d) for im, d in body]
+    if mood == "glad":
+        head = moved(head, -1, -1)
     return stack(body + [(head, .34)] + ([sweat(39, 12, True)] if mood == "tense" else []))
 
 
@@ -625,10 +565,10 @@ def player(mood: str) -> Img:
     head, gear = new(), new()
     head.ascii(PLAYER_HEAD, k, 9, 3)
     if mood == "calm":
-        head.ascii([".HHHHH", "HH...."], k, 19, 18)
-        head.ascii(["HHHH.", "...HH"], k, 30, 18)
-        head.ascii([".KKKKK.", "KKKKKKK", ".wKWKKw", ".wKKIIw", "..iIIi."], k, 19, 21)
-        head.ascii([".KKKK.", "KKKKKK", "wKWKK.", "wKKII.", ".iIIi."], k, 30, 21)
+        head.ascii([".HHHHH", "HH...."], k, 19, 17)
+        head.ascii(["HHHH.", "...HH"], k, 30, 17)
+        head.ascii([".KKKKK.", "KKKKKKK", "wWKWKKW", "wWKKKIW", ".wKIIw.", "..uuu.."], k, 19, 20)
+        head.ascii([".KKKK.", "KKKKKK", "WKWKKW", "WKKKIW", ".KIIw.", "..uu.."], k, 30, 20)
         head.ascii(["u.", "us"], k, 28, 26)
         head.ascii(["......m", "mmmmmm.", ".uuuu.."], k, 24, 29)
     elif mood == "tense":
@@ -639,10 +579,10 @@ def player(mood: str) -> Img:
         head.ascii(["u.", "us"], k, 28, 27)
         head.ascii([".nnnnnn", "nWvWvWn", "nWvWvWn", ".nnnnnn"], k, 23, 28)
     else:
-        head.ascii(["..HHHH", "HHh..."], k, 19, 17)
-        head.ascii(["HHHH..", "...hHH"], k, 30, 17)
-        head.ascii([".KKKKK.", "KKKKKKK", ".wKWKKw", ".sIIIIs", "..uuuu."], k, 19, 21)
-        head.ascii([".KKKK.", "KKKKKK", "wKWKK.", "sIIII.", ".uuuu."], k, 30, 21)
+        head.ascii(["..HHHH", ".Hh..."], k, 19, 16)
+        head.ascii(["HHHH..", "...hH."], k, 30, 16)
+        head.ascii([".......", "..KKKK.", ".KKKKKK", "KK...KK", "K......"], k, 19, 20)
+        head.ascii(["......", ".KKKK.", "KKKKKK", "KK..KK", ".....K"], k, 30, 20)
         head.ascii(["u.", "us"], k, 28, 25)
         head.ascii(["nnnnnnnn", "nWWWWWWn", ".nRRRRn.", "..nnnn.."], {**k, "R": RED[3]}, 24, 28)
         head.ascii(["bbb", ".bb"], k, 19, 27)
@@ -661,10 +601,12 @@ def player(mood: str) -> Img:
     body = player_body(ch, k)
     if mood == "tense":
         body = [(shrug(im), d) for im, d in body]
+    if mood == "glad":                                    # chin up
+        far, head, gear = (moved(im, 1, -1) for im in (far, head, gear))
     return stack(body + [(far, .34), (head, .34), (gear, .34)] + ([sweat(39, 16, True)] if mood == "tense" else []))
 
 
-PEOPLE = {"player": player, "cen": cen, "you": you, "man": man}
+PEOPLE = {"player": player, "cen": cen, "you": you, "man": man, **SCENE}
 
 
 # --------------------------------------------------------------------------
@@ -697,8 +639,9 @@ def check() -> None:
     bad = [f"{os.path.basename(p)} changed when built again" for p, b in zip(files, before) if C.sha(p) != b]
     for p, b in zip(files, before):
         print(f"  {b[:16]}  {os.path.basename(p)}")
-    cast = {c for ch in CAST.values() for t in (ch.key, ch.okey) for c in t.values()}
-    colours = cast | C.ledger(["chars", "portraits"], lambda: P.draw_all())
+    figures = [*CAST.values(), *(role_char(n, False) for n in ROLES)]
+    cast = {c for ch in figures for t in (ch.key, ch.okey) for c in t.values()}
+    colours = cast | C.ledger(["chars", "portraits_kit", "portraits_scene", "portraits"], lambda: P.draw_all())
     bad += C.records("portraits.png", "portraits.json", names(), set(), (), colours)
     C.verdict("portraits", bad)
 
@@ -711,7 +654,11 @@ def review(folder: str) -> None:
         R.contact(faces, [f"{who}_{m}" for m in MOODS], os.path.join(folder, f"sheet_portrait_{who}.png"), 8, 156, 3)
     walk = {}
     for who in PEOPLE:
-        im = Image.open(os.path.join(ART, f"char_{who}.png")).convert("RGBA").crop((0, 0, 32, 42))
+        sprite = os.path.join(ART, f"char_{who}.png" if who in CAST else f"crowd_{who}.png")
+        if not os.path.exists(sprite):                    # the voice behind the door has no body
+            walk[who] = (Img(32, 42), 0, 0)
+            continue
+        im = Image.open(sprite).convert("RGBA").crop((0, 0, 32, 42))
         walk[who] = (from_pil(im), 0, 0)
     both = {**faces, **walk}
     order = [n for who in PEOPLE for n in (who, *(f"{who}_{m}" for m in MOODS))]

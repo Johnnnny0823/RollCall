@@ -13,7 +13,8 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
-from heads import HEADS  # noqa: E402
+import chars_acts as acts  # noqa: E402
+from heads import HEADS, bowed  # noqa: E402
 from px import INK, Img, lerp_c, preview, ramp, rgb, shade, write_json  # noqa: E402
 
 FW, FH, BASE = 32, 42, 38
@@ -24,10 +25,11 @@ HUMAN_ANIMS = {
     "idle": 4, "walk": 8, "run": 8, "sneak": 8, "push": 8, "shove": 4, "throw": 4,
     "hurt": 2, "limp": 8, "carry": 8, "sit": 2, "raise": 3, "work": 4, "phone": 2, "down": 2,
 }
-CROWD_ANIMS = {"idle": 4, "walk": 8, "run": 8, "sit": 2, "work": 4}
+# Rows are only ever appended: the engine and old checks count on the indexes of the earlier ones.
+CROWD_ANIMS = {"idle": 4, "walk": 8, "run": 8, "sit": 2, "work": 4, **acts.CROWD_ACTS}
 SICK_ANIMS = {
     "idle": 6, "walk": 8, "run": 8, "alert": 3, "windup": 3, "lunge": 3,
-    "stagger": 3, "bang": 4, "down": 2,
+    "stagger": 3, "bang": 4, "down": 2, **acts.SICK_ACTS,
 }
 
 # --------------------------------------------------------------------------
@@ -97,6 +99,52 @@ OUTFITS = {
               "TTTTTttt", "TTTTtTTt", "tTTTTTtt", ".ttttttt"],
         "sleeve": 6,
     },
+    # --- people of the scenes ---
+    "guard": {      # light blue uniform shirt, navy tie and shoulder straps, belt with a buckle
+        "d": ["..TTWWTT..", ".VTTVVTTV.", "VLTTVVTTTV", "TLtttVttTt", "TLtWtvtYTt",
+              "TTttTVttTt", "TTTTTvTTtt", "tTTTTTTTtt", ".KKKYYKKk."],
+        "u": ["..TTTTTT..", ".VLLTTTTV.", "VLTTTTTTTV", "TLTTTTTTTt", "TLTttttTTt",
+              "TTTTTTTTTt", "TTTTTTTTtt", "tTTTTTTttt", ".KKKKKKKk."],
+        "r": ["..TTTWW.", ".VVTTTTV", ".LLTTTTV", "TLTTtttV", "TLTTtTtv",
+              "TTTTtttt", "tTTTTTTt", "tTTTTTtt", ".KKKKKKY"],
+        "sleeve": 3,
+    },
+    "cardigan": {   # open over a white blouse
+        "d": ["..VWWWWV..", ".VLWWWWVv.", "VLVWwwWVVv", "VLVWWWWVVv", "VVVWwWWVVv",
+              "VVVWWWWVVv", "VVVWwWWVvv", "vVVWWWWVvv", ".VvWWWWvv."],
+        "u": ["..VVVVVV..", ".VLLLVVVv.", "VLVVVVVVVv", "VLVVVVVVVv", "VVVVVVVVVv",
+              "VVVVVVVVvv", "VVvVVVvVvv", "vVvVVVvvvv", ".vvvvvvvv."],
+        "r": ["..VVVVW.", ".VLLVVVW", ".VLVVVVW", "VLVVVVVW", "VVVVVVVW",
+              "VVVVVVvW", "vVVVVVvW", "vVVVVvvw", ".vvvvvvW"],
+        "sleeve": 6,
+    },
+    "check": {      # checked shirt worn open, lanyard with a laboratory card
+        "d": ["..LvWWvV..", ".LvNWWNvV.", "jvjNWWNjvj", "LvVWNNWVvV", "LvVWNNWVvV",
+              "jvjCCCCjvj", "VvVCAACVvV", "VvVCCCCVvv", ".jvWWWWjv."],
+        "u": ["..LvVVvV..", ".LvVVVVvV.", "jvjvvvvjvj", "LvVVvVVVvV", "LvVVvVVVvV",
+              "jvjvjvvjvj", "VvVVvVVVvv", "VvVVvVVvvv", ".jvjjvvjv."],
+        "r": ["..LvVVW.", ".LvVVvNW", ".jvjvjNW", "LvVVVvVN", "LvVVVvVN",
+              "jvjvjvCC", "VvVVVvCA", "VvVVVvCC", ".jvjvjvW"],
+        "sleeve": 4,
+    },
+    "club": {       # maroon club jacket: cream collar, zip, badge and ribbing
+        "d": ["..TWWWWT..", ".TTTWWTTt.", "TLTTKTTTTt", "TLTTKTYYTt", "TTTTKTYYTt",
+              "TTTTKTTTtt", "TTtTKTtTtt", "tTTTKTTTtt", ".WWWWWWWw."],
+        "u": ["..TWWWWT..", ".TLLTTTTt.", "TLTTTTTTTt", "TLWWWWWWTt", "TTTWTTWTTt",
+              "TTTTWWTTtt", "TTTTTTTTtt", "tTTTTTTttt", ".WWWWWWWw."],
+        "r": ["..TTTWW.", ".TLLTTTW", ".TLTTTTK", "TLTTTTTK", "TTTTTTTK",
+              "TTTTTTTK", "tTTTTtTt", "tTTTTTtt", ".WWWWWWw"],
+        "sleeve": 6,
+    },
+    "print": {      # white T-shirt with a faded print
+        "d": ["..TTTTTT..", ".TTTTTTTt.", "TTTTTTTTTt", "TTNNNNNTTt", "TTNTTTNTTt",
+              "TTTNNNTTTt", "TTTTTTTTtt", "tTTTTTTTtt", ".TTTTTTTt."],
+        "u": ["..TTTTTT..", ".TTTTTTTt.", "TTTTTTTTTt", "TTTTTTTTTt", "TTTTTTTTTt",
+              "TTtTTTTTtt", "TTTTTTTTtt", "tTTTTTTttt", ".TTTTTTTt."],
+        "r": ["..TTTTT.", ".TTTTTTT", ".TTTTTTT", "TTTTTTNN", "TTTTTTTN",
+              "TTTTTTNt", "tTTTTTTt", "tTTTTTtt", ".TTTTTTt"],
+        "sleeve": 3,
+    },
 }
 
 
@@ -107,7 +155,10 @@ def tones(base, light=0.28, dark=0.34):
 
 class Char:
     def __init__(self, head, outfit, hair, top, pants, shoes="#e8ddc7", skin=None, accents=None,
-                 extra=None, top2=None, sick=False, scale_h=0):
+                 extra=None, top2=None, sick=False, scale_h=0, tall=0, skirt=None, torn=False, ill=False, scene=False, keep=0.0):
+        """tall: rows added to the legs. skirt: its colour. torn: the right sleeve is ripped off at the elbow.
+        ill: idle and walk of somebody who is about to fall over. scene: struck poses instead of the puppet's.
+        keep: how much of its own colour the clothing keeps after the infection."""
         self.head, self.outfit = HEADS[head], OUTFITS[outfit]
         sk = [rgb(c) if isinstance(c, str) else c for c in (skin or ["#f2bf99", "#cf8a69"])]
         hb, hd, hl = tones(hair, 0.30, 0.40)
@@ -117,6 +168,7 @@ class Char:
         self.s, self.sd, _ = tones(shoes, 0.2, 0.4)
         self.skin, self.skind = sk
         self.sick, self.extra, self.scale_h = sick, extra, scale_h
+        self.tall, self.torn, self.ill, self.scene = tall, torn, ill, scene
         acc = accents or {}
         a = rgb(acc.get("A", "#2f8f8a"))
         b = rgb(acc.get("B", "#e8ddc7"))
@@ -127,6 +179,9 @@ class Char:
             "b": lerp_c(self.skin, rgb("#e8756a"), 0.42) if not sick else self.skind,
             "A": a, "a": shade(a, -0.35), "B": b,
         }
+        for k in "KkYRrM":
+            if k in acc:
+                self.key[k] = rgb(acc[k])
         v = rgb(top2) if top2 else t
         self.okey = {
             "T": t, "t": td, "l": tl, "L": tl, "W": rgb("#f1ead6"), "w": rgb("#cbbfae"),
@@ -136,17 +191,27 @@ class Char:
         }
         if outfit == "denim":
             self.okey["L"] = shade(v, 0.28)
+        if scene:
+            self.okey.update(N=rgb(acc.get("N", "#4a86b4")))
+            if outfit == "cardigan":
+                self.okey.update(L=shade(v, 0.32), W=rgb("#cdd0e0"), w=rgb("#9fa4bd"))
+            if outfit == "check":
+                self.okey.update(C=rgb("#f1ead6"), A=rgb("#d2484a"), W=rgb("#4b465c"), j=shade(v, -0.52), L=shade(v, 0.22))
         if sick:
             for k in list(self.okey):
                 g = sum(self.okey[k]) / 3
-                self.okey[k] = lerp_c(lerp_c(self.okey[k], (g, g, g), 0.42), rgb("#39424c"), 0.24)
+                self.okey[k] = lerp_c(lerp_c(self.okey[k], (g, g, g), 0.42 * (1 - keep)), rgb("#39424c"), 0.24 * (1 - keep))
             for n in ("p", "pd", "pl", "s", "sd", "t", "td", "tl"):
                 setattr(self, n, lerp_c(getattr(self, n), rgb("#39424c"), 0.30))
-        self.sleeve = v if outfit in ("denim",) else t
+        self.skirt = None
+        if skirt:
+            k = rgb(skirt) if not sick else lerp_c(rgb(skirt), rgb("#39424c"), 0.30)
+            self.skirt = k, shade(k, -0.34)
+        self.sleeve = v if outfit in ("denim", "cardigan", "check") else t
         self.sleeved = shade(self.sleeve, -0.32)
         if sick:
-            self.sleeve = lerp_c(self.sleeve, rgb("#4a5560"), 0.32)
-            self.sleeved = lerp_c(self.sleeved, rgb("#39424c"), 0.32)
+            self.sleeve = lerp_c(self.sleeve, rgb("#4a5560"), 0.32 * (1 - keep))
+            self.sleeved = lerp_c(self.sleeved, rgb("#39424c"), 0.32 * (1 - keep))
 
 
 # --------------------------------------------------------------------------
@@ -242,8 +307,11 @@ def rnd(v: float) -> int:
 # --------------------------------------------------------------------------
 # Drawing
 # --------------------------------------------------------------------------
-def draw_head(img: Img, c: Char, d: str, x: int, y: int, tilt: int) -> None:
+def draw_head(img: Img, c: Char, d: str, x: int, y: int, tilt: int, ill: bool = False) -> None:
     rows = c.head[d]
+    if ill:
+        rows = bowed(rows, 2)
+        y += 1
     x -= (len(rows[0]) - 16) // 2
     for j, row in enumerate(rows):
         off = 0
@@ -322,6 +390,9 @@ def arm_front(img: Img, c: Char, side: int, P: dict, sy: int, back: bool) -> Non
     if side == 1:
         col = lerp_c(col, cold, 0.45)
         sk = lerp_c(sk, skd, 0.4)
+    torn = c.torn and (side == 0) != back
+    if torn:
+        sl = 2
 
     def limb(ax, ay, rows, dx, w=3, split=sl, dark=False):
         a, b = (cold, shade(cold, -0.15)) if dark else (col, cold)
@@ -348,6 +419,8 @@ def arm_front(img: Img, c: Char, side: int, P: dict, sy: int, back: bool) -> Non
             low = 2 if (mode == "bang" and P["sw"] > 0) else 0
             img.rect(hx, sy, 3, 4, col)
             img.vl(hx + 2, sy, 4, cold)
+            if torn:
+                img.rect(hx, sy + 2, 3, 2, sk)
             img.rect(hx, sy + 4 + low, 3, 3, sk)
             img.hl(hx, sy + 6 + low, 3, skd)
     elif mode == "guard":
@@ -379,6 +452,13 @@ def arm_front(img: Img, c: Char, side: int, P: dict, sy: int, back: bool) -> Non
         limb(x, sy, 4, 0)
         if not back:
             img.rect((11 if side == 0 else 18) + k, sy + 4 - k, 3, 2, sk)
+    elif mode == "clutch" and side == 0 and not back:
+        limb(x, sy, 5, 0)                                 # one arm pressed across the stomach
+        img.rect(11, sy + 4, 6, 2, sk if torn else col)
+        img.rect(16, sy + 4, 2, 3, sk)
+        img.hl(11, sy + 6, 7, skd if torn else cold)
+    elif mode == "clutch":
+        limb(x, sy + 1, 9 if side else 6, 0)
     elif mode == "windup":
         img.rect(x - (1 if side == 0 else -1), sy - 3, 3, 6, col)
         img.rect(x - (1 if side == 0 else -1), sy - 6, 3, 3, sk)
@@ -403,6 +483,8 @@ def arm_side(img: Img, c: Char, near: bool, P: dict, sx: int, sy: int) -> None:
     col, cold = (c.sleeve, c.sleeved) if near else (c.sleeved, shade(c.sleeved, -0.18))
     sk, skd = (c.skin, c.skind) if near else (c.skind, shade(c.skind, -0.15))
     sl = c.outfit["sleeve"]
+    if c.torn and near:
+        sl = 2
 
     def fwd(y, length, x0=0, th=3, up=0.0):
         """Horizontal arm reaching forward."""
@@ -428,6 +510,11 @@ def arm_side(img: Img, c: Char, near: bool, P: dict, sx: int, sy: int) -> None:
             fwd(sy + 3 + rnd(P["sw"] * (1 if near else -1)), 7)
     elif mode == "hang":
         vlimb(img, sx + 1, sy + 1, 9 if near else 8, 2 + sw * 1.5, 3, col, cold, 0, sl, sk, skd)
+    elif mode == "clutch":
+        if near:
+            fwd(sy + 4, 7, 0)
+        else:
+            vlimb(img, sx + 1, sy + 1, 9, 3 + sw, 3, col, cold, 0, sl, sk, skd)
     elif mode == "push":
         fwd(sy + (1 if near else 0), 9, 1)
     elif mode == "reach":
@@ -471,6 +558,29 @@ def arm_side(img: Img, c: Char, near: bool, P: dict, sx: int, sy: int) -> None:
             fwd(sy + 1, 7, 0)
         else:
             vlimb(img, sx, sy, 7, 1, 3, col, cold, 0, sl, sk, skd)
+
+
+def skirt_front(img: Img, c: Char, P: dict, hip_y: int) -> None:
+    col, cold = c.skirt
+    sway = rnd((P["b"][0] - P["a"][0]) / 9.0)
+    n = max(2, BASE - 4 - hip_y)
+    img.rect(11, hip_y, 10, 1, col)
+    img.rect(10, hip_y + 1, 12, n - 1, col)
+    img.vl(21, hip_y + 1, n - 1, cold)
+    img.vl(20, hip_y + 1, n - 1, cold)
+    img.vl(14 + sway, hip_y + 2, n - 2, cold)
+    img.hl(10, hip_y + n - 1, 12, cold)
+
+
+def skirt_side(img: Img, c: Char, P: dict, hip_y: int) -> None:
+    col, cold = c.skirt
+    n = max(2, BASE - 4 - hip_y)
+    lo, hi = min(P["a"][0], P["b"][0], 0.0), max(P["a"][0], P["b"][0], 0.0)
+    for j in range(n):
+        t = (j + 1) / n
+        x0, x1 = rnd(13 - t + lo * 0.42 * t), rnd(19 + t + hi * 0.42 * t)
+        img.hl(x0, hip_y + j, x1 - x0, cold if j == n - 1 else col)
+        img.hl(x0, hip_y + j, 2, cold)
 
 
 def extras(img: Img, c: Char, d: str, x: int, y: int, front_layer: bool) -> None:
@@ -521,7 +631,18 @@ def extras(img: Img, c: Char, d: str, x: int, y: int, front_layer: bool) -> None
         img.put(bx + 1, y + 7, b)
 
 
+def struck(c: Char, anim: str) -> bool:
+    """Drawn by chars_acts. The sheets of 0.2 keep their own `down`, `windup` and `lunge`."""
+    if anim in ("knock", "cower", "peek", "fall", "rise", "feed"):
+        return True
+    return c.scene and anim in ("down", "windup", "lunge")
+
+
 def draw(c: Char, anim: str, d: str, i: int, n: int) -> Img:
+    if anim == "rise" and i == n - 1:
+        return draw(c, "idle", "r", 0, 6)                 # the head comes up last, and there it stands
+    if struck(c, anim):
+        return acts.draw(c, anim, d, i)
     if anim == "down":
         base = draw(c, "hurt" if not c.sick else "stagger", "r", 0, 2)
         out = Img(FW, FH)
@@ -532,21 +653,28 @@ def draw(c: Char, anim: str, d: str, i: int, n: int) -> Img:
         shift = 8 - i
         out.a[shift:shift + sub.shape[0], :sub.shape[1]] = sub[:FH - shift]
         return out
-    P = pose(anim, i, n, c.sick)
+    ill = c.ill and anim in ("idle", "walk")
+    P = pose(anim, i, n, c.sick or ill)
+    if ill:                                               # sways from the ankles, the head follows late
+        P["arms"] = "clutch"
+        if anim == "idle":
+            P.update(hx=[-1, 0, 2, 1][i], lean=[1, 2, 3, 2][i], bob=[0, 0, 1, 1][i], tilt=[0, 0, 1, 1][i])
     img = Img(FW, FH)
     crouch, bob, sit = P["crouch"], P["bob"], P.get("sit", False)
     drop = crouch + bob + (5 if sit else 0)
-    hip_y = 30 + drop
-    ty = 21 + drop
-    hd_y = 8 + drop + P["hy"]
+    tall = c.tall if not sit else 0
+    hip_y = 30 + drop - tall
+    ty = 21 + drop - tall
+    hd_y = 8 + drop + P["hy"] - tall
     lean = P["lean"]
     if d in "du":
         back = d == "u"
         if sit:
             if not back:
-                img.rect(12, hip_y - 1, 8, 3, c.p)
-                img.hl(12, hip_y + 1, 8, c.pd)
-                img.vl(15, hip_y - 1, 3, c.pd)
+                lap, lapd = c.skirt or (c.p, c.pd)
+                img.rect(12, hip_y - 1, 8, 3, lap)
+                img.hl(12, hip_y + 1, 8, lapd)
+                img.vl(15, hip_y - 1, 3, lapd)
                 img.rect(12, hip_y + 2, 3, 1, c.s)
                 img.rect(17, hip_y + 2, 3, 1, c.s)
         else:
@@ -557,12 +685,16 @@ def draw(c: Char, anim: str, d: str, i: int, n: int) -> Img:
         if back:
             arm_front(img, c, 0, P, yl + 1, True)
             arm_front(img, c, 1, P, yl + 1, True)
+            if c.skirt and not sit:
+                skirt_front(img, c, P, hip_y)
             draw_torso(img, c, d, 11, yl, 0)
             extras(img, c, d, 11, yl, True)
-            draw_head(img, c, d, 8 + (P["hx"] if c.sick else 0), hd_y + dip, P["tilt"])
+            draw_head(img, c, d, 8 + (P["hx"] if c.sick or ill else 0), hd_y + dip, P["tilt"], ill)
             if P["arms"] in ("raise",):
                 arm_front(img, c, 1, P, yl + 1, True)
         else:
+            if c.skirt and not sit:
+                skirt_front(img, c, P, hip_y)
             draw_torso(img, c, d, 11, yl, 0)
             if "skirt" in c.outfit and not sit:
                 img.rect(11, hip_y, 9, c.outfit["skirt"], c.okey["W"])
@@ -573,7 +705,7 @@ def draw(c: Char, anim: str, d: str, i: int, n: int) -> Img:
             if early:
                 arm_front(img, c, 0, P, yl + 1, False)
                 arm_front(img, c, 1, P, yl + 1, False)
-            draw_head(img, c, d, 8 + (P["hx"] if c.sick else 0), hd_y + dip, P["tilt"])
+            draw_head(img, c, d, 8 + (P["hx"] if c.sick or ill else 0), hd_y + dip, P["tilt"], ill)
             if not early:
                 arm_front(img, c, 0, P, yl + 1, False)
                 arm_front(img, c, 1, P, yl + 1, False)
@@ -581,11 +713,13 @@ def draw(c: Char, anim: str, d: str, i: int, n: int) -> Img:
         sx = 14 + rnd(lean * 0.8)
         arm_side(img, c, False, P, sx + 1, ty + 2)
         if sit:
-            img.rect(14, hip_y - 1, 8, 4, c.p)
-            img.hl(14, hip_y + 2, 8, c.pd)
+            img.rect(14, hip_y - 1, 8, 4, c.skirt[0] if c.skirt else c.p)
+            img.hl(14, hip_y + 2, 8, c.skirt[1] if c.skirt else c.pd)
             img.rect(19, hip_y + 2, 4, 1, c.s)
         else:
             legs_side(img, c, P, hip_y)
+            if c.skirt:
+                skirt_side(img, c, P, hip_y)
         draw_torso(img, c, d, 12, ty, lean)
         if "skirt" in c.outfit and not sit:
             img.rect(15, hip_y, 4, c.outfit["skirt"], c.okey["W"])
@@ -594,7 +728,10 @@ def draw(c: Char, anim: str, d: str, i: int, n: int) -> Img:
         early = P["arms"] in ("raise", "throw0")
         if early:
             arm_side(img, c, True, P, sx, ty + 2)
-        draw_head(img, c, d, 8 + lean + P["hx"], hd_y, P["tilt"])
+        if ill:
+            acts.head(img, c, c.head[d], 16 + lean + max(0, P["hx"]), hd_y + 14, 18 + 4 * lean)
+        else:
+            draw_head(img, c, d, 8 + lean + P["hx"], hd_y, P["tilt"])
         if not early:
             arm_side(img, c, True, P, sx, ty + 2)
     if c.sick:
@@ -612,11 +749,11 @@ def stain(img: Img, c: Char) -> None:
 
 
 def sheet(c: Char, anims: dict) -> Img:
-    rows = sum(1 if a == "down" else 3 for a in anims)
+    rows = sum(1 if a in acts.ONE_WAY else 3 for a in anims)
     out = Img(FW * 8, FH * rows)
     r = 0
     for a, n in anims.items():
-        for d in (["r"] if a == "down" else DIRS):
+        for d in (["r"] if a in acts.ONE_WAY else DIRS):
             for i in range(n):
                 f = draw(c, a, d, i, n)
                 out.a[r * FH:(r + 1) * FH, i * FW:(i + 1) * FW] = f.a
@@ -650,6 +787,33 @@ CROWD = {
 }
 SICK_SKIN = ["#a3b1a1", "#74857f"]
 
+# People with a name in the scenes (docs/CONTRACT.md 7.6). Every one also exists as an infected, sick_<name>.
+ROLES = {
+    "guard": dict(head="guard", outfit="guard", hair="#b9b3ae", top="#9cc6dc", pants="#2f3550", shoes="#2b2433",
+                  skin=["#dca27c", "#ad7056"], top2="#2f4168", accents={"A": "#2f4168", "B": "#5f7fa8", "K": "#1f2030", "Y": "#f0c04c"}),
+    "girl": dict(head="girl", outfit="cardigan", hair="#5b3a38", top="#f1ead6", pants="#eecbb4", shoes="#8a4a3a", ill=True,
+                 skin=["#fbe3d0", "#dba78f"], top2="#efbb42", skirt="#56658f", accents={"R": "#d8423e", "r": "#8c2536"}),
+    "zhe": dict(head="zhe", outfit="check", hair="#332d36", top="#f1ead6", pants="#6b5a4c", shoes="#3a3144",
+                skin=["#eebc96", "#c6846a"], top2="#6d9a80", accents={"B": "#221d2c", "W": "#dcefea", "N": "#7fc4d8"}),
+    "stu_a": dict(head="pixie", outfit="club", hair="#3f2c34", top="#94324a", pants="#3d4866", shoes="#e8ddc7",
+                  skin=["#f3c29c", "#cf8f6d"], accents={"A": "#f6c84a"}),
+    "stu_b": dict(head="part", outfit="print", hair="#2b2736", top="#efe7d5", pants="#3f5a86", shoes="#c94c4c", tall=2,
+                  skin=["#eab38b", "#c17d5e"], accents={"B": "#5f7387", "W": "#e6f3f2", "N": "#5287ad"}),
+    "stu_c": dict(head="braid", outfit="hood", hair="#4a3230", top="#a29eaa", pants="#322f45", shoes="#e8ddc7",
+                  skin=["#ffdcbc", "#dfa07e"], accents={"A": "#2f9a8f"}),
+}
+
+
+def role_char(name: str, sick: bool) -> Char:
+    q = dict(ROLES[name], scene=True)
+    if sick:
+        acc = dict(q["accents"], eye="#eaf6d8")
+        q.update(skin=SICK_SKIN, sick=True, ill=False, keep=0.45, accents=acc,
+                 hair="#%02x%02x%02x" % lerp_c(rgb(q["hair"]), rgb("#39424c"), 0.30))
+        if name == "girl":
+            q.update(head="girl_sick", torn=True, pants="#a3b1a1")
+    return Char(**q)
+
 
 def crowd_char(spec, sick: bool) -> Char:
     h, o, hair, top, pants, shoes, skin, acc = spec
@@ -657,14 +821,14 @@ def crowd_char(spec, sick: bool) -> Char:
     if sick:
         acc["eye"] = "#eaf6d8"
         hair = "#%02x%02x%02x" % lerp_c(rgb(hair), rgb("#39424c"), 0.35)
-    return Char(h, o, hair, top, pants, shoes, skin=SICK_SKIN if sick else skin, accents=acc, sick=sick)
+    return Char(h, o, hair, top, pants, shoes, skin=SICK_SKIN if sick else skin, accents=acc, sick=sick, scene=not sick)
 
 
 def layout(anims: dict) -> dict:
     out, r = {}, 0
     for a, n in anims.items():
-        out[a] = {"row": r, "n": n, "dirs": 1 if a == "down" else 3}
-        r += 1 if a == "down" else 3
+        out[a] = {"row": r, "n": n, "dirs": 1 if a in acts.ONE_WAY else 3}
+        r += out[a]["dirs"]
     return out
 
 
@@ -674,12 +838,52 @@ def build() -> None:
     for name, spec in CROWD.items():
         sheet(crowd_char(spec, False), CROWD_ANIMS).save(f"crowd_{name}.png")
         sheet(crowd_char(spec, True), SICK_ANIMS).save(f"sick_{name}.png")
+    for name in ROLES:
+        sheet(role_char(name, False), CROWD_ANIMS).save(f"crowd_{name}.png")
+        sheet(role_char(name, True), SICK_ANIMS).save(f"sick_{name}.png")
     write_json("anims.json", {"fw": FW, "fh": FH, "base": BASE, "human": layout(HUMAN_ANIMS),
                               "crowd": layout(CROWD_ANIMS), "sick": layout(SICK_ANIMS)})
 
 
+def strips(out_dir: str, name: str, kind: str, picks, per_row: int = 26) -> None:
+    """Every frame of the picked animations side by side, read back from the sheet the game loads."""
+    from PIL import Image
+    from px import ART, from_pil
+    src = from_pil(Image.open(os.path.join(ART, f"{name}.png")))
+    table = layout(CROWD_ANIMS if kind == "crowd" else SICK_ANIMS)
+    at, x, y = [], 0, 0
+    for a in picks:
+        for d in range(table[a]["dirs"]):
+            n = table[a]["n"]
+            if x + n > per_row:
+                x, y = 0, y + 1
+            at.append((x, y, n, table[a]["row"] + d))
+            x += n
+    out = Img(per_row * FW, (y + 1) * (FH + 2), (128, 138, 124))
+    for x, y, n, row in at:
+        out.rect(x * FW, y * (FH + 2) + BASE, n * FW - 2, 1, (112, 122, 110))      # the ground they stand on
+        out.rect((x + n) * FW - 2, y * (FH + 2), 2, FH, (96, 106, 96))
+        out.blit(src.crop(0, row * FH, n * FW, FH), x * FW, y * (FH + 2))
+    preview(out, os.path.join(out_dir, f"strip_{name}.png"), 3)
+
+
 def review(out_dir: str) -> None:
     """Contact sheets at game scale multiples for human inspection."""
+    for name in CROWD:
+        strips(out_dir, f"crowd_{name}", "crowd", acts.CROWD_ACTS)
+        strips(out_dir, f"sick_{name}", "sick", acts.SICK_ACTS)
+    for name in ROLES:
+        strips(out_dir, f"crowd_{name}", "crowd", CROWD_ANIMS)
+        strips(out_dir, f"sick_{name}", "sick", SICK_ANIMS)
+    w = Img(FW * 9, FH * len(ROLES))
+    for k, name in enumerate(ROLES):
+        for i in range(9):
+            who = role_char(name, i % 3 == 2)
+            w.blit(draw(who, "idle", DIRS[i // 3], 0, 4), i * FW, k * FH)
+            if i % 3 == 1:
+                w.a[k * FH:(k + 1) * FH, i * FW:(i + 1) * FW] = 0
+                w.blit(draw(who, "walk", DIRS[i // 3], 1, 8), i * FW, k * FH)
+    preview(w, os.path.join(out_dir, "sheet_people.png"), 3)
     picks = [("idle", 0), ("walk", 0), ("walk", 2), ("run", 1), ("sneak", 1), ("push", 1), ("shove", 2), ("raise", 1)]
     w = Img(FW * len(picks), FH * 3 * len(CAST))
     for k, c in enumerate(CAST.values()):
