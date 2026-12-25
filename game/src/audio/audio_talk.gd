@@ -3,7 +3,8 @@ extends Node
 ## Voices without words: short syllables in time with the subtitle, one voice per person.
 
 const REST := {"，": 0.13, "、": 0.10, "。": 0.21, "？": 0.21, "！": 0.19, "…": 0.24}
-const PACE := {"cen": 0.057, "you": 0.062, "man": 0.053, "player": 0.058, "pa": 0.088}      ## seconds per character
+const PACE := {"cen": 0.057, "you": 0.062, "man": 0.053, "player": 0.058, "pa": 0.088,
+	"guard": 0.075, "girl": 0.066, "zhe": 0.050, "stu_a": 0.052, "stu_b": 0.055, "stu_c": 0.060, "voice": 0.066}      ## seconds per character
 const LONGEST := 2.7
 
 var busy := 0.0                ## seconds of speech left, for ducking the song
@@ -36,6 +37,15 @@ func say(who: String, key: String, radio: bool) -> void:
 	t = _line(who, Lines.say(key), t, radio)
 	if radio:
 		_add(t + 0.08, who, "radio_out", 1.0, 0.0, true)
+
+
+func murmur(who: String, voice: String, text: String, pitch := 1.0) -> void:
+	## Somebody in the crowd, heard from where they stand: a few syllables in a borrowed voice.
+	_drop(who)
+	var t := 0.05
+	for i in clampi(text.length() / 2, 2, 6):
+		_add(t, who, "talk_" + voice, pitch * (1.05 - 0.02 * i), -5.0, false)
+		t += PACE.get(voice, 0.056) * 2.0
 
 
 func announce(key: String) -> void:

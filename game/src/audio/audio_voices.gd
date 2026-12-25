@@ -6,7 +6,9 @@ extends Node
 const NEAR := 10               ## the player's own body, hands and menus: no direction, no delay
 const FAR := 22                ## things with a place in the world
 const REACH := 1000.0          ## distance in the panning room that means "all the way left"
-const BUS := ["World", "Wall", "Far"]
+const BUS := ["Room", "Wall", "Far"]
+## Made with their room, their distance or their stairwell in them: no second echo, no second filter.
+const MADE := {"odd_1": 1, "odd_2": 1, "odd_3": 1, "odd_far": 1, "drip": 1, "phone_tile": 1, "stairs": 1, "scene_dark": 1, "step_bathroom": 1, "soft_bathroom": 1}
 ## name -> [least seconds between two, most at once, rank]. Rank decides who gives way.
 const RULE := {
 	"growl": [0.45, 2, 8], "lunge": [0.12, 2, 8], "windup": [0.12, 2, 8], "hurt": [0.2, 1, 9], "down": [1.0, 1, 9],
@@ -18,6 +20,19 @@ const RULE := {
 	"swing": [0.1, 2, 6], "swing_heavy": [0.1, 2, 6], "club": [0.06, 2, 8], "club_metal": [0.06, 2, 8], "drop_body": [0.12, 2, 7], "snap": [0.12, 2, 7],
 	"gate_fall": [1.0, 1, 9], "mate_down": [0.4, 2, 9], "ring": [0.03, 4, 7], "hammer": [0.12, 2, 5], "craft": [0.3, 1, 4], "wear": [0.15, 2, 4],
 	"level": [0.6, 1, 6], "stomach": [1.0, 1, 4], "munch": [0.4, 1, 4], "made": [0.2, 1, 5],
+	# people
+	"scream_short_f": [0.35, 2, 9], "scream_short_m": [0.35, 2, 9], "scream_long_f": [0.6, 2, 9], "scream_long_m": [0.6, 2, 9], "scream_cut_f": [0.3, 2, 9], "scream_cut_m": [0.3, 2, 9],
+	"wail_f": [1.2, 1, 7], "wail_m": [1.2, 1, 7], "sob_f": [1.2, 1, 6], "sob_m": [1.2, 1, 6], "startled_f": [0.25, 2, 6], "startled_m": [0.25, 2, 6],
+	"pant_f": [0.7, 2, 3], "pant_m": [0.7, 2, 3], "held_f": [0.8, 1, 7], "held_m": [0.8, 1, 7], "shout_f": [0.22, 3, 6], "shout_m": [0.22, 3, 6],
+	"ask_f": [0.4, 2, 4], "ask_m": [0.4, 2, 4], "plead_f": [0.8, 1, 7], "plead_m": [0.8, 1, 7],
+	# how it begins
+	"odd_1": [1.0, 1, 9], "odd_2": [1.0, 1, 9], "odd_3": [1.0, 1, 9], "odd_far": [1.0, 1, 9], "gate_open": [0.5, 1, 8], "gate_down": [0.5, 1, 9], "bitten": [0.15, 2, 8],
+	"turned_one": [0.8, 2, 8], "knock_wood": [0.3, 1, 8], "knock_metal": [0.3, 1, 8], "knock_bars": [0.3, 1, 8], "knock_sick_wood": [0.3, 2, 8], "knock_sick_metal": [0.3, 2, 8],
+	"let_in": [0.4, 1, 8], "let_in_metal": [0.4, 1, 8], "drip": [0.12, 2, 5], "phone_tile": [1.0, 1, 8], "lab_off": [0.5, 1, 8], "genny_off": [0.5, 1, 8], "relay": [0.3, 1, 3], "scene_dark": [1.0, 1, 9],
+	# hands
+	"lock_start": [0.2, 1, 6], "lock_set": [0.05, 2, 7], "lock_miss": [0.1, 1, 7], "lock_open": [0.2, 1, 7], "lock_stop": [0.2, 1, 5], "pick_break": [0.1, 1, 7],
+	"locker": [0.2, 1, 6], "cupboard": [0.2, 1, 6], "stash": [0.2, 1, 6], "stairs": [0.8, 2, 6], "look_on": [0.2, 1, 5], "look_off": [0.2, 1, 5],
+	"talk_blip": [0.035, 2, 5], "talk_next": [0.05, 1, 6], "talk_choice": [0.1, 1, 6],
 	"breath_in": [0.3, 1, 3], "breath_out": [0.3, 1, 3], "knock": [0.4, 2, 6], "crate": [0.12, 2, 4], "radio_in": [0.1, 1, 6], "radio_out": [0.1, 1, 6],
 }
 const PLAIN := [0.045, 3, 4]
@@ -99,14 +114,14 @@ func spot() -> AudioStreamPlayer2D:
 # --------------------------------------------------------------------------
 # One-shots
 # --------------------------------------------------------------------------
-func play(sound: String, gain := 0.0, pitch := 1.0, bus := "World") -> Voice:
+func play(sound: String, gain := 0.0, pitch := 1.0, bus := "Room") -> Voice:
 	## At once and in the middle of the head: what the player does with their own hands.
 	var v := _claim(_near, sound)
 	if v == null:
 		return null
 	var p := v.p as AudioStreamPlayer
 	p.stream = _bank.any(sound)
-	p.bus = bus
+	p.bus = "World" if MADE.has(sound) and bus == "Room" else bus
 	v.level = _bank.gain(sound) + gain
 	p.volume_db = v.level
 	p.pitch_scale = pitch * _bank.wobble(sound)
@@ -123,7 +138,7 @@ func place(sound: String, side: float, share: float, dull := 0, gain := 0.0, pit
 		return null
 	var p := v.p as AudioStreamPlayer2D
 	p.stream = _bank.any(sound)
-	p.bus = bus if bus != "" else BUS[dull]
+	p.bus = bus if bus != "" else ("World" if dull == 0 and MADE.has(sound) else BUS[dull])
 	p.position = Vector2(side * REACH, 0)
 	v.level = _bank.gain(sound) + gain + AudioEar.db(share) + even(side)
 	p.volume_db = v.level
@@ -143,7 +158,8 @@ func _claim(list: Array[Voice], sound: String) -> Voice:
 		_bank.any(sound)            # notes it as missing
 		return null
 	var rule: Array = RULE.get(sound, PLAIN)
-	if now < int(_next.get(sound, 0)) or (thin and now < _any and rule[2] < 7):
+	var turn := sound if list == _far else "own " + sound          # somebody else's step never swallows the player's
+	if now < int(_next.get(turn, 0)) or (thin and now < _any and rule[2] < 7):
 		refused += 1
 		return null
 	var free: Voice = null
@@ -169,7 +185,7 @@ func _claim(list: Array[Voice], sound: String) -> Voice:
 			refused += 1
 			return null
 		pick = worst
-	_next[sound] = now + int(rule[0] * 1000.0 * (4.0 if thin else 1.0))
+	_next[turn] = now + int(rule[0] * 1000.0 * (4.0 if thin else 1.0))
 	_any = now + 350
 	started += 1
 	seen[sound] = seen.get(sound, 0) + 1

@@ -6,7 +6,8 @@ extends Node
 ## What the player does is heard at once and up close. What others do is heard when the
 ## simulation's own wave reaches the player (`heard`), as loud as that wave still is, so the
 ## ear and the infected agree about what carries. The few things without a wave are judged by
-## the straight line between them and the player.
+## the straight line between them and the ear, see AudioEar. While the picture shows a scene
+## somewhere else the ear is there, and nothing at home is heard by its wave.
 
 ## Kinds that are meant to stay silent, and why.
 const SILENT := {
@@ -16,18 +17,25 @@ const SILENT := {
 	"found": "each thing that is taken out makes its own", "xp": "a number", "ring": "the clock is a loop, see _clocks",
 	"swing_miss": "the air was heard already", "sick_down": "its wave is played when the weight arrives",
 	"mate_silent": "nobody announces it, that the radio stays quiet is all there is",
+	"dialog": "the box itself is heard, letter by letter, see AudioPages", "caption": "a line of print", "cut_move": "the ear goes along, see AudioPlaces.moved",
 }
 ## How far an ear follows a noise that hardly reaches the infected, tiles.
 const REACH := {"step": 6.5, "scratch": 6.5, "door": 7.0, "shove": 9.0, "growl": 13.0, "put": 4.0, "bump": 8.0, "crash": 24.0, "bang": 12.0, "fall": 10.0}
 const FLOOR := {"t": "tile", "k": "tile", "n": "tile", "p": "tile", "d": "tile", "y": "tile", "c": "conc", "b": "conc", "e": "conc", "s": "conc",
-	"r": "track", "g": "grass", "w": "wood"}
+	"r": "track", "g": "grass", "w": "wood",
+	"a": "conc", "i": "conc", "q": "wet", "h": "court", "j": "rubber", "o": "carpet", "l": "carpet", "u": "bathroom", "f": "vinyl"}
 const WORK := {"unlatch": "grab", "unlock": "unlock", "clinic_plug": "wires", "eat": "eat_hot", "cold": "eat_cold", "sleep": "blanket",
 	"breakfast": "eat_bread", "bandage": "bandage", "heal": "bandage", "supplies": "rummage", "board": "cloth", "bread": "cloth"}
 ## Work that sounds for as long as it lasts: [sound, seconds until it is asked for again].
 const TOIL := {"pry": ["craft", 1.38], "search": ["rummage", 0.95], "make": ["craft", 1.38], "nail": ["hammer", 0.44], "heal": ["bandage", 1.2], "bandage": ["bandage", 1.2], "revive": ["bandage", 1.2]}
-const TAKE := {"can": "can_pick", "ring": "can_pick", "kit": "cloth", "crate": "crate", "cloth": "cloth", "bandage": "cloth", "sleeve": "cloth", "pad": "cloth", "pack": "cloth"}
-const PUT := {"can": "can_pick", "ring": "can_pick", "kit": "cloth", "crate": "crate", "cloth": "cloth", "bandage": "cloth", "sleeve": "cloth", "pad": "cloth", "pack": "cloth"}
+const TAKE := {"can": "can_pick", "ring": "can_pick", "kit": "cloth", "crate": "crate", "cloth": "cloth", "bandage": "cloth", "sleeve": "cloth", "pad": "cloth", "pack": "cloth", "pick": "can_pick", "plate": "can_pick"}
+const PUT := {"can": "can_pick", "ring": "can_pick", "kit": "cloth", "crate": "crate", "cloth": "cloth", "bandage": "cloth", "sleeve": "cloth", "pad": "cloth", "pack": "cloth", "pick": "can_pick", "plate": "can_pick"}
 const CLUB := {"bat": "club_metal"}
+## Voices of people without a voice of their own. Named ones first, the rest by the look they were drawn with.
+const SEX := {"girl": "f", "stu_a": "f", "stu_c": "f", "guard": "m", "zhe": "m", "stu_b": "m"}
+const WOMEN := [1, 2, 5]
+## Things in a scene are framed by the picture; they are never as faint as the same distance would make them elsewhere.
+const STAGED := 0.62
 
 var voices: AudioVoices
 var song: AudioSong
@@ -59,6 +67,13 @@ var _tread := {}
 var _phone := 14.0
 var _cook := {"lost": 99.0, "t": 99.0}
 var _line := {}                ## thing -> [seconds left, Vector2 loss]
+var _cried := {}               ## who -> msec of the last scream, so that the words over their head do not scream again
+var _burst := {}               ## door -> msec, when its crash has been heard already
+var _lit := false              ## the laboratory still had current a frame ago
+var _relay := 5.0
+var _yell := 1.0
+var _pant := {}                ## who -> seconds until the next breath is heard
+var _cut := ""                 ## the scene that is on
 
 
 func _init() -> void:
@@ -76,7 +91,8 @@ func _init() -> void:
 
 func _ready() -> void:
 	AudioBank.shared().warm()
-	Settings.changed.connect(AudioBuses.volumes)
+	if not Settings.changed.is_connected(AudioBuses.volumes):          # one mixer, however many directors
+		Settings.changed.connect(AudioBuses.volumes)
 	AudioBuses.volumes()
 
 
@@ -94,12 +110,13 @@ func _exit_tree() -> void:
 # --------------------------------------------------------------------------
 func bind(w: World) -> void:
 	world = w
+	AudioEar.stand(w)
 	voices.hush(0.06)
 	song.reset()
 	talk.reset()
 	places.reset(w)
 	_soon.clear()
-	for d: Dictionary in [_steps, _bangs, _swings, _spots, _moan, _tread, _speed, _line]:
+	for d: Dictionary in [_steps, _bangs, _swings, _spots, _moan, _tread, _speed, _line, _cried, _burst, _pant]:
 		d.clear()
 	_clock.clear()
 	_busy = null
@@ -111,6 +128,9 @@ func bind(w: World) -> void:
 	_breath = 0.0
 	_phone = 14.0
 	_cook = {"lost": 99.0, "t": 99.0}
+	_lit = w.is_set("lit_ee2")
+	_yell = 1.0
+	_cut = w.flags.cut.id if w.flags.has("cut") else ""
 
 
 func menu(open: bool) -> void:
@@ -121,6 +141,8 @@ func menu(open: bool) -> void:
 
 
 func consume(events: Array[Dictionary], w: World) -> void:
+	AudioEar.stand(w)
+	places.turn(w)
 	for e in events:
 		counts[e.e] = counts.get(e.e, 0) + 1
 		_event(e, w)
@@ -128,6 +150,7 @@ func consume(events: Array[Dictionary], w: World) -> void:
 
 func frame(w: World, _view: Node, dt: float) -> void:
 	AudioClock.watch()
+	AudioEar.stand(w)
 	_time(w, dt)
 	var frozen := _still > 0.12
 	var fast := w.is_set("resting")
@@ -147,6 +170,8 @@ func frame(w: World, _view: Node, dt: float) -> void:
 		_breathe(w, dt)
 		_infected(w, dt)
 		_waiting(w, dt)
+		_running(w, dt)
+		_laboratory(w, dt)
 	voices.step(dt)
 	_push(w, dt)
 
@@ -219,9 +244,37 @@ func beside(w: World, sound: String, at: Vector2, gain := 0.0, pitch := 1.0) -> 
 
 func away(w: World, sound: String, at: Vector2, reach: float, gain := 0.0, pitch := 1.0, least := 0.0) -> AudioVoices.Voice:
 	## Something with a place but no wave of its own.
-	var line := AudioEar.line(w, at)
+	var line := AudioEar.line(w, at, reach)
 	var part := maxf(least, AudioEar.share(line.x, reach))
 	return voices.place(sound, AudioEar.side(w, at), part, AudioEar.dull(line.y, part), gain, pitch)
+
+
+func shown(w: World, sound: String, at: Vector2, reach: float, gain := 0.0, pitch := 1.0) -> AudioVoices.Voice:
+	## The same for what a scene is about: whatever happens in the picture is close.
+	return away(w, sound, at, reach, gain, pitch, STAGED if _cut != "" and at.distance_to(AudioEar.at) < 330.0 else 0.0)
+
+
+func jump(w: World) -> void:
+	## The picture is somewhere else from one frame to the next.
+	voices.hush(0.22)
+	places.moved()
+	song.moved()
+	_line.clear()
+	_cut = w.flags.cut.id if w.flags.has("cut") else ""
+
+
+static func voice_of(w: World, who: String) -> String:
+	var q := w.passer(who)
+	if q != null and SEX.has(q.role):
+		return SEX[q.role]
+	if q != null:
+		return "f" if q.look % 6 in WOMEN else "m"
+	return SEX.get(who, "f" if who.hash() % 2 == 0 else "m")
+
+
+static func height_of(who: String) -> float:
+	## Everybody screams at their own pitch, and always at the same one.
+	return 0.93 + 0.14 * ((who.hash() >> 3) & 255) / 255.0
 
 
 static func _cell(p: Vector2) -> Vector2i:
@@ -253,10 +306,10 @@ func _heard(e: Dictionary, w: World) -> void:
 			return             # wheels are a loop, see _rolling
 	if src == "player":
 		return                 # played when it happened
-	var d := w.player.pos.distance_to(e.pos) / 16.0
+	var d := AudioEar.at.distance_to(AudioEar.seems(w, e.pos)) / 16.0
 	var line := AudioEar.line(w, e.pos)
 	var reach := maxf(e.loud, REACH.get(e.kind, 0.0))
-	var lost: float = e.loud - e.level if e.level > 0.0 else line.x
+	var lost: float = e.loud - e.level if e.level > 0.0 and not AudioEar.elsewhere else line.x
 	var part := AudioEar.share(lost, reach)
 	var walls := minf(line.y, maxf(0.0, lost - d))
 	var gain := 0.0
@@ -276,8 +329,8 @@ func _heard(e: Dictionary, w: World) -> void:
 			_blow(e, w, part, walls)
 			return
 		"crash":
-			if src == "gate":
-				return             # has a sound of its own, heard at once and everywhere
+			if src in ["gate", "main_gate"] or Time.get_ticks_msec() - int(_burst.get(src, -9999)) < 4000:
+				return             # has a sound of its own, heard at once and everywhere; or was seen to give way
 			sound = "break_down"
 		"fall":
 			_later(0.16, func() -> void: voices.place("drop_body", AudioEar.side(w, e.pos), part, AudioEar.dull(walls, part)))
@@ -336,6 +389,8 @@ func _swing(q: Dictionary, side: float, part: float, dull: int) -> void:
 # --------------------------------------------------------------------------
 func _event(e: Dictionary, w: World) -> void:
 	var at: Vector2 = e.get("pos", w.player.pos)
+	if _begins(e, w, at):
+		return
 	match e.e:
 		"heard":
 			_heard(e, w)
@@ -444,7 +499,8 @@ func _event(e: Dictionary, w: World) -> void:
 			elif e.get("where", "") == "strip":
 				_later(0.3, func() -> void: own("lamp_on"))
 		"lamp_on", "lamp_off", "lamp_out":
-			away(w, e.e, at, 11.0)
+			if _cut != "lab_lit":      # there it is the current for the whole room, see _laboratory
+				away(w, e.e, at, 11.0)
 		"cook":
 			own("cook_on")
 		"meal_ready":
@@ -454,6 +510,8 @@ func _event(e: Dictionary, w: World) -> void:
 		# --- doors ---
 		"door":
 			_swings[_cell(at)] = e
+			if e.get("who", "") == "scene":     # nobody at home hears it, so it has no wave
+				_let_in(e, w, at)
 		"door_shut":
 			_shut(e, w, at)
 		"door_blocked":
@@ -482,6 +540,9 @@ func _event(e: Dictionary, w: World) -> void:
 				var line := AudioEar.line(w, at)
 				var part := maxf(0.62, AudioEar.share(line.x, 70.0))
 				voices.place("gate_fall", AudioEar.side(w, at), part, mini(1, AudioEar.dull(line.y, part)))
+			elif AudioEar.elsewhere:              # the wave would be measured at home
+				_burst[e.get("id", "")] = Time.get_ticks_msec()
+				shown(w, "break_down", at, 24.0)
 		# --- hands ---
 		"work":
 			var toil := _toil_of(w, e.get("kind", ""))
@@ -490,7 +551,11 @@ func _event(e: Dictionary, w: World) -> void:
 			if e.get("kind", "") == "board":
 				_later(0.42, func() -> void: own("rattle", -4.0))
 		"rummage":
-			beside(w, "let_go", at, -5.0, 1.2)       # the door of it; the rest is work
+			var made := _furniture(w, at)            # the door of it; the rest is work
+			if made == "":
+				beside(w, "let_go", at, -5.0, 1.2)
+			else:
+				beside(w, made, at)
 		"made":
 			own("made")
 		"make_no", "heal_no":
@@ -620,6 +685,160 @@ func _event(e: Dictionary, w: World) -> void:
 				unknown[e.e] = unknown.get(e.e, 0) + 1
 
 
+# --------------------------------------------------------------------------
+# How it begins, and the days after it
+# --------------------------------------------------------------------------
+func _begins(e: Dictionary, w: World, at: Vector2) -> bool:
+	## The events of version 0.3, contract 7.4. True when it was one of them.
+	match e.e:
+		"odd":
+			var n := clampi(int(e.get("n", 1)), 1, 3)
+			places.worry(n)
+			# it has its distance in it already; walls take the rest
+			var far := AudioEar.at.distance_to(AudioEar.seems(w, at)) / 16.0
+			var part := clampf(1.0 - (far - 12.0) / 260.0, 0.72, 1.0)
+			voices.place("odd_%d" % n, AudioEar.side(w, at), part, 0 if places.sky > 0.45 else 1)
+		"odd_far":
+			voices.place("odd_far", -0.55, 1.0)
+		"scream":
+			_scream(w, e.get("who", ""), e.get("how", "short"), at)
+		"mutter":
+			_mutter(w, e, at)
+		"bitten":
+			shown(w, "bitten", at, 20.0)
+			_later(0.30, func() -> void: shown(w, "cloth", at, 9.0, 3.0))
+		"turned_one":
+			shown(w, "turned_one", at, 17.0)
+		"panic":
+			_later(0.5, func() -> void: away(w, "scream_long_f", at, 70.0, 0.0, 1.03, 0.30))
+			_later(1.5, func() -> void: away(w, "shout_m", at, 60.0, 0.0, 0.97, 0.25))
+			_later(2.3, func() -> void: away(w, "scream_short_f", at + Vector2(-90, 30), 60.0, 0.0, 0.95, 0.25))
+		"bell":
+			places.ring(at)
+		"knocking":
+			_knocking(e, w, at)
+		"phone":
+			shown(w, "phone_tile", at, 24.0)
+		"drip":
+			shown(w, "drip", at + Vector2(26, 0), 14.0)
+			_later(0.9, func() -> void: shown(w, "drip", at + Vector2(-50, 10), 14.0, -4.0))
+		"gate_down":
+			shown(w, "gate_down", at, 40.0)
+		"scene_dark":
+			voices.play("scene_dark")
+		"cut_start":
+			jump(w)
+			_cut = e.get("id", _cut)
+			places.cue("cue_cut")
+		"cut_move":
+			if e.get("how", "cut") == "cut":
+				jump(w)
+		"cut_end":
+			jump(w)
+		"look_on", "look_off":
+			jump(w)
+			voices.play(e.e)
+		"stairs":
+			if e.get("who", "") == "player":
+				jump(w)
+				own("stairs")
+			else:
+				away(w, "stairs", at, 10.0, -5.0)
+		"stairs_no":
+			own("cart_bump", -9.0)
+		"lock_start", "lock_open", "lock_stop":
+			own(e.e)
+		"lock_set":                # each pin sits a little higher than the one before
+			own("lock_set", 0.0, 0.97 + 0.035 * int(e.get("n", 1)))
+		"lock_miss":
+			own("lock_miss")
+			if e.get("broke", false):
+				_later(0.03, func() -> void: own("pick_break"))
+		"stash":
+			own("stash")
+		"stash_no":
+			own("dull")
+		"plan_done":
+			own("pen", 4.0)
+		"day_start":
+			places.cue("cue_day")
+		"dusk":
+			places.cue("cue_dusk")
+		"nightfall":
+			places.cue("cue_nightfall")
+		"wave":
+			places.cue("cue_wave")
+			for k: Array in [[0.4, -60.0, 0.92], [1.3, 40.0, 1.0], [2.1, -10.0, 0.86]]:
+				_later(k[0], func() -> void: away(w, "sick_alert", at + Vector2(k[1], 0), 46.0, 0.0, k[2], 0.16))
+		"wave_over":
+			own("breath_out", 4.0, 0.92)
+		_:
+			return false
+	return true
+
+
+func _scream(w: World, who: String, how: String, at: Vector2) -> void:
+	_cried[who] = Time.get_ticks_msec()
+	var kind: String = how if how in ["short", "long", "cut"] else "short"
+	shown(w, "scream_%s_%s" % [kind, voice_of(w, who)], at, 42.0, 0.0, height_of(who))
+
+
+func _mutter(w: World, e: Dictionary, at: Vector2) -> void:
+	## Words over somebody's head. What is heard is the breath and the throat behind them.
+	var who: String = e.get("who", "")
+	var key: String = e.get("key", "")
+	var tone: String = e.get("tone", "mutter")
+	var sex := voice_of(w, who)
+	var high := height_of(who)
+	if tone == "scream" or key.begins_with("scream"):
+		if Time.get_ticks_msec() - int(_cried.get(who, -9999)) > 1200:
+			_scream(w, who, "short", at)
+	elif key.begins_with("breath"):
+		shown(w, "held_" + sex, at, 9.0, 0.0, high)
+	elif key.begins_with("phone") or key.begins_with("dark"):
+		shown(w, "plead_" + sex, at, 11.0, 0.0, high)
+	elif tone == "wail" or key.begins_with("wail"):
+		shown(w, "wail_" + sex, at, 26.0, 0.0, high)
+		_later(1.5, func() -> void: shown(w, "sob_" + sex, at, 18.0, 0.0, high))
+	elif key.begins_with("run"):
+		shown(w, "shout_" + sex, at, 32.0, 0.0, high)
+	elif key.begins_with("chat"):
+		talk.murmur(who, "stu_a" if sex == "f" else "stu_b", Lines.mutter(key), high)
+	else:
+		shown(w, "ask_" + sex, at, 14.0, 0.0, high)
+
+
+func _knocking(e: Dictionary, w: World, at: Vector2) -> void:
+	var d: Door = w.doors.get(e.get("id", ""))
+	var made := d._kind if d != null else "slide"
+	var iron := made in ["metal", "shutter", "gate"]
+	if e.get("kind", "person") == "person":
+		shown(w, "knock_bars" if made == "gate" else ("knock_metal" if iron else "knock_wood"), at, 20.0)
+	else:
+		shown(w, "knock_sick_metal" if iron else "knock_sick_wood", at, 26.0)
+
+
+func _let_in(e: Dictionary, w: World, at: Vector2) -> void:
+	## Somebody opens from the inside, slowly, because they have been asked to.
+	var d: Door = w.doors.get(e.get("id", ""))
+	var made := d._kind if d != null else "slide"
+	if not e.get("open", true):
+		shown(w, "metal_shut" if made in ["metal", "gate"] else "shut_soft", at, 9.0, -10.0 if made in ["metal", "gate"] else 0.0)
+	elif made == "gate":
+		shown(w, "gate_open", at, 30.0)
+	else:
+		shown(w, "let_in_metal" if made in ["metal", "shutter"] else "let_in", at, 16.0)
+
+
+static func _furniture(w: World, at: Vector2) -> String:
+	## Lockers and cupboards of the big campus are sheet metal. The old quad has desks and wooden shelves.
+	var spots: Dictionary = w.campus.data.get("spots", {})
+	for id: String in spots:
+		if absf(spots[id].x - at.x) < 2.0 and absf(spots[id].y - at.y) < 2.0:
+			return "locker" if spots[id].kind == "locker" else "cupboard"
+	return ""
+
+
 func _wheel(e: Dictionary, w: World, at: Vector2) -> void:
 	## The loop carries the rolling; this is the loose bolt.
 	var cart: bool = e.get("kind", "") == "cart"
@@ -671,12 +890,12 @@ func _roll(e: Dictionary, w: World, at: Vector2) -> void:
 # Things that go on
 # --------------------------------------------------------------------------
 func _loss(w: World, key: String, at: Vector2, dt: float) -> Vector2:
-	## The straight line, remembered for a tenth of a second.
+	## The straight line, remembered for a tenth of a second. Nothing that is asked for this way reaches 40 tiles.
 	var q: Array = _line.get(key, [0.0, Vector2.ZERO])
 	q[0] -= dt
 	if q[0] <= 0.0:
 		q[0] = 0.1
-		q[1] = AudioEar.line(w, at)
+		q[1] = AudioEar.line(w, at, 40.0)
 	_line[key] = q
 	return q[1]
 
@@ -698,7 +917,7 @@ func _rolling(w: World, dt: float) -> void:
 		var side := AudioEar.side(w, th.pos)
 		var part := 1.0
 		var dull := 0
-		if id != held:
+		if id != held or AudioEar.elsewhere:
 			var l := _loss(w, id, th.pos, dt)
 			part = AudioEar.share(l.x, 11.0)
 			dull = AudioEar.dull(l.y, part)
@@ -719,7 +938,7 @@ func _machines(w: World, dt: float) -> void:
 	var sp := w.speaker()
 	var bat := w.battery_at("speaker")
 	var live := sp.socket != "" if w.mains else (bat != null and bat.charge > 0.05)
-	if live and sp.pos.distance_squared_to(w.player.pos) < 130.0 * 130.0:
+	if live and sp.pos.distance_squared_to(AudioEar.at) < 130.0 * 130.0:
 		var l := _loss(w, "hum", sp.pos, dt)
 		var part := AudioEar.share(l.x, 7.0)
 		voices.hold("amp", "amp_hum", 0.35 if sp.playing else 1.0, AudioEar.side(w, sp.pos), part, AudioEar.dull(l.y, part))
@@ -781,7 +1000,7 @@ func _breathe(w: World, dt: float) -> void:
 	var need := clampf((42.0 - p.stamina) / 42.0, 0.0, 1.0)
 	if p._winded:
 		need = maxf(need, 0.6)
-	if p.hp <= 0 or need <= 0.0 or w.phase == "day" and need < 0.3:
+	if p.hp <= 0 or need <= 0.0 or _cut != "" or w.phase == "day" and need < 0.3:
 		_breath = 0.25
 		_in = true
 		return
@@ -797,34 +1016,90 @@ func _infected(w: World, dt: float) -> void:
 	## Feet and throats of whoever is near enough. Which one you hear is a matter of distance,
 	## so a crowd is a few voices, not thirty.
 	var bank := AudioBank.shared()
-	var p := w.player.pos
-	for s in w.sick:
-		if s.delay > 0.0:
-			continue
+	var p := AudioEar.at
+	var fed := [null, null]
+	var fed_d := [INF, INF]
+	for s in places.close:
 		var d2 := s.pos.distance_squared_to(p)
-		if d2 > 210.0 * 210.0:
+		if s.mode == "feed":
+			if d2 < fed_d[0]:
+				fed = [s, fed[0]]
+				fed_d = [d2, fed_d[0]]
+			elif d2 < fed_d[1]:
+				fed[1] = s
+				fed_d[1] = d2
 			continue
 		var hunting := s.mode in ["chase", "recover"]
 		var pace := 9.0 + s.vel.length() * 0.14
 		if s.walked - float(_tread.get(s.n, 0.0)) > pace:
 			_tread[s.n] = s.walked
-			away(w, "shuffle", s.pos, 9.0 if hunting else 6.5, 2.0 if hunting else 0.0, 1.15 if hunting else 1.0)
+			away(w, "shuffle", s.pos, 9.0 if hunting else 6.5, 2.0 if hunting else 0.0, 1.15 if hunting else 1.0, STAGED * 0.7 if _cut != "" and s.tag != "" else 0.0)
 		if not _moan.has(s.n):
 			_moan[s.n] = bank.rng.randf_range(0.4, 6.0)
 		_moan[s.n] -= dt
-		if _moan[s.n] > 0.0 or s.mode in ["windup", "lunge", "stagger"]:
+		if _moan[s.n] > 0.0 or s.mode in ["windup", "lunge", "stagger", "rise"]:
 			continue
 		if hunting:
 			_moan[s.n] = bank.rng.randf_range(0.8, 1.7)
 			away(w, "sick_chase", s.pos, 13.0)
 		else:
 			_moan[s.n] = bank.rng.randf_range(3.0, 8.5) * (1.6 if d2 > 110.0 * 110.0 else 1.0)
-			away(w, "sick_idle", s.pos, 8.0, 0.0, 0.9 + 0.03 * (s.n % 7))
+			away(w, "sick_idle", s.pos, 8.0, 0.0, 0.9 + 0.03 * (s.n % 7), STAGED * 0.7 if _cut != "" and s.tag != "" else 0.0)
+	for i in 2:                    # the two nearest who have caught somebody
+		if fed[i] == null:
+			continue
+		var s: Sick = fed[i]
+		var l := _loss(w, "feed%d" % i, s.pos, dt)
+		var part := maxf(AudioEar.share(l.x, 9.0), 0.6 if _cut != "" and fed_d[i] < 330.0 * 330.0 else 0.0)
+		voices.hold("feed%d" % i, "feed", 1.0 if i == 0 else 0.6, AudioEar.side(w, s.pos), part, AudioEar.dull(l.y, part), 1.0 if i == 0 else 0.93)
+
+
+func _running(w: World, dt: float) -> void:
+	## People in panic close by: single feet, breath and voices on top of the many in the distance.
+	if places.runners.is_empty():
+		_yell = minf(_yell, 0.6)
+		return
+	var bank := AudioBank.shared()
+	for q in places.runners:
+		if q.gone or q.mode != "flee":
+			continue
+		if q.walked - float(_tread.get(q.id, -99.0)) > 24.0:
+			_tread[q.id] = q.walked
+			away(w, "step_" + _surface(w, w.campus.ground(q.pos), q.pos), q.pos, 10.0, -2.0, 1.04)
+		_pant[q.id] = float(_pant.get(q.id, bank.rng.randf_range(0.3, 3.0))) - dt
+		if _pant[q.id] <= 0.0:
+			_pant[q.id] = bank.rng.randf_range(1.8, 4.2)
+			away(w, "pant_" + voice_of(w, q.id), q.pos, 9.0, 0.0, height_of(q.id))
+	_yell -= dt
+	if _yell > 0.0:
+		return
+	_yell = bank.rng.randf_range(0.7, 2.4)
+	var one: Passer = places.runners[bank.rng.randi() % places.runners.size()]
+	if one.gone or Time.get_ticks_msec() - int(_cried.get(one.id, -9999)) < 3000:
+		return
+	var what: String = ["shout_", "shout_", "startled_", "scream_short_"][bank.rng.randi() % 4]
+	away(w, what + voice_of(w, one.id), one.pos, 28.0, -2.0, height_of(one.id))
+
+
+func _laboratory(w: World, dt: float) -> void:
+	## Relays while there is current; when it goes, the switch, and downstairs the generator chokes.
+	var now := w.is_set("lit_ee2")
+	if _lit and not now:
+		var at := w.anchor("zhe_switch")
+		shown(w, "lab_off", at, 20.0)
+		_later(0.36, func() -> void: shown(w, "genny_off", at, 28.0))
+	_lit = now
+	if not now:
+		return
+	_relay -= dt
+	if _relay <= 0.0:
+		_relay = AudioBank.shared().rng.randf_range(3.5, 10.0)
+		away(w, "relay", w.anchor("zhe") + Vector2(-30, -10), 11.0)
 
 
 func _waiting(w: World, dt: float) -> void:
 	## In the morning the desks of those who are missing keep ringing.
-	if w.phase != "dawn" or w.is_set("rolling") or not w.campus.in_zone(w.player.pos, "base"):
+	if w.phase != "dawn" or w.is_set("rolling") or places.zone != "base":
 		return
 	_phone -= dt
 	if _phone > 0.0:

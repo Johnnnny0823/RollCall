@@ -11,7 +11,7 @@ from dsp import SR
 
 FFMPEG = r"D:\AI-Workspace\downloads\nudge-presentation-ffmpeg\ffmpeg-9.1-essentials_build\bin\ffmpeg.exe"
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OUT = os.path.join(ROOT, "game", "assets", "audio")
+OUT = os.environ.get("ROLLCALL_AUDIO_OUT") or os.path.join(ROOT, "game", "assets", "audio")      # elsewhere: a trial build that leaves the game alone
 
 
 def write_wav(path: str, x: np.ndarray) -> None:

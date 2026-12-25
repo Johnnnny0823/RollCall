@@ -48,11 +48,15 @@ func _all() -> void:
 		out = args[i + 1]
 		args.remove_at(i + 1)
 		args.remove_at(i)
-	for n: String in ["events", "follow", "scenes", "menus"]:
+	var more: RefCounted = (load("res://tests/audio_check_story.gd") as GDScript).new(self)
+	for n: String in ["events", "follow", "scenes", "menus", "assets", "story", "places", "box"]:
 		if _real and n != "follow":
 			continue           # the others rebuild the buses, and with them the silence
 		if args.is_empty() or n in args:
-			await call(n)
+			if has_method(n):
+				await call(n)
+			else:
+				await more.call(n)
 	if _real:
 		print("loudest sample let out: %.6f of 1" % _loudest)
 	var gone := AudioBank.shared().missing.keys()
@@ -204,6 +208,18 @@ func cases() -> Dictionary:
 		"slot_used": [{"task": "cen", "left": 1}], "gate_first": [{}], "siren": [{}], "flicker": [{}], "blackout": [{}], "rain_up": [{}], "storm": [{}], "dawn": [{}],
 		"roll_start": [{}], "roll_name": [{"who": "cen", "here": true}, {"who": "you", "here": false}, {"who": "player", "here": true}], "roll_end": [{"n": 2}],
 		"plan_set": [{"what": "cen"}], "horn": [{"place": "yard"}], "bandaged": [{}], "supplies": [{}], "sleep_no": [{"why": "door"}],
+		# contract 7.4, and the cues of the scenes
+		"odd": [{"n": 1}, {"n": 2}, {"n": 3}], "odd_far": [{}],
+		"scream": [{"who": "girl", "how": "short"}, {"who": "girl", "how": "long"}, {"who": "stu_a", "how": "cut"}, {"who": "guard", "how": "short"}, {"who": "guard", "how": "long"}, {"who": "guard", "how": "cut"}],
+		"bitten": [{"who": "guard"}], "turned_one": [{"n": 1, "who": "guard"}], "panic": [{"n": 12}], "bell": [{"_flags": {"bell": true}}],
+		"cut_start": [{"id": "t102"}], "cut_move": [{"id": "t102", "how": "cut"}, {"id": "t102", "how": "pan"}], "cut_end": [{"id": "t102"}], "caption": [{"key": "t102"}],
+		"knocking": [{"id": "t102", "kind": "person"}, {"id": "t102", "kind": "sick"}, {"id": "gate", "kind": "person"}, {"id": "lib_w", "kind": "person"}, {"id": "lib_w", "kind": "sick"}],
+		"phone": [{}], "drip": [{}], "gate_down": [{}], "scene_dark": [{}],
+		"dialog": [{"id": "strange"}], "mutter": _mutters(),
+		"stairs": [{"who": "player", "from": 0, "up": true}, {"who": "cen", "from": 0, "up": false}], "stairs_no": [{"why": "wheels"}], "look_on": [{"id": "terrace_e"}], "look_off": [{"id": "terrace_e"}],
+		"lock_start": [{"id": "x"}], "lock_set": [{"id": "x", "n": 1}, {"id": "x", "n": 3}], "lock_miss": [{"id": "x", "broke": false, "left": 2}, {"id": "x", "broke": true, "left": 1}], "lock_open": [{"id": "x"}], "lock_stop": [{"id": "x"}],
+		"stash": [{"n": 2}], "stash_no": [{}], "plan_done": [{"id": "lab"}],
+		"day_start": [{"day": 2}], "dusk": [{}], "nightfall": [{"day": 2}], "wave": [{"n": 1, "of": 2}], "wave_over": [{"n": 1}],
 		"panel": [{"name": "duty"}], "save": [{"slot": "crisis"}], "loaded": [{"slot": "quick", "why": ""}], "visitor_left": [{}],
 	}
 
@@ -230,16 +246,30 @@ func _heards() -> Array:
 	var all := []
 	for q: Array in [["step", "cen"], ["cart", "you"], ["shove", "cen"], ["put", "cen"], ["voice", "cen"], ["door", "you"], ["bang", "sick"], ["scratch", "sick"],
 			["crash", "base_e"], ["bump", "you"], ["song", "speaker"], ["horn", "horn"], ["knock", "you"], ["cook", "base"], ["growl", "sick"], ["fall", "sick"], ["crash", "gate"], ["hit", "player"], ["ring", "player"],
-			["step", "player"], ["run", "player"], ["roll", "player"], ["table", "player"], ["can", "player"]]:
+			["crash", "main_gate"], ["lock", "player"], ["step", "player"], ["run", "player"], ["roll", "player"], ["table", "player"], ["can", "player"]]:
 		all.append({"kind": q[0], "src": q[1], "loud": 10.0, "level": 6.0})
 	return all
 
 
 func _steps() -> Array:
 	var all := []
-	for g: String in ["t", "y", "c", "b", "r", "g", "w", "k", "n", "p", "e", "s", "d"]:
+	var letters := {}                  # every floor the map really has, and those the contract names
+	for row: Variant in Campus.shared().floor_ch:
+		for ch: String in row:
+			letters[ch] = true
+	for g: String in "tycbrgwknpesdaiqhjoulfx":
+		letters[g] = true
+	letters.erase(".")
+	for g: String in letters:
 		all.append({"who": "player", "g": g, "run": false, "sneak": false})
 		all.append({"who": "player", "g": g, "run": false, "sneak": true})
+	return all
+
+
+func _mutters() -> Array:
+	var all := []
+	for key: String in Lines.MUTTER:
+		all.append({"who": "girl" if all.size() % 2 == 0 else "guard", "key": key, "tone": "scream" if key.begins_with("scream") else ("wail" if key.begins_with("wail") or key == "phone0" else "mutter")})
 	return all
 
 
@@ -265,6 +295,20 @@ func _pairs() -> Dictionary:
 		pairs["%s lands" % q[0]] = [0.0, [{"e": "swing_hit", "dir": Vector2.RIGHT, "kind": q[0], "n": 1, "weak": false}], q[2]]
 	pairs["a body on the floor"] = [0.0, [{"e": "sick_down", "n": 1}, {"e": "heard", "kind": "fall", "loud": 5.0, "level": 3.0, "src": "sick"}], "drop_body"]
 	pairs["the gate"] = [0.0, [{"e": "door_broken", "id": "gate", "kind": "gate"}, {"e": "heard", "kind": "crash", "loud": 15.0, "level": 4.0, "src": "gate"}], "gate_fall"]
+	pairs["the main gate"] = [0.0, [{"e": "door_broken", "id": "main_gate", "kind": "gate"}, {"e": "heard", "kind": "crash", "loud": 15.0, "level": 4.0, "src": "main_gate"}], "gate_fall"]
+	for q: Array in [["gate", "gate_open"], ["t102", "let_in"], ["lib_w", "let_in_metal"]]:
+		pairs["%s opened from inside" % q[0]] = [0.0, [{"e": "door", "id": q[0], "open": true, "quiet": true, "who": "scene"}], q[1]]
+	for q: Array in [["gate", "person", "knock_bars"], ["t102", "person", "knock_wood"], ["t102", "sick", "knock_sick_wood"], ["lib_w", "person", "knock_metal"], ["lib_w", "sick", "knock_sick_metal"]]:
+		pairs["%s knocks at %s" % [q[1], q[0]]] = [0.0, [{"e": "knocking", "id": q[0], "kind": q[1]}], q[2]]
+	for q: Array in [["girl", "f"], ["stu_a", "f"], ["stu_c", "f"], ["guard", "m"], ["stu_b", "m"], ["zhe", "m"]]:
+		pairs["%s screams" % q[0]] = [0.0, [{"e": "scream", "who": q[0], "how": "cut"}], "scream_cut_" + q[1]]
+	pairs["the last pick breaks"] = [0.0, [{"e": "lock_miss", "id": "x", "broke": true, "left": 0}], "pick_break"]
+	var sheet: Dictionary = Campus.shared().data.spots
+	for kind: String in ["locker", "cupboard"]:
+		for id: String in sheet:
+			if sheet[id].kind == kind:
+				pairs["a %s of the big campus" % kind] = [0.0, [{"e": "rummage", "pos": Vector2(sheet[id].x, sheet[id].y)}], kind]
+				break
 	pairs["another door"] = [0.0, [{"e": "door_broken", "id": "base_e", "kind": "slide"}, {"e": "heard", "kind": "crash", "loud": 15.0, "level": 4.0, "src": "base_e"}], "break_down"]
 	pairs["padding takes a bite"] = [0.0, [{"e": "hurt", "hp": 3, "dir": Vector2.RIGHT, "soaked": true}], "wear"]
 	pairs["one of ours"] = [0.0, [{"e": "mate_down", "who": "you"}], "mate_down"]
@@ -287,6 +331,9 @@ func events() -> void:
 			for pat: String in ["cue\\(\"(\\w+)\"", "\"e\": \"(\\w+)\""]:
 				for m in RegEx.create_from_string(pat).search_all(text):
 					known[m.get_string(1)] = f
+	for id: String in Cuts.SCENES:                      # the scenes have words of their own for it
+		for m in RegEx.create_from_string("(?m)^\\s*cue (\\w+)").search_all(Cuts.SCENES[id]):
+			known[m.get_string(1)] = "scene " + id
 	var untested := known.keys().filter(func(k: String) -> bool: return not all.has(k))
 	say(untested.is_empty(), "%d event kinds in the source, all in this test %s" % [known.size(), untested if untested else ""])
 	var world := Scenes.day(3, "a", 0.5)
@@ -305,12 +352,18 @@ func events() -> void:
 			var before := _sounding()
 			var e := {"e": kind, "pos": world.player.pos + Vector2(20, 6)}
 			e.merge(more)
+			e.erase("_flags")
+			for k: String in more.get("_flags", {}):
+				world.flags[k] = more._flags[k]
 			var batch: Array[Dictionary] = [e]
 			audio.consume(batch, world)
 			_ahead(world, 170 if kind in ["say", "announce"] else 45)
+			var after := _sounding()
+			for k: String in more.get("_flags", {}):
+				world.flags.erase(k)
 			for s: String in audio.voices.seen:
 				used[s] = true
-			if not audio.voices.seen.is_empty() or _sounding() != before:
+			if not audio.voices.seen.is_empty() or after != before:
 				plays += 1
 			elif not AudioDirector.SILENT.has(kind) and not _elsewhere(kind, more):
 				dumb.append("%s %s" % [kind, more])
@@ -331,7 +384,7 @@ func events() -> void:
 		var batch: Array[Dictionary] = []
 		for e: Dictionary in q[1]:
 			var d := {"pos": world.player.pos + Vector2(28, 6)}
-			d.merge(e)
+			d.merge(e, true)
 			batch.append(d)
 		audio.consume(batch, world)
 		_ahead(world, 6)
@@ -343,11 +396,20 @@ func events() -> void:
 	audio.voices.seen.clear()
 	audio.consume([padded] as Array[Dictionary], world)
 	say(not audio.voices.seen.has("hurt"), "a bite the padding took is not heard as a wound: %s" % [audio.voices.seen.keys()])
+	audio.bind(world)
+	audio.voices._next.clear()
+	audio.voices.seen.clear()
+	audio.consume([{"e": "scream", "pos": world.player.pos, "who": "girl", "how": "cut"}, {"e": "mutter", "pos": world.player.pos, "who": "girl", "key": "scream1", "tone": "scream"}] as Array[Dictionary], world)
+	audio.voices._next.clear()
+	_ahead(world, 10)
+	say(audio.voices.seen == {"scream_cut_f": 1}, "a scream and the words over the same head are one voice: %s" % [audio.voices.seen])
 	_lasting(world, used)
 	var held := JSON.stringify(world.to_dict())
 	for kind: String in all:
 		for more: Dictionary in all[kind]:
-			audio.consume([{"e": kind, "pos": world.player.pos}.merged(more)] as Array[Dictionary], world)
+			var e := {"e": kind, "pos": world.player.pos}.merged(more)
+			e.erase("_flags")
+			audio.consume([e] as Array[Dictionary], world)
 	var tick := world.tick_n
 	_ahead(world, 60)
 	world.tick_n = tick                    # that one is ours, see _ahead
@@ -397,6 +459,22 @@ func _lasting(world: World, used: Dictionary) -> void:
 	say(rang == 4 or rang == 5, "an alarm can rings %d times in four seconds" % rang)
 	say(left == 0 and not audio.voices.seen.has("ring") and audio._clock.is_empty(), "and stops when it has run down (%d voices left on)" % left)
 	used.ring = true
+	# the one lit room, and what is left of it when the current goes
+	audio.bind(world)
+	world.flags.lit_ee2 = true
+	world.player.pos = world.anchor("zhe") + Vector2(30, 10)
+	audio.voices.seen.clear()
+	for i in 14:
+		audio.voices._next.clear()
+		_ahead(world, 30)
+	var hum := audio.places.lab.p.playing
+	var ticks: int = audio.voices.seen.get("relay", 0)
+	world.flags.lit_ee2 = false
+	_ahead(world, 20)
+	say(hum and ticks > 0 and audio.voices.seen.has("lab_off") and audio.voices.seen.has("genny_off") and not audio.places.lab.p.playing,
+		"the laboratory hums (%d relay clicks in 14 s), and stops with the switch and the generator's cough" % ticks)
+	used.merge(audio.voices.seen)
+	world.flags.erase("lit_ee2")
 
 
 func _ahead(world: World, frames: int) -> void:
@@ -416,10 +494,12 @@ func _elsewhere(kind: String, more: Dictionary) -> bool:
 	## Handled, but by something this quick pass cannot see: a wave of the player's own sound,
 	## a loop that follows the thing, or a cue that waits for its wave.
 	if kind == "heard":
-		return more.src in ["player", "gate"] or more.kind in ["song", "horn", "cook", "cart"]
+		return more.src in ["player", "gate", "main_gate"] or more.kind in ["song", "horn", "cook", "cart"]
 	if kind == "noise":
 		return more.kind == "step"
 	match kind:
+		"cut_move":
+			return more.how == "pan"
 		"door_broken":
 			return more.kind != "gate"         # the crash wave is played
 		"sick_hit":
@@ -428,7 +508,7 @@ func _elsewhere(kind: String, more: Dictionary) -> bool:
 			return more.id == "coop_s"         # the shutter's own sound ends in the thump
 		"release":
 			return more.wedge != ""
-	return kind in ["door", "bang", "bump", "spotted", "wheel", "dawn", "roll_end", "work_stop"]
+	return kind in ["cut_end", "door", "bang", "bump", "spotted", "wheel", "dawn", "roll_end", "work_stop"]
 
 
 func _sounding() -> String:
@@ -439,8 +519,9 @@ func _sounding() -> String:
 			on.append(n.stream.resource_path.get_file())
 	if audio.places.guitar.p.playing:
 		on.append("guitar")
-	if audio.places.horn.p.playing:
-		on.append("horn")
+	for id: String in ["horn", "bell", "lab", "jam", "horde"]:
+		if (audio.places.get(id) as AudioSpot).p.playing:
+			on.append(id)
 	on.sort()
 	return ",".join(on)
 
@@ -586,19 +667,30 @@ func scenes() -> void:
 	roll_tape()
 	await run(4.0, o)
 	report("day", -50.0)
-	# siren, stutter, blackout, and the nothing after it
+	# they run, the bell is struck, the lamps stutter, blackout, and the nothing after it
 	var s := Scenes.day(4, "a", 1.0)
 	s.flags.tested = true
 	s.flags.place = "a"
 	bind(s)
 	await run(0.5)
-	Story._start_siren(w)
+	Cuts.start(w, "gate")
+	Cuts.stop(w)
 	roll_tape()
-	await run(10.0)
-	report("siren", -50.0)
-	# the gate falls with the lights and somebody calls on the radio; the quiet comes after both
-	var before := rms(_tape, int(4.0 * SR), int(5.8 * SR))
-	var after := rms(_tape, int(8.7 * SR), int(9.7 * SR))
+	var rung := [99.0, 0.0]            # first and last moment at which the bell was on
+	var fell := [0.0]
+	var most := [0.0]
+	await run(16.0, null, func(t: float) -> void:
+		if audio.places.bell.p.playing:
+			rung[0] = minf(rung[0], t)
+			rung[1] = t
+		if w.phase == "night" and fell[0] == 0.0:
+			fell[0] = t
+		most[0] = maxf(most[0], audio.places.beds.panic.now))
+	report("panic", -50.0)
+	say(absf(rung[0] - Outbreak.BELL) < 0.3 and absf(fell[0] - Outbreak.DARK) < 0.3 and rung[1] > fell[0] and rung[1] < fell[0] + 1.2,
+		"the bell rings from %.1f s to %.1f s, the lights go at %.1f s; people in panic up to %.2f" % [rung[0], rung[1], fell[0], most[0]])
+	var before := rms(_tape, int((fell[0] - 4.0) * SR), int((fell[0] - 0.5) * SR))
+	var after := rms(_tape, int((fell[0] + 2.6) * SR), int((fell[0] + 4.0) * SR))
 	say(after < before - 5.0, "after the blackout the mix falls from %.1f to %.1f dB" % [before, after])
 	# night near a crowd at the clinic, then the storm
 	bind(Scenes.night(3, "b", false, 25.0))
@@ -666,7 +758,7 @@ func menus() -> void:
 	var buses := AudioServer.bus_count
 	for i in 25:
 		audio.bind(world)
-	say(audio.find_children("*", "", true, false).size() == nodes, "25 rebinds leave %d nodes" % nodes)
+	say(Settings.changed.get_connections().size() < 6 and audio.find_children("*", "", true, false).size() == nodes, "25 rebinds leave %d nodes" % nodes)
 	var second := AudioDirector.new()
 	add_child(second)
 	AudioServer.add_bus_effect(0, _master)

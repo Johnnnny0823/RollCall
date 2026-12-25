@@ -22,8 +22,9 @@ func _init(id: String, bus: String, trim_db := 0.0, up_s := 1.2, down_s := 1.2) 
 	down = down_s
 
 
-func step(dt: float) -> void:
-	var tc := up if want > now else down
+func step(dt: float, most := INF) -> void:
+	## most: no slower than this, when the picture has jumped somewhere else.
+	var tc := minf(most, up if want > now else down)
 	now = want if tc <= 0.0 else lerpf(now, want, 1.0 - exp(-dt / tc))
 	if absf(now - want) < 0.002:
 		now = want

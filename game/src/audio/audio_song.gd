@@ -61,6 +61,12 @@ func heard(e: Dictionary) -> void:
 		_told = {"t": 0.0, "lost": e.loud - e.level if e.level > 0.0 else 99.0, "at": 0.0}
 
 
+func moved() -> void:
+	## The ear is suddenly somewhere else; the last wave was not meant for it.
+	_look = 0.0
+	_told.t = 99.0
+
+
 func follow(w: World, dt: float, quiet: bool) -> void:
 	## quiet = time stands still or runs too fast to follow.
 	var sp := w.speaker()
@@ -154,11 +160,11 @@ func _place(w: World, sp: Thing, dt: float) -> void:
 	if _look <= 0.0 or _fresh:
 		_look = 0.09
 		_path = AudioEar.line(w, sp.pos)
-		if _told.t < 1.6 and _told.lost < 90.0:
+		if _told.t < 1.6 and _told.lost < 90.0 and not AudioEar.elsewhere:
 			# corrected for how far the player has walked since
 			if _told.at == 0.0:
-				_told.at = sp.pos.distance_to(w.player.pos) / 16.0
-			var lost: float = _told.lost + sp.pos.distance_to(w.player.pos) / 16.0 - _told.at
+				_told.at = sp.pos.distance_to(AudioEar.at) / 16.0
+			var lost: float = _told.lost + sp.pos.distance_to(AudioEar.at) / 16.0 - _told.at
 			if lost < _path.x:
 				_path = Vector2(lost, minf(_path.y, maxf(0.0, lost - (_path.x - _path.y))))
 	# a moment ahead, so that the chorus arrives at its own level instead of growing into it

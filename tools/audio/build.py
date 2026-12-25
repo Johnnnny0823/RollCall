@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import os
 
-os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")          # four workers, one thread each
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")          # six workers, one thread each
 
 import hashlib
 import json
@@ -25,14 +25,16 @@ import ambience
 import files
 import objects
 import people                                               # registers its sounds in objects.BOOK
-import belongings                                           # so does this one, last: older sounds keep their place in the banks
+import belongings                                           # so does this one, later: older sounds keep their place in the banks
+import outbreak                                             # and this one, into two banks of its own
+import places
 import song
 import tunes
 from dsp import SR, db, loudness, punch, rng, to_db
 
 BLOCK = 5120
-WORKERS = 4
-DATA = os.path.join(files.ROOT, "game", "data", "audio.json")
+WORKERS = 6
+DATA = os.path.join(files.OUT, "audio.json") if "ROLLCALL_AUDIO_OUT" in os.environ else os.path.join(files.ROOT, "game", "data", "audio.json")
 
 # name: (maker, Ogg quality, loops, slowest first)
 PIECES = {
@@ -59,8 +61,10 @@ PIECES = {
     "room": (ambience.room, 3.0, True),
     "bell": (ambience.bell, 4.0, False),
     "blackout": (ambience.blackout, 5.0, False),
+    **places.PIECES,
 }
-BANKS = ["steps", "gear", "doors", "body", "sick", "voice", "desk"]
+MOST = 1.5             # dB; the files peak at -3 dBFS, so nothing is ever mixed above -1.5
+BANKS = ["steps", "gear", "doors", "body", "sick", "voice", "desk", "scene", "cry"]
 
 
 def make_piece(name: str) -> dict:
@@ -96,7 +100,7 @@ def make_bank(bank: str) -> dict:
             parts.append(np.pad(x * lift, (0, room - len(x)), "wrap" if q["loop"] else "constant"))
             cuts.append([at, len(x)])
             at += room
-        rows[name] = {"bank": bank, "takes": cuts, "gain": round(q["level"] - to_db(lift), 1)}
+        rows[name] = {"bank": bank, "takes": cuts, "gain": min(MOST, round(q["level"] - to_db(lift), 1))}
         if q["pitch"]:
             rows[name]["pitch"] = q["pitch"]
         if q["loop"]:
@@ -114,7 +118,7 @@ def job(name: str):
 def main(only: list[str]) -> None:
     os.makedirs(files.OUT, exist_ok=True)
     t0 = time.time()
-    todo = [n for n in list(PIECES) + BANKS if not only or n in only]
+    todo = [n for n in ["scene", "cry"] + list(PIECES) + BANKS[:-2] if not only or n in only]     # the slow ones first
     done = {}
     with ProcessPoolExecutor(min(WORKERS, len(todo))) as pool:
         for f in as_completed([pool.submit(job, n) for n in todo]):

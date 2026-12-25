@@ -291,7 +291,7 @@ def _gasps(who: str) -> None:
 
 def _yeses(who: str) -> None:
     def make(r, i):
-        return v.hum(who, r)
+        return v.hum(who, r, i == 1)
     make.__name__ = "yes_" + who
     sound("voice", 2, -28.0, pitch=0.03)(make)
 

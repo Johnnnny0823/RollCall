@@ -888,7 +888,7 @@ def dull(r, i):
     return fade(x, 0.001, 0.03)
 
 
-@sound("desk", 2, -33.0, pitch=0.0)
+@sound("desk", 1, -33.0, pitch=0.0)
 def pick(r, i):
     n = ns(0.05)
     return fade(modes(n, [(1180, 0.5, 0.030), (2360, 0.16, 0.018), (590, 0.2, 0.03)]), 0.001, 0.015)

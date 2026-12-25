@@ -8,6 +8,8 @@ var at := Vector2.ZERO
 var reach := 16.0              ## tiles
 var trim := 0.0                ## dB
 var bus := ""                  ## "" = by dullness, like any other sound
+var least := 0.0               ## share that arrives however far away it is
+var level := 1.0               ## how much of it there is at the source, may change at any time
 
 var _fade := 0.0
 var _want := 0.0
@@ -19,6 +21,7 @@ var _dull := 0
 var _fresh := true
 var _lost := Vector2(99.0, 0.0)
 var _told := 99.0              ## seconds since the simulation last said how much arrives
+var _full := 1.0
 
 
 func _init(room: AudioVoices) -> void:
@@ -37,6 +40,7 @@ func start(piece: String, where: Vector2, reach_tiles: float, trim_db := 0.0, fr
 	_fresh = true
 	_look = 0.0
 	_told = 99.0
+	_full = level
 	p.play(from)
 
 
@@ -58,6 +62,12 @@ func heard(e: Dictionary) -> void:
 	_lost = Vector2(e.loud - e.level if e.level > 0.0 else 99.0, _lost.y)
 
 
+func moved() -> void:
+	## The ear is suddenly somewhere else.
+	_look = 0.0
+	_told = 99.0
+
+
 func position() -> float:
 	return p.get_playback_position() + AudioServer.get_time_since_last_mix()
 
@@ -74,13 +84,19 @@ func step(w: World, dt: float) -> void:
 	_told += dt
 	if _look <= 0.0:
 		_look = 0.12
-		var line := AudioEar.line(w, at)
-		_lost = Vector2(_lost.x if _told < 1.2 else line.x, line.y)
-		_dull = AudioEar.dull(minf(line.y, maxf(0.0, _lost.x - w.player.pos.distance_to(at) / 16.0)), AudioEar.share(_lost.x, reach))
+		var line := AudioEar.line(w, at, reach)
+		var told := _told < 1.2 and not AudioEar.elsewhere      # the wave speaks for the player, not for the picture
+		_lost = Vector2(_lost.x if told else line.x, line.y)
+		_dull = AudioEar.dull(minf(line.y, maxf(0.0, _lost.x - AudioEar.at.distance_to(AudioEar.seems(w, at)) / 16.0)), _part())
 	var k := 1.0 if _fresh else 1.0 - exp(-dt / 0.15)
 	_fresh = false
-	_db = lerpf(_db, maxf(-60.0, AudioEar.db(AudioEar.share(_lost.x, reach))), k)
+	_db = lerpf(_db, maxf(-60.0, AudioEar.db(_part())), k)
+	_full = lerpf(_full, level, 1.0 - exp(-dt / 0.4))
 	_side = lerpf(_side, AudioEar.side(w, at), k)
 	p.bus = bus if bus != "" else AudioVoices.BUS[_dull]
 	p.position = Vector2(_side * AudioVoices.REACH, 0)
-	p.volume_db = _db + trim + linear_to_db(maxf(_fade, 0.0001)) + AudioVoices.even(_side)
+	p.volume_db = _db + trim + linear_to_db(maxf(_fade * _full, 0.0001)) + AudioVoices.even(_side)
+
+
+func _part() -> float:
+	return maxf(least, AudioEar.share(_lost.x, reach))

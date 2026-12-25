@@ -251,13 +251,14 @@ def gasp(who: str, r, strong: float = 1.0) -> np.ndarray:
     return fade(filt(x, ("hp", 160, 0.7), ("lp", 7000, 0.7)), 0.003, 0.03)
 
 
-def hum(who: str, r) -> np.ndarray:
-    """A short 'mm' of agreement."""
+def hum(who: str, r, again: bool = False) -> np.ndarray:
+    """A short 'mm' of agreement; the second one is longer and comes down from higher up."""
     f0, scale, _, _, _ = CAST[who]
-    n = ns(0.17)
-    tr = track([(0, "m"), (0.17, "m")], n, scale)
+    d = 0.215 if again else 0.17
+    n = ns(d)
+    tr = track([(0, "m"), (d, "m")], n, scale)
     env = np.sin(np.pi * np.linspace(0, 1, n)) ** 0.7
-    return fade(filt(voiced(n, pulses(n, f0 * np.linspace(1.02, 0.90, n), r, 0.005), tr, r, 1.5) * env, ("lp", 2200, 0.7)), 0.01, 0.03)
+    return fade(filt(voiced(n, pulses(n, f0 * (np.linspace(1.12, 0.86, n) if again else np.linspace(1.02, 0.90, n)), r, 0.005), tr, r, 1.5) * env, ("lp", 2200, 0.7)), 0.01, 0.03)
 
 
 def hurt(r) -> np.ndarray:
