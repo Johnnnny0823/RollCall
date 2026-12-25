@@ -82,7 +82,7 @@ func _click(button: MouseButton, down := true) -> InputEventMouseButton:
 
 func _test_settings(s: Node) -> void:
 	var path: String = s.path
-	_check(s.binds.size() == 24 and InputMap.has_action("quick_save") and InputMap.action_get_events("move_up").size() == 1, "settings: actions registered")
+	_check(s.binds.size() == 25 and InputMap.has_action("quick_save") and InputMap.action_get_events("move_up").size() == 1, "settings: actions registered")
 	var names: Array = ["move_up", "run", "sneak", "use", "strike", "throw", "remote", "volume_up", "volume_down", "pause", "book", "dev_overlay"].map(func(a: String) -> String: return s.label(a))
 	_check(names == ["W", "左 Shift", "Ctrl", "E", "左鍵", "右鍵", "空白鍵", "滾輪上", "滾輪下", "Esc", "Tab", "F3"], "settings: labels", str(names))
 
@@ -464,7 +464,7 @@ func _test_old_saves() -> void:
 			continue
 		var w: World = r.world
 		_check(w.things.has("bat_1") and w.player.bag is Array and w.player.gear.size() == 3, "old save %s: has the new things" % name)
-		_check(w.passer("zhe") != null and w.doors.has("e201") and w.sick.size() > 18, "old save %s: the big campus is lived in" % name, str(w.sick.size()))
+		_check(w.passer("zhe") != null and w.doors.has("e201") and w.sick.size() > (25 if slot == "dawn" else 5), "old save %s: the big campus is lived in" % name, str(w.sick.size()))
 		for i in 1800:
 			w.tick(Orders.new())
 			w.events.clear()

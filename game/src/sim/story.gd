@@ -66,11 +66,11 @@ static func missing(w: World) -> int:
 
 static func calm(w: World) -> bool:
 	## Nothing can happen to anyone here, so a player who stands still may let time run fast:
-	## the wait before the siren and the calling of names.
+	## the wait until something is heard at the gate and the calling of names.
 	var p := w.player
 	if p.hp <= 0 or p.grab != "" or p.busy != "" or p.vel.length() > 6.0:
 		return false
-	return (w.phase == "day" and w.is_set("closing")) or (w.phase == "dawn" and w.is_set("rolling"))
+	return (w.phase == "day" and w.is_set("closing") and not w.is_set("strange")) or (w.phase == "dawn" and w.is_set("rolling"))
 
 
 static func quiet(w: World) -> bool:

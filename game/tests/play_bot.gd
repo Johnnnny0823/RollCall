@@ -19,6 +19,7 @@ var _lift: Array[String] = []       ## released on the next frame
 var _call_left := 0.0
 var _panel_t := 0.0
 var _picking := false
+var hands_off := false        ## the case answers conversations itself
 var _answer := ""             ## what to say when a conversation asks; "" = the last answer, which decides nothing
 var _talk_t := 0.0
 
@@ -41,7 +42,8 @@ func feed(dt: float) -> void:
 			_hand(a, false)
 		o.clear_edges()
 		if String(main.hud.panel_name) == "talk":
-			_read_on(dt)
+			if not hands_off:
+				_read_on(dt)
 			return
 		_panel_t += dt
 		if not _picking and main.hud.blocks_game() and _panel_t > 0.7 and String(main.hud.panel_name) != "recap":
@@ -230,6 +232,8 @@ func choose(what: String) -> bool:
 		if not main.hud.blocks_game():
 			break
 		await framed
+	for _i in 4:             # the order is taken by the next step of the world
+		await ticked
 	_picking = false
 	return ok
 
@@ -250,5 +254,7 @@ func _from_bag(what: String) -> bool:
 		if not main.hud.blocks_game():
 			break
 		await framed
+	for _i in 4:             # the order is taken by the next step of the world
+		await ticked
 	_picking = false
 	return ok

@@ -384,6 +384,8 @@ func _people() -> void:
 	Story.sleep(w)
 	var stu := w.passer("stu_a")
 	_check(stu != null and w.campus.zone_id(stu.pos) == w.campus.zone_id(w.anchor("shower_in")), "stu_a hides in the showers")
+	for s in w.sick:
+		s.delay = 1e6
 	Days.meet(w, "stu_a")
 	_check(w.is_set("met_stu"), "and talks")
 	Items.give(w, "bread", 1)

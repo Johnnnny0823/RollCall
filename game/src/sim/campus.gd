@@ -98,6 +98,7 @@ func _name_cells() -> void:
 			_zone_rects[z.id] = []
 			_zone_names[z.id] = z.name
 		_zone_rects[z.id].append(Rect2(z.x * T, z.y * T, z.w * T, z.h * T))
+	_fill_gaps()
 	regions = data.get("regions", [{"id": "ground", "name": "", "building": "", "level": 1, "x": 0, "y": 0, "w": w, "h": h, "over": [0, 0]}])
 	region.resize(w * h)
 	for i in range(1, regions.size()):
@@ -116,6 +117,31 @@ func _name_cells() -> void:
 		link[cell_index(s.b)] = cell_index(s.a_out)
 	for e: Dictionary in data.get("looks", []):
 		looks.append({"id": e.id, "pos": Vector2(e.x, e.y), "at": Vector2(e.at[0], e.at[1]), "name": e.name})
+
+
+func _fill_gaps() -> void:
+	## The strip between a hall and its corridor, or the tile under a door, belongs to the room beside it.
+	var inner := PackedByteArray()
+	for z: Dictionary in zones:
+		var n := 0
+		for y in range(maxi(0, int(z.y)), mini(h, int(z.y + z.h))):
+			for x in range(maxi(0, int(z.x)), mini(w, int(z.x + z.w))):
+				n += 1 if roof[y * w + x] else -1
+		inner.append(1 if n > 0 else 0)
+	var gaps: Array[int] = []
+	for i in range(w + 1, w * h - w - 1):
+		if cells[i] == FREE and roof[i] and (zone_at[i] < 0 or not inner[zone_at[i]]):
+			gaps.append(i)
+	for _pass in 5:
+		var found := {}
+		for i in gaps:
+			for d: int in [-w, w, -1, 1]:
+				if cells[i + d] == FREE and zone_at[i + d] >= 0 and inner[zone_at[i + d]]:
+					found[i] = zone_at[i + d]
+					break
+		for i: int in found:
+			zone_at[i] = found[i]
+			gaps.erase(i)
 
 
 func _merge_rects() -> void:

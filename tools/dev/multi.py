@@ -37,10 +37,11 @@ def main() -> int:
             text = subprocess.run(cmd, capture_output=True).stdout.decode("utf-8", "replace")
             with open(os.path.join(OUT, re.sub(r"[^\w.-]", "_", job) + ".txt"), "w", encoding="utf-8") as f:
                 f.write(text)
-            rows = [t for t in text.splitlines() if t.strip() and not t.startswith(("ok", "import finished", "--"))]
+            rows = [t for t in text.splitlines() if t.strip() and not t.startswith(("ok", "PASS", "import finished", "--"))]
             good = rows[-1:] == ["exit 0"] and not any("ERROR" in t or "FAIL" in t for t in rows)
             bad += 0 if good else 1
-            print(f"== {job}: {'ok' if good else 'NOT OK'}  {time.time() - at:.0f} s, {sum(t.startswith('ok') for t in text.splitlines())} ok\n" + ("" if good else "\n".join(rows[:40])), flush=True)
+            fine = sum(t.startswith(("ok", "PASS")) for t in text.splitlines())
+            print(f"== {job}: {'ok' if good else 'NOT OK'}  {time.time() - at:.0f} s, {fine} ok\n" + ("" if good else "\n".join(rows[:40])), flush=True)
 
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lane, BOXES))

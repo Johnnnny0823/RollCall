@@ -6,7 +6,7 @@ extends SceneTree
 ## With --times the wall time of every frame is kept and summed up per part of the day (use a window, --disable-vsync and no --fixed-fps).
 ## With --shots (and a window instead of --headless) a picture is saved at each story beat.
 
-const BEATS := {"slot_used": 0.4, "gate_first": 1.2, "siren": 1.0, "blackout": 2.0, "song_start": 6.0, "section": 1.0, "on_cart": 0.8,
+const BEATS := {"slot_used": 0.4, "cut_start": 0.8, "cut_move": 0.8, "dialog": 1.0, "bell": 1.0, "wave": 2.0, "dusk": 1.5, "nightfall": 1.5, "lock_set": 0.2, "blackout": 2.0, "song_start": 6.0, "section": 1.0, "on_cart": 0.8,
 	"hurt": 0.1, "door_broken": 0.3, "rest": 1.2, "dawn": 2.5, "roll_name": 1.6, "panel": 0.6, "down": 1.0, "arrived": 0.5, "wedge": 0.5}
 
 var main: Node
@@ -61,9 +61,14 @@ func _run() -> void:
 		return
 	bot = script.new(main, root.get_node("Settings"))
 	_t0 = Time.get_ticks_msec()
-	var cases: GDScript = load("res://tests/play_cases.gd")
-	var case := cases != null and cases.can_instantiate() and cases.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == a[0])
-	await Callable(cases if case else load("res://tests/sim_plans.gd"), a[0]).call(bot)
+	var case := false
+	var from: GDScript = load("res://tests/sim_plans.gd")
+	for path: String in ["res://tests/play_cases.gd", "res://tests/play_days.gd"]:
+		var cases: GDScript = load(path)
+		if cases != null and cases.can_instantiate() and cases.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == a[0]):
+			from = cases
+			case = true
+	await Callable(from, a[0]).call(bot)
 	if case:
 		await process_frame
 		_tell()
@@ -105,6 +110,7 @@ func _play(dt: float) -> void:
 	if main.world.tick_n != _last:
 		_last = main.world.tick_n
 		Drive.listen(bot, main.recent)
+		_keep(main.recent)
 		if shots != "" and _every <= 0.0:
 			_watch(main.recent)
 		bot.after_tick()
@@ -121,6 +127,14 @@ func _play(dt: float) -> void:
 			_wants.erase(q)
 			_n += 1
 			root.get_texture().get_image().save_png("%s/%03d_%s.png" % [shots, _n, q[1]])
+
+
+func _keep(events: Array[Dictionary]) -> void:
+	## Every save the game writes by itself is also kept under its day, as a place to start from.
+	for e in events:
+		if e.e == "saved" and String(e.get("why", "")) == "" and e.slot in ["crisis", "dawn"]:
+			DirAccess.make_dir_recursive_absolute(Saves.dir + "/steps")
+			DirAccess.copy_absolute("%s/%s.json" % [Saves.dir, e.slot], "%s/steps/%s_%d.json" % [Saves.dir, e.slot, main.world.day])
 
 
 func _time_it() -> void:

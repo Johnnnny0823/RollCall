@@ -15,15 +15,20 @@ from concurrent.futures import ThreadPoolExecutor
 OUT = r"D:\AI-Workspace\test-output\RollCall\cases"
 START = {
     "save_push": "day", "save_cart": "crisis", "save_song": "crisis", "save_dawn": "dawn", "replay_keeps": "dawn", "down_retry": "crisis",
-    "pause_focus": "day", "rebind": "day", "hold_toggle": "day", "cart_jam": "crisis", "table_wall": "crisis", "hands": "day",
+    "pause_focus": "day", "rebind": "day", "hold_toggle": "day", "cart_jam": "crisis", "table_wall": "day", "hands": "day",
     "flat_battery": "crisis", "with_nothing": "day", "left_alone": "crisis", "hurry": "day",
-    "bag_page": "day", "fight": "crisis", "shelter": "crisis",
+    "bag_page": "day", "fight": "crisis", "shelter": "day",
+    # the days after, game/tests/play_days.gd
+    "talk_box": "day", "pages": "day", "scene_gate": "day", "scene_safe": "day", "lockers": "dawn", "stash_box": "dawn", "stairs": "dawn",
+    "doze": "dawn", "night_two": "dusk", "down_later": "dusk", "third_morning": "third",
 }
+# start -> the saves the played run had made by then (steps/SLOT_DAY.json), the first is loaded
+FROM = {"crisis": ["crisis_1"], "dawn": ["dawn_2", "crisis_1"], "dusk": ["crisis_2", "dawn_2"], "third": ["dawn_3", "crisis_2"]}
 
 
 def run(box: str, plan: str, start: str, saves: str, no_import=True) -> str:
-    begin = ["--play", "--seed", "1"] if start == "day" else ["--load", start]
-    cmd = [sys.executable, "tools/dev/sbx.py", box, *(["--no-import"] if no_import else []), "--timeout", "100", "--", "--headless", "--fixed-fps", "60",
+    begin = ["--play", "--seed", "1"] if start == "day" else ["--load", FROM[start][0].split("_")[0]]
+    cmd = [sys.executable, "tools/dev/sbx.py", box, *(["--no-import"] if no_import else []), "--timeout", "170", "--", "--headless", "--fixed-fps", "60",
            "-s", "res://tests/play_keys.gd", "++", plan, *begin, "--saves", saves.replace("\\", "/"), "--unattended"]
     return subprocess.run(cmd, capture_output=True).stdout.decode("utf-8", "replace")
 
@@ -35,7 +40,7 @@ def main() -> int:
     boxes = ("main", "main2", "main3", "main4")
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda b: subprocess.run([sys.executable, "tools/dev/sbx.py", b], capture_output=True), boxes))
-    if "--fresh" in sys.argv or not os.path.exists(os.path.join(played, "dawn.json")):
+    if "--fresh" in sys.argv or not os.path.exists(os.path.join(played, "steps", "dawn_3.json")):
         shutil.rmtree(played, ignore_errors=True)
         text = run("main", "a_all_home", "day", played)
         print([t for t in text.splitlines() if "with keys" in t] or text[-800:], flush=True)
@@ -49,7 +54,9 @@ def main() -> int:
             name = todo.pop(0)
             folder = os.path.join(OUT, name)
             shutil.rmtree(folder, ignore_errors=True)
-            shutil.copytree(played, folder) if START[name] != "day" else os.makedirs(folder)
+            os.makedirs(folder)
+            for step in FROM.get(START[name], []):
+                shutil.copy(os.path.join(played, "steps", step + ".json"), os.path.join(folder, step.split("_")[0] + ".json"))
             text = run(box, name, START[name], folder)
             with open(os.path.join(OUT, name + ".txt"), "w", encoding="utf-8") as f:
                 f.write(text)

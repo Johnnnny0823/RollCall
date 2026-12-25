@@ -101,6 +101,14 @@ def main() -> int:
     hold = slot()  # noqa: F841  kept open until this process ends
     bad = 0
     if "--no-import" not in argv:
+        for base, _dirs, files in os.walk(os.path.join(box, "assets")):    # a file caught half written stays marked as broken
+            for f in files:
+                note = os.path.join(base, f)
+                if f.endswith(".import"):
+                    with open(note, encoding="utf-8") as g:
+                        broken = "valid=false" in g.read()
+                    if broken:
+                        os.remove(note)
         out = subprocess.run([GODOT, "--headless", "--path", box, "--import"], capture_output=True, timeout=180, env=env)
         text = (out.stdout + out.stderr).decode("utf-8", "replace").splitlines()
         keep = [t for i, t in enumerate(text) if re.search(r"ERROR|Parse Error|Failed", t) or (i and re.search(r"ERROR", text[i - 1]))]

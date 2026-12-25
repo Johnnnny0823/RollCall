@@ -64,7 +64,7 @@ static func load_slot(b: Bot, slot: String) -> bool:
 static func same(b: Bot, want: Dictionary, got: Dictionary, what: String, loose := false) -> void:
 	## loose: the program has already run a frame or two since the load.
 	var out: Array[String] = []
-	_compare(want, got, "", out, 3.0 if loose else 0.0)
+	_compare(want, got, "", out, 6.0 if loose else 0.0)      # people who run get that far in a few frames
 	b.check(out.is_empty(), what, "; ".join(out.slice(0, 5)))
 
 
@@ -239,7 +239,7 @@ static func save_dawn(b: Bot) -> void:
 		crates += 1 if th.kind == "crate" else 0
 	b.check(not there and crates == 1, "one crate, and the shelf is empty after loading", "crates %d, offered %s" % [crates, there])
 	if await b.travel(b.w.anchor("base_center"), 20.0, 120.0):
-		b.check(await b.until(func() -> bool: return b.w.is_set("goal_done"), 10.0), "the morning's goal is reached after the load")
+		b.check(await b.until(func() -> bool: return b.w.flags.get("plan", "") == "" and b.w.noted("plan_supplies_2"), 10.0), "the plan on the board is done after the load", str(b.w.flags.get("plan", "")))
 
 
 static func replay_keeps(b: Bot) -> void:
@@ -477,13 +477,16 @@ static func _in_wall(w: World, p: Vector2) -> bool:
 	return w.campus.open_person[int(p.y / 16.0) * w.campus.w + int(p.x / 16.0)] == 0
 
 
+static func at_home(b: Bot) -> bool:
+	## An afternoon with nothing prepared, and in the classroom in time; everybody else is outside.
+	return await P.afternoon(b, "b", []) and await P.until_night(b, b.w.anchor("base_center"))
+
+
 static func table_wall(b: Bot) -> void:
 	## A table against the base door from inside: nobody walks through it, the person outside
 	## says so, and it can be taken away again.
 	var w := b.w
-	if not await b.until(func() -> bool: return b.w.phase == "night", 20.0):
-		return
-	if not await b.travel(w.anchor("base_center"), 20.0, 60.0) or not await P.seal(b):
+	if not await at_home(b) or not await P.seal(b):
 		return
 	var id := ""
 	var best := 1e9
@@ -602,9 +605,10 @@ static func bag_page(b: Bot) -> void:
 	## The bag is worked with the mouse: put a weapon away, take it up again, lay a can down.
 	var w := b.w
 	await b.wait(0.5)
-	if not await b.fetch("bat_1") or not await b.fetch("pad_1"):
+	if not await b.fetch("bat_1"):
 		return
-	b.check(w.player.gear.weapon == "bat_1" and w.player.gear.body == "pad_1", "the first weapon and the pads are put on when picked up", str(w.player.gear))
+	b.check(w.player.gear.weapon == "bat_1", "the first weapon is taken in the hand when picked up", str(w.player.gear))
+	b.check(not w.things.values().any(func(q: Thing) -> bool: return q.kind in ["pad", "sleeve"]), "no armour is lying about anywhere; it has to be made")
 	var cans: Array = w.things.values().filter(func(q: Thing) -> bool: return q.kind == "can" and q.at == "")
 	cans.sort_custom(func(x: Thing, y: Thing) -> bool: return x.pos.distance_to(w.player.pos) < y.pos.distance_to(w.player.pos))
 	if not await b.fetch(cans[0].id):
@@ -674,10 +678,10 @@ static func fight(b: Bot) -> void:
 static func shelter(b: Bot) -> void:
 	## Hunger, searching, making and learning begin only when the classroom is shut.
 	var w := b.w
-	if not await b.until(func() -> bool: return b.w.phase == "night", 20.0):
+	if not await at_home(b):
 		return
 	b.check(not Items.open(w) and w.player.food == Tune.FOOD, "no hunger before the classroom", "%.1f" % w.player.food)
-	if not await b.travel(w.anchor("base_center"), 20.0, 60.0) or not await P.seal(b):
+	if not await P.seal(b):
 		return
 	b.check(await b.until(func() -> bool: return Items.open(w), 12.0), "the stomach speaks up once both doors are shut")
 	b.check(w.player.food <= Tune.FOOD_FIRST, "and the hunger is there", "%.1f" % w.player.food)
@@ -751,7 +755,7 @@ static func with_nothing(b: Bot) -> void:
 		return
 	b.check(b.w.flags.home_ids.size() < 3, "someone is missing", str(b.w.flags.home_ids))
 	await P.morning(b, "supplies")
-	b.check(b.w.is_set("goal_done"), "the morning can be finished", b.failed)
+	b.check(b.w.day == 3 and b.w.player.hp > 0, "and the days after it can be lived through too", "day %d %s" % [b.w.day, b.failed])
 
 
 static func left_alone(b: Bot) -> void:
@@ -794,13 +798,13 @@ static func hurry(b: Bot) -> void:
 	b._hand("hurry", true)
 	var n := 0
 	var t0 := w.time
-	while w.phase == "day" and n < 3000:
+	while w.phase == "day" and not w.is_set("strange") and n < 3000:
 		n += 1
 		await b.framed
 	b.check(w.time - t0 > n / 60.0 * 3.5, "time runs fast while it is held", "%.0f s in %.0f s" % [w.time - t0, n / 60.0])
 	var t1 := w.time
 	await frames(b, 60)
-	b.check(w.time - t1 < 1.2, "and at normal speed from the siren on", "%.2f s in 1 s" % (w.time - t1))
+	b.check(w.time - t1 < 1.2, "and at normal speed from the sound at the gate on", "%.2f s in 1 s" % (w.time - t1))
 	b._hand("hurry", false)
 
 

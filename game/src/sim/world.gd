@@ -99,6 +99,7 @@ func tick(o: Orders) -> void:
 		settle()
 	if flags.has("cut"):          # everybody goes on living, but the player only watches
 		Cuts.step(self)
+		_still.toggle_grab = o.toggle_grab
 		o = _still
 	Story.step(self, o)
 	Act.step(self, o)

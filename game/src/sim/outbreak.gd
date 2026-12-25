@@ -43,7 +43,7 @@ static func panic(w: World) -> void:
 	## The scene at the gate is over and the player has their legs back.
 	w.phase = "siren"
 	w.phase_t = 0.0
-	w.clock = 1078.0
+	w.clock = maxf(w.clock, 1078.0)
 	for k: String in ["closing", "strange", "strange_t"]:
 		w.flags.erase(k)
 	w.note("placed", {"place": w.flags.get("place", "none")})

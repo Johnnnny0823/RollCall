@@ -56,10 +56,12 @@ static func grown(w: World) -> void:
 			s.delay = 1e6
 		people(w)
 		w.doors.e201.latched = false
-	elif w.phase == "dawn":
-		overnight(w)
 	else:
 		Cuts.cast(w, "zhe", "zhe", w.anchor("zhe")).anim = "work"
+	if w.phase == "dawn":
+		Cuts.cast(w, "stu_a", "stu_a", w.anchor("shower_in")).anim = "cower"
+		w.doors.e201.latched = true
+		overnight(w)
 
 
 static func people(w: World) -> void:
