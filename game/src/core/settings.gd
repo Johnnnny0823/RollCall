@@ -19,7 +19,7 @@ const BINDS := {
 	"bag": {"key": KEY_B}, "heal": {"key": KEY_H},
 	"call": {"key": KEY_Q}, "remote": {"key": KEY_SPACE},
 	"volume_up": {"mouse": MOUSE_BUTTON_WHEEL_UP}, "volume_down": {"mouse": MOUSE_BUTTON_WHEEL_DOWN},
-	"rotate": {"key": KEY_R}, "next_target": {"key": KEY_F}, "drop": {"key": KEY_G}, "book": {"key": KEY_TAB}, "hurry": {"key": KEY_T},
+	"rotate": {"key": KEY_R}, "next_target": {"key": KEY_F}, "drop": {"key": KEY_G}, "book": {"key": KEY_TAB}, "map": {"key": KEY_M}, "hurry": {"key": KEY_T},
 	"pause": {"key": KEY_ESCAPE}, "dev_overlay": {"key": KEY_F3}, "quick_save": {"key": KEY_F5},
 }
 const KEY_NAMES := {

@@ -50,9 +50,6 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 			Gear.swing(w, w.doors[id], verb == "open", p.sneak, "player")
 		"unlatch":
 			Act.start_work(w, "unlatch", 0.45, id)
-		"side_gate":
-			w.cue("locked", w.anchor("bus_exit"))
-			w.say("player", "bus_gone")
 		"pry":
 			Act.start_work(w, "pry", 1.6, id)
 		"boarded":

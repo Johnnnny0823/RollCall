@@ -181,6 +181,8 @@ func _run(dt: float) -> void:
 	var pace := 1.0
 	if world.is_set("resting") and _listen <= 0.0:
 		pace = REST_SPEED
+	elif playing and world.flags.has("cut"):
+		pace = HURRY if Input.is_action_pressed("use") or Input.is_physical_key_pressed(KEY_ENTER) else 1.0
 	elif playing and Input.is_action_pressed("hurry") and Story.calm(world):
 		pace = HURRY
 	hud.set("hurried", pace == HURRY)
@@ -190,7 +192,7 @@ func _run(dt: float) -> void:
 		_acc -= Tune.DT
 		world.tick(orders if playing else _idle)
 		orders.clear_edges()
-		if Time.get_ticks_usec() > end or (pace == HURRY and not Story.calm(world)):
+		if Time.get_ticks_usec() > end or (pace == HURRY and not world.flags.has("cut") and not Story.calm(world)):
 			_acc = 0.0
 	_acc = maxf(_acc, 0.0)
 
@@ -224,6 +226,8 @@ func _keys() -> void:
 		hud.toggle_book()
 	elif Input.is_action_just_pressed("bag"):
 		hud.toggle_bag()
+	elif Input.is_action_just_pressed("map") and hud.has_method("toggle_map"):
+		hud.call("toggle_map")
 	elif Input.is_action_just_pressed("dev_overlay"):
 		view.dev_overlay = not view.dev_overlay
 	elif Input.is_action_just_pressed("quick_save") and world.player.hp > 0 and not hud.blocks_game():

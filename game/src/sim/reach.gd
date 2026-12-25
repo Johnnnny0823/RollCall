@@ -203,15 +203,13 @@ static func _spots(w: World, out: Array[Dictionary]) -> void:
 	if w.player.hp < Tune.HP_MAX and (w.held("kit") != null or w.held("bandage") != null):
 		out.append({"id": "self", "pos": w.player.pos, "score": 24.0, "tap": "heal", "text": "heal", "hold": "", "text2": "", "arg": ""})
 	if Items.open(w):
-		for id: String in Items.SPOTS:
+		for id: String in Items.spots(w):
 			if w.is_set("searched_" + id):
 				continue
 			var at := Items.spot_at(id)
 			var d := at.distance_to(w.player.pos)
 			if d < 31.0 and Items.in_front(w, id):
 				_add(w, out, "s_" + id, at, d, 4.0, "search", "search")
-	if w.phase != "day":
-		_spot(w, out, "side_gate", "bus_exit", "side_gate", "side_gate", "", 0.0, 34.0)
 	match w.phase:
 		"day":
 			if w.is_set("tested"):

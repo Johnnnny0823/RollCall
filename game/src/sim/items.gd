@@ -7,6 +7,7 @@ const STACK := 5             ## materials pile up to this many in one slot
 const BAG := 6               ## slots of the shoulder bag everybody has
 const PACK := 6              ## and what a hiking pack adds
 const MATS := ["cloth", "tape", "wood", "scrap"]
+const PINS := 3             ## most pins a lock can have
 const WEAR := {"mop": "weapon", "bat": "weapon", "spike": "weapon", "spear": "weapon", "sleeve": "body", "pad": "body", "pack": "back"}
 ## dmg out of Tune.SICK_HP, reach and arc of the swing, seconds, breath, push, noise, hits it lasts
 const WEAPON := {
@@ -242,8 +243,44 @@ static func made(w: World, id: String) -> void:
 # --------------------------------------------------------------------------
 # Searching
 # --------------------------------------------------------------------------
+static var _far := {}        ## places of the big campus: id -> {pos, kind, lock, pool}
+
+
+static func know(campus: Campus) -> void:
+	## Called once the map is loaded. The old quad's places are the table above.
+	if not _far.is_empty():
+		return
+	for id: String in SPOTS:
+		_far[id] = {"pos": Vector2(SPOTS[id][0], SPOTS[id][1]) * 16.0, "kind": "cupboard", "lock": 0, "pool": SPOTS[id][2]}
+	var more: Dictionary = campus.data.get("spots", {})
+	for id: String in more:
+		_far[id] = {"pos": Vector2(more[id].x, more[id].y), "kind": more[id].kind, "lock": int(more[id].lock), "pool": more[id].pool}
+
+
+static func spots(w: World) -> Dictionary:
+	know(w.campus)
+	return _far
+
+
 static func spot_at(id: String) -> Vector2:
-	return Vector2(SPOTS[id][0], SPOTS[id][1]) * 16.0
+	return _far[id].pos if _far.has(id) else Vector2(SPOTS[id][0], SPOTS[id][1]) * 16.0
+
+
+static func lock_of(w: World, id: String) -> int:
+	## Pins that still have to be set before it opens. 0 = not locked.
+	var s: Dictionary = spots(w).get(id, {})
+	if s.is_empty() or w.is_set("picked_" + id):
+		return 0
+	return int(s.lock)
+
+
+static func stashed(w: World) -> Dictionary:
+	## What lies in the box at home: kind -> how many.
+	var out := {}
+	for th: Thing in w.things.values():
+		if th.at == "stash":
+			out[th.kind] = int(out.get(th.kind, 0)) + th.n
+	return out
 
 
 static func in_front(w: World, id: String) -> bool:
@@ -264,7 +301,7 @@ static func search(w: World, id: String) -> void:
 	w.flags["searched_" + id] = true
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash("%d %s" % [w.seed_value, id])
-	var pool: Array = SPOTS[id][2]
+	var pool: Array = spots(w)[id].pool
 	var got := {pool[0]: 1 + (1 if pool[0] in MATS and dice.randf() < 0.5 else 0)}
 	for i in dice.randi_range(0, 2):
 		var k: String = pool[dice.randi_range(1, pool.size() - 1)]

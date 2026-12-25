@@ -307,3 +307,36 @@ Nothing may assume 1408x800 any more: use `Vector2(campus.w, campus.h) * 16`.
 Same light, palette and oblique projection as the old quad: two rows of wall face under one row of wall top, dark outlines, props drawn standing on their foot line.
 Every building needs a character of its own at first glance (colour of tiles, floor, furniture). Buildings are seen from above without roofs, like the old quad;
 rooms the player cannot see into are darkened by the view, not by the painter.
+
+### 7.6 Names
+
+`Items.spots(w) -> {id: {pos, kind, lock, pool}}`, `Items.spot_at(id)`, `Items.lock_of(w, id)`, `Items.stashed(w)`, `w.apart(a, b)` (walking distance hint that knows about stairs),
+`w.passer(id)`, `w.person(id)` (player, companions and crowd). New input action `map` (M): `main.gd` calls `hud.toggle_map()`.
+A scene can be hurried by holding `use` or Enter; `main.gd` does the hurrying, `hud.hurried` is true meanwhile.
+
+**Sprites in `place.png` / `place.json`** (record `[x, y, w, h, pivot_x, pivot_y]` like props.json; sizes are the width x height one should roughly aim at, foot = the solid box used by the map):
+
+| Group | Names (w x h) |
+|---|---|
+| lockers, storage | `locker` (48x44, a bank of three doors), `locker_open` (same, one door open), `stash_box` (30x20), `stash_box_open`, `shelf_metal` (36x44), `server_rack` (22x46), `server_rack_on` |
+| teaching rooms | `school_desk` (20x22 desk with chair, seen from behind), `school_desk_fallen`, `teacher_desk` (40x26), `pc_desk` (44x34, two screens), `lecture_row` (64x24 long tiered bench), `podium` (24x30), `easel` (20x32), `bust` (16x26), `piano` (54x44), `music_stand` (12x26) |
+| offices, lounge | `office_desk` (40x32), `sofa` (44x24), `armchair` (24x24), `coffee_table` (30x16), `plant_pot` (16x26), `plant_tall` (20x40), `reception` (64x30), `photocopier` (26x34), `trophy_case` (40x42) |
+| canteen, kitchen | `canteen_table` (54x30 with stools), `canteen_table_fallen`, `canteen_counter` (64x32), `stove` (40x36), `kitchen_sink` (36x34), `tray_rack` (26x38) |
+| library | `stack` (64x46 bookcase), `stack_end` (32x46), `stack_fallen` (64x34), `study_table` (56x30 with lamps), `book_cart` (24x28), `card_gate` (30x22) |
+| laboratories | `lab_bench` (60x34 with instruments), `solder_bench` (48x34), `cable_reel` (22x20), `transformer` (34x40), `osc_cart` (24x34), `osc_cart_on` |
+| sports centre | `treadmill` (24x36), `exercise_bike` (22x30), `bench_press` (36x26), `weight_rack` (44x34), `ball_rack` (40x30), `punch_bag` (16x46), `yoga_mats` (26x20), `hoop_l`, `hoop_r` (26x60 basketball stand), `net_post` (10x34), `gym_bench` (44x14), `scoreboard` (48x30, hangs on a wall), `shower_stall` (28x44 cubicle, curtain drawn), `shower_stall_open`, `basin_row` (44x30), `toilet_stall` (22x44), `toilet_stall_open` |
+| outdoors | `royal_palm` (44x150 tall smooth trunk), `royal_palm_top` if the crown has to be drawn over people (see how `banyan` and `banyan_top` are split), `camphor` + `camphor_top` (80x90), `pine` + `pine_top` (40x80), `hedge_block` (32x24), `flower_bed` (40x16), `street_lamp` (14x64), `street_lamp_on`, `bike_row` (54x26), `bus` (110x64 campus shuttle, side view), `bus_stop` (54x50), `car_a`, `car_b` (58x36 side view), `car_v` (34x56 seen from behind), `bollard` (8x14), `info_map` (40x36), `stone_sign` (60x34, blank), `bell_pavilion` (60x74 old school bell under a roof), `rail_h` (32x18 pond railing), `lotus_a`, `lotus_b` (18x10), `picnic_table` (44x26), `booth_tent_a`, `booth_tent_b` (52x50 festival tents), `banner_a` (40x50), `goal_big` (54x34), `hurdle` (20x16), `floodlight` (22x110), `ticket_booth` (34x46) |
+| roof terrace | `water_tank` (44x52), `ac_unit` (34x26), `vent` (16x20), `clothes_line` (52x34) |
+| after the outbreak | `blood_a` `blood_b` `blood_c` (flat, 20-40 wide), `drag_mark` (flat, 60x14), `papers_a` `papers_b` (flat), `glass_bits` (flat), `bag_lost`, `shoe_lost`, `phone_lost` (8x6), `phone_lost_on`, `barricade_a` (54x34 desks and chairs piled), `barricade_b`, `trolley_fallen`, `cone`, `fire_box` (14x18 on a wall), `fire_box_on` |
+| things | `item_pick`, `item_plate` (24x24 icons like `item_scrap`), `thing_pick`, `thing_plate` (small on the floor), `item_stash` |
+
+**People** (sheets like the crowd ones): `crowd_guard.png`, `crowd_girl.png`, `crowd_zhe.png`, `crowd_stu_a.png`, `crowd_stu_b.png`, `crowd_stu_c.png`, and `sick_girl.png`
+(the same girl afterwards). All crowd sheets gain `knock` (4 frames, 3 dirs), `cower` (2, 3 dirs), `peek` (2, 3 dirs), `fall` (4, 1 dir) and `down` (2, 1 dir);
+all sick sheets gain `rise` (5, 1 dir, ends on its feet), `feed` (4, 1 dir) and `knock` (4, 3 dirs, slow and wrong).
+Rows are appended after the existing ones so that old indexes stay.
+
+**Portraits** (`<who>_calm|tense|glad`): `guard`, `girl`, `stu_a`, `stu_b`, `stu_c`, `zhe`, `voice` (nobody visible: a dark door with light under it).
+
+**Who they are**: guard = 林伯, about 60, light blue guard shirt, dark trousers, cap. girl = festival visitor about 20, yellow cardigan, long hair, pale; after: torn sleeve.
+zhe = 阿哲, graduate student, checked shirt, glasses, lab lanyard, tired. stu_a = girl with short hair and a club jacket (maroon), stu_b = tall boy in a white T-shirt and glasses, stu_c = girl with a
+long braid and a grey hoodie. Names in `Lines.NAMES`.

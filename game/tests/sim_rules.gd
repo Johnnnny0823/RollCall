@@ -217,7 +217,9 @@ func _side_gate() -> void:
 	for s in w.sick:
 		s.delay = 1e6
 	w.player.pos = w.anchor("bus_exit")
-	var q := _tap(w, "side_gate")
+	w.player.pos = (w.doors.gate_s as Door)._mid + Vector2(0, -20)
+	var q := _tap(w, "gate_s")
 	_check(not q.is_empty(), "the side gate answers when it is tried")
-	Verbs.run(w, "side_gate", q)
-	_check(w.player.pos.x < 81.0 * 16.0 and not w.nav.walk.is_in_boundsv(Vector2i(22, 48)) or w.nav.walk.is_point_solid(Vector2i(22, 47)), "and nobody gets out there")
+	Verbs.run(w, q.tap, q)
+	w.tick(Orders.new())
+	_check((w.doors.gate_s as Door).open and w.nav.reaches(w.player.pos, Vector2(22.5, 52.0) * 16.0), "and leads out to the rest of the campus")
