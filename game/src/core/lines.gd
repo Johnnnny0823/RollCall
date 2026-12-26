@@ -279,6 +279,8 @@ static func say(key: String) -> String:
 static func mutter(key: String) -> String:
 	if key.begins_with("life_"):
 		return EveLines.life(key.trim_prefix("life_").left(-2), key.right(1).to_int())
+	if key.begins_with("own_"):
+		return EveLines.own(key.trim_prefix("own_").left(-2), key.right(1).to_int())
 	if key.begins_with("sign_"):
 		return EveLines.SEEN[key.trim_prefix("sign_")]
 	if key.begins_with("eve_"):

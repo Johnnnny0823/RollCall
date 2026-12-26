@@ -55,6 +55,7 @@ func _init() -> void:
 	use_at("eve_bed", true)
 	run(32.0)
 	ok(int(Eve.state(w).step) == Eve.MORNING, "morning")
+	ok(float((w.mates.cen as Mate).last_clock) <= w.clock, "nobody was seen in the future")
 	ok(not (w.doors.dorm_s as Door).latched and not (w.doors.dorm_w as Door).latched, "the doors are open again")
 	ok(w.crowd.any(func(q: Passer) -> bool: return q.job == "sleep" and not q.gone), "some are still asleep")
 	var looks := {}

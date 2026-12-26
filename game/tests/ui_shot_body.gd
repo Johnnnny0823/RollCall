@@ -1191,6 +1191,14 @@ func shot_eve() -> void:
 		await still(1.8)
 		await snap("eve_say_" + id)
 		hud._drop_panel()
+	for id: String in ["eve_washer", "eve_net"]:
+		await _talk(id)
+		(hud.panel as UiPage).call("forward")
+		if id == "eve_washer":
+			(hud.panel as UiPage).call("forward")
+		await still(1.8)
+		await snap("eve_say_" + id)
+		hud._drop_panel()
 	w = World.eve(4)
 	Eve._wake(w)
 	w.player.pos = Vector2(238.0, 186.0) * 16.0

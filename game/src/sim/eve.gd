@@ -105,6 +105,7 @@ static func _evening(w: World) -> void:
 static func _name(p: Passer, k: String) -> void:
 	p.who = k
 	p.role = k if k in WITH_SHEET else ""
+	p.look = {"washer": 24, "net_head": 22}.get(k, p.look)      # the same faces as in UiLook.SAME_LOOK
 
 
 static func _at(w: World, at: Vector2) -> Passer:
@@ -125,6 +126,8 @@ static func _resident(w: World, d: Dictionary, room: String) -> Passer:
 	q.post = q.pos
 	q._prev = q.pos
 	q.face = {"u": Vector2.UP, "d": Vector2.DOWN, "l": Vector2.LEFT, "r": Vector2.RIGHT}[d.get("face", "d")]
+	if LOOKS.get(q.job, "") == "lie":        # every pillow is on the left, and the sheets lie the other way
+		q.face = Vector2.RIGHT
 	q.enter("act")
 	q.t = w.rng.randf_range(0.0, 9.0)
 	q.anim = LOOKS.get(q.job, "idle")
@@ -165,6 +168,8 @@ static func _daybreak(w: World) -> void:
 		m.pos = w.anchor({"cen": "cen_start", "you": "you_clinic", "man": "man_stall"}[id])
 		m.post = m.pos
 		m._prev = m.pos
+		m.last_place = "d306"
+		m.last_clock = 380.0               # ten minutes before the player got up
 
 
 static func _spot_in(w: World, room: String) -> Vector2:
@@ -336,7 +341,7 @@ static func _people(w: World) -> void:
 				q.gone = true
 		elif not q.going:
 			q.pos = q.post                # somebody who sits at a desk is not shoved across the room
-		if not talked and w.tick_n % 170 == i * 3 % 170 and q.pos.distance_squared_to(p.pos) < 150.0 * 150.0 and w.sees(p.pos, q.pos, false):
+		if not talked and w.time > float(state(w).get("hush", 0.0)) and w.tick_n % 170 == i * 3 % 170 and q.pos.distance_squared_to(p.pos) < 150.0 * 150.0 and w.sees(p.pos, q.pos, false):
 			talked = true
 			if w.rng.randf() < 0.4:
 				_chatter(w, q)
@@ -355,8 +360,38 @@ static func _pace(w: World, q: Passer) -> void:
 static func _chatter(w: World, q: Passer) -> void:
 	if q.job == "morning" or q.job == "ring":
 		w.mutter(q, "eve_m%d" % (q.id.hash() % EveLines.MORNING.size()))
+		return
+	var n := w.rng.randi() % 6
+	var key := ""
+	var words := ""
+	if q.who != "":
+		if not EveLines.OWN.has(q.who):
+			return
+		key = "own_%s_%d" % [q.who, n]
 	else:
-		w.mutter(q, "life_%s_%d" % [q.job, w.rng.randi() % 3])
+		key = "life_%s_%d" % [_topic(w, q), n]
+	words = Lines.mutter(key)
+	var last: Array = state(w).get("said", [])
+	if words in last:                      # nobody says what somebody has just said
+		return
+	last.append(words)
+	if last.size() > 5:
+		last.pop_front()
+	state(w).said = last
+	state(w).hush = w.time + 2.6           # two voices at once are enough to follow
+	w.mutter(q, key)
+
+
+static func _topic(w: World, q: Passer) -> String:
+	## Queuing for a shower is not queuing for an egg, and one listens only where somebody plays.
+	if q.job == "queue" and q.room == "d_shop":
+		return "queue_shop"
+	if q.job == "listen":
+		if q.room in ["db_games", "dorm_court"]:
+			return "cheer"
+		if not w.crowd.any(func(o: Passer) -> bool: return o.room == q.room and o.job == "guitar" and not o.gone):
+			return "sit_in"
+	return q.job
 
 
 # --------------------------------------------------------------------------

@@ -365,7 +365,7 @@ static func sprite(name: String) -> Array:
 
 ## People who speak once: whose portrait, or whose walking sprite, they are shown with.
 const SAME_FACE := {"guard_day": "guard"}
-const SAME_LOOK := {"viewer": "c4", "sick206": "c21"}
+const SAME_LOOK := {"viewer": "c4", "sick206": "c21", "washer": "c24", "net_head": "c22"}
 
 
 static func portrait(who: String, mood: String) -> Array:

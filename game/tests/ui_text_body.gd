@@ -476,6 +476,9 @@ func look_mutters() -> void:
 	for k: String in EveLines.LIFE:
 		for i in (EveLines.LIFE[k] as Array).size():
 			keys.append("life_%s_%d" % [k, i])
+	for k: String in EveLines.OWN:
+		for i in (EveLines.OWN[k] as Array).size():
+			keys.append("own_%s_%d" % [k, i])
 	var texts := keys.map(func(k: String) -> String: return Lines.mutter(k))
 	for tone: String in ["mutter", "wail", "scream"]:
 		for i in range(0, keys.size(), 3):
