@@ -249,6 +249,10 @@ static func _spot(w: World, out: Array[Dictionary], id: String, anchor: String, 
 
 
 static func _spots(w: World, out: Array[Dictionary]) -> void:
+	if not w._off and w.player.grab == "":           # just came out of these: they only take somebody back who asks
+		var st := w.campus.stairs_at(w.player.pos, 40.0)
+		if not st.is_empty():
+			_add(w, out, "stairs", st.at, (st.at as Vector2).distance_to(w.player.pos), 6.0, "stairs", "stairs_up" if st.up else "stairs_down")
 	var bat := w.held("battery")
 	if w.player.hp < Tune.HP_MAX and (w.held("kit") != null or w.held("bandage") != null):
 		out.append({"id": "self", "pos": w.player.pos, "score": 24.0, "tap": "heal", "text": "heal", "hold": "", "text2": "", "arg": ""})

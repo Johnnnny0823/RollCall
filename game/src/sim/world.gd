@@ -46,7 +46,7 @@ var _slow_t := 0.0
 var _seen_spots: Array[Vector2] = []    ## infected the companions know about
 var _still := Orders.new()
 var _landed := 0.0                      ## seconds before the stairs work again
-var _off := true                        ## and only after letting go of the key, or stepping away from them
+var _off := true                        ## and only after stepping away from them, or with the use key
 var _near := {}                         ## scratch of _separate(): cell -> bodies in it
 
 
@@ -207,8 +207,8 @@ func _climb(o: Orders) -> void:
 	## Walk into a flight of stairs and you are on the next floor. Things on wheels stay behind.
 	_landed -= Tune.DT
 	var still := o.move.length() < 0.3
-	if not _off:
-		_off = still or not campus.by_stairs(player.pos, 32.0)
+	if not _off:                 # letting go of the key is not enough: straight on would lead back down again
+		_off = not campus.by_stairs(player.pos, 40.0)
 	if _landed > 0.0 or not _off or player.hp <= 0 or still:
 		return
 	var s := campus.stairs_at(player.pos)
@@ -218,8 +218,19 @@ func _climb(o: Orders) -> void:
 	if player.grab != "":
 		cue("stairs_no", player.pos, {"why": "wheels"})
 		return
+	climb()
+
+
+func climb() -> void:
 	var from := player.pos
+	var s := campus.stairs_at(from, 40.0)
+	if s.is_empty():
+		return
+	player.pos = s.at
 	hop(player)
+	player.vel = Vector2.ZERO
+	player.face = Vector2.DOWN       # out of the stairs, not back into them
+	_landed = 0.6
 	_off = false
 	for q in sick:       # whoever was right behind saw where the player went
 		if q.delay <= 0.0 and q.tgt == "player" and q.unseen < 1.5 and q.pos.distance_squared_to(from) < 220.0 * 220.0:

@@ -26,9 +26,9 @@ START = {
 FROM = {"crisis": ["crisis_1"], "dawn": ["dawn_2", "crisis_1"], "dusk": ["crisis_2", "dawn_2"], "third": ["dawn_3", "crisis_2"]}
 
 
-def run(box: str, plan: str, start: str, saves: str, no_import=True) -> str:
+def run(box: str, plan: str, start: str, saves: str, no_import=True, limit=170) -> str:
     begin = ["--play", "--seed", "1"] if start == "day" else ["--load", FROM[start][0].split("_")[0]]
-    cmd = [sys.executable, "tools/dev/sbx.py", box, *(["--no-import"] if no_import else []), "--timeout", "170", "--", "--headless", "--fixed-fps", "60",
+    cmd = [sys.executable, "tools/dev/sbx.py", box, *(["--no-import"] if no_import else []), "--timeout", str(limit), "--", "--headless", "--fixed-fps", "60",
            "-s", "res://tests/play_keys.gd", "++", plan, *begin, "--saves", saves.replace("\\", "/"), "--unattended"]
     return subprocess.run(cmd, capture_output=True).stdout.decode("utf-8", "replace")
 
@@ -42,7 +42,7 @@ def main() -> int:
         list(pool.map(lambda b: subprocess.run([sys.executable, "tools/dev/sbx.py", b], capture_output=True), boxes))
     if "--fresh" in sys.argv or not os.path.exists(os.path.join(played, "steps", "dawn_3.json")):
         shutil.rmtree(played, ignore_errors=True)
-        text = run("main", "a_all_home", "day", played)
+        text = run("main", "a_all_home", "day", played, limit=400)      # two nights in one go
         print([t for t in text.splitlines() if "with keys" in t] or text[-800:], flush=True)
     names = args or list(START)
     todo = list(names)

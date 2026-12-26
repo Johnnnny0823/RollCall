@@ -160,7 +160,7 @@ const ACT := {
 	"roll": "開始點名", "clue_cen": "看阿岑的空位", "clue_you": "看阿佑的空位", "clue_man": "看小滿的空位",
 	"breakfast": "吃早餐", "plan": "看今天的黑板", "intercom": "用分區廣播", "supplies": "搬補給箱",
 	"pick_plate": "撿起護片（{0}）", "pick_pick": "撿起開鎖工具（{0}）", "pick_lock": "撬開置物櫃（{0} 道鎖）", "need_pick": "置物櫃鎖著", "pick_door": "撬開門鎖（{0} 道鎖）",
-	"look_out": "往窗外看", "stash": "把材料收進箱子（{0}）", "wait_dark": "休息，等天黑", "chat": "搭話",
+	"stairs_up": "上樓", "stairs_down": "下樓", "look_out": "往窗外看", "stash": "把材料收進箱子（{0}）", "wait_dark": "休息，等天黑", "chat": "搭話",
 	"meet_guard": "跟林伯說話", "meet_zhe": "跟阿哲說話", "meet_stu_a": "跟阿妤說話", "meet_stu_b": "跟家豪說話", "meet_stu_c": "跟小昀說話",
 }
 

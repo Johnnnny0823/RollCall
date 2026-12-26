@@ -301,6 +301,13 @@ static func stairs(b: Bot) -> void:
 		await C.frames(b, 50)
 		b.check((b.main.view.to_screen(w.player.pos) as Vector2).distance_to(b.main.get_viewport().get_visible_rect().size / 2.0) < 330.0, "the picture came along")
 		if way[0] == "a":
+			var at := w.player.pos
+			for i in 3:                # the key again, and again
+				b.o.move = Vector2.UP
+				await C.ticks(b, 25)
+				b.halt()
+				await C.ticks(b, 8)
+			b.check(w.player.pos.distance_to(at) < 40.0, "going straight on does not lead back down", "%s from %s" % [w.player.pos / 16.0, at / 16.0])
 			var look: Dictionary = {}
 			for q: Dictionary in w.campus.looks:
 				if w.nav.reaches(w.nav.walk, w.player.pos, w.campus.open_near((q.pos as Vector2) + Vector2(0, 8), 6.0)) and (look.is_empty() or (q.pos as Vector2).distance_to(w.player.pos) < (look.pos as Vector2).distance_to(w.player.pos)):

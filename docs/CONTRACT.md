@@ -439,3 +439,14 @@ are already solid (balloons, bunting, posters, signs), because the first night i
 `stage_drum` (24x24), `flag_stand` (20x60), `lost_hat`, `lost_cane`, `lost_balloon`, `lost_sash` (flat, small).
 
 **Portraits**: `suit` calm, tense, glad. **Name**: `Lines.NAMES.suit` = 許先生.
+
+### 9.6 What was added while the rules were written
+
+- `Passer`: `kind` (`any parent child elder …`), `kin` (id of the grown-up a child belongs to: both always run together), `safe` (nobody can catch them), `fate`, `turns`, `seen`; the man with the pram is a `Passer` with id and role `suit`, his animations `cower idle walk knock sit`.
+- `w.flags.crash = [x, y]` foot of the car in the wall, from the event `crash` on (box `w.wreck()`); before that no car, no skid marks. `w.flags.fair = {all, out, seen_out, turned, down}` how many people there were and what became of them (`out` got away, `seen_out` of them in sight of the player, `turned` got up again as infected, `down` lie there).
+- `w.lying` stays for all three days; on the third morning the bodies in the old quad are `covered`.
+- More events: `car_hit` (somebody struck a car), `baby_wakes`, `scream` with `how` `short long cut`, `mutter` with style `scream` or `wail`, `turned_one` with `who` = id of the person that got up, `full` with `why` `baby`, `knocking` with `kind` `person`.
+- Notes for the notebook and the recap: `baby_heard baby_taken baby_home baby_gone suit_seen suit_no suit_out suit_in suit_left` (`n` = things he took), `met_runner met_wailer met_breaker covered`.
+- Prompts: `ext` (take the extinguisher), `pick_ext`, `baby_take`, `baby_lay`, `baby_soothe`, `stairs_up`, `stairs_down` (0.3.1: only right after coming out of the stairs).
+- Timeline of the panic, seconds of phase `siren`: `fair_pa wrong_0` 3, bell 5, crash 8, first fire 12, `wrong_1` 16, flicker 21, blackout 24.
+- Loudspeaker text `Lines.pa(key)`: `calm_0…6` in the afternoon, `wrong_0…1`.

@@ -229,6 +229,7 @@ func _stairs() -> void:
 			w.player.pos = from
 			w.player._prev = from
 			w._landed = 0.0
+			w._off = true
 			var region := w.campus.region_of(from)
 			var o := Orders.new()
 			var t := 0.0
@@ -247,6 +248,7 @@ func _stairs() -> void:
 	for st: Dictionary in w.campus.stairs:
 		w.player.pos = st.a_out
 		w._landed = 0.0
+		w._off = true
 		_run(w, 0.1)
 		var o := Orders.new()
 		o.move = Vector2.UP
@@ -258,6 +260,44 @@ func _stairs() -> void:
 			hops += int(w.campus.region_of(w.player.pos) != was)
 		twice += int(hops != 1)
 	_check(twice == 0, "holding the key goes up one flight and stays there", "%d wrong" % twice)
+	# letting go and going straight on: nobody wants to be back where they came from
+	var back := 0
+	var asked := 0
+	var again := 0
+	for st: Dictionary in w.campus.stairs:
+		for end in 2:
+			w.player.pos = st.a_out if end == 0 else st.b_out
+			w._landed = 0.0
+			w._off = true
+			_run(w, 0.1)
+			var o := Orders.new()
+			var home := w.campus.region_of(w.player.pos)
+			o.move = Vector2.UP
+			for i in 60:
+				w.tick(o)
+			var there := w.campus.region_of(w.player.pos)
+			for i in 300:                # up, nothing, up, nothing
+				o.move = Vector2.UP if i % 50 < 35 else Vector2.ZERO
+				w.tick(o)
+			back += int(there == home or w.campus.region_of(w.player.pos) != there)
+			o.move = Vector2.ZERO
+			o.use_hit = true
+			w.tick(o)
+			o.use_hit = false
+			w.tick(o)
+			asked += int(w.campus.region_of(w.player.pos) != home)
+			_run(w, 0.8)
+			o.move = Vector2.DOWN
+			for i in 30:
+				w.tick(o)
+			o.move = Vector2.UP
+			for i in 90:
+				w.tick(o)
+			again += int(w.campus.region_of(w.player.pos) != there)
+			w.events.clear()
+	_check(back == 0, "letting go and walking straight on does not lead back", "%d wrong" % back)
+	_check(asked == 0, "the use key does", "%d wrong" % asked)
+	_check(again == 0, "and so does walking off and coming back", "%d wrong" % again)
 	# a companion follows upstairs
 	var up: Dictionary = w.campus.stairs[0]
 	w.mates.cen.pos = (up.a_out as Vector2) + Vector2(0, 10)

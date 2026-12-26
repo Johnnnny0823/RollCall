@@ -27,6 +27,8 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 		"stash":
 			if Items.stow(w) == 0:
 				w.cue("stash_no", w.anchor("stash"))
+		"stairs":
+			w.climb()
 		"look_out":
 			w.flags.look = String(f.arg)
 			p.vel = Vector2.ZERO

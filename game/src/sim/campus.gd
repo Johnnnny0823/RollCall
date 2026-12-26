@@ -263,13 +263,13 @@ func under(p: Vector2) -> Vector2:
 	return p + Vector2(q.over[0] - q.x, q.over[1] - q.y) * T
 
 
-func stairs_at(p: Vector2) -> Dictionary:
-	## {id, to, up} when p stands on a landing: `to` is where one comes out.
+func stairs_at(p: Vector2, near := 10.0) -> Dictionary:
+	## {id, at, to, up} when p stands on a landing: `to` is where one comes out.
 	for s: Dictionary in stairs:
-		if s.a.distance_squared_to(p) < 100.0:
-			return {"id": s.id, "to": s.b_out, "up": true}
-		if s.b.distance_squared_to(p) < 100.0:
-			return {"id": s.id, "to": s.a_out, "up": false}
+		if s.a.distance_squared_to(p) < near * near:
+			return {"id": s.id, "at": s.a, "to": s.b_out, "up": true}
+		if s.b.distance_squared_to(p) < near * near:
+			return {"id": s.id, "at": s.b, "to": s.a_out, "up": false}
 	return {}
 
 
