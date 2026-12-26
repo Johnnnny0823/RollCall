@@ -277,7 +277,7 @@ func test_clue() -> void:
 
 func test_breakfast() -> void:
 	await use(Scenes.dawn(3, ["you", "man"], "a"))
-	for who: String in ["man", "you", "cen", "none"]:
+	for who: String in ["man", "you", "cen", "none", "man_again", "you_hurt", "you_again"]:
 		await sheet("breakfast", who)
 		if who in ["man", "cen"]:
 			await key(KEY_E)

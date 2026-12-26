@@ -20,15 +20,16 @@ func _draw() -> void:
 	var y := base.y
 	pen.box(x + 5, y + 8, extent.x, extent.y, Color(UiLook.INK, 0.45))
 	pen.tex(UiLook.made("desk_b", func() -> Texture2D: return UiArt.desk(456, 248, 8).tex()), x, y)
-	var from := who if Words.BREAKFAST.has(who) else "none"
+	var note := who if Words.BREAKFAST.has(who) else "none"
+	var from := note.get_slice("_", 0)          # "man_again" is still from her, with other words
 	if from == "none":
 		_shadow(pen, x + 228, y + 128, 62)
 		pen.icon_mid("ui_ration", x + 228, y + 108)
 	else:
-		_things(pen, x + 92, y + 146, from)
-		_note(pen, x + 184, y + 20, from)
-	var s: String = Words.BREAKFAST_GOT[from]
-	var got: String = {"man": "key", "you": "kit"}.get(from, "")
+		_things(pen, x + 92, y + 146, from, note)
+		_note(pen, x + 184, y + 20, from, note)
+	var s: String = Words.BREAKFAST_GOT[note]
+	var got: String = {"man": "key", "you": "kit"}.get(note, "")
 	var wide := UiLook.width(s) + (24 if got != "" else 0) + 16
 	var gx := x + 228 - wide / 2
 	pen.tape(gx, y + 183, wide, 20, "black", 5, 0.9)
@@ -44,10 +45,10 @@ static func _shadow(pen: UiPen, x: int, y: int, w_px: int) -> void:
 	pen.box(x - w_px / 2 + 5, y + 3, w_px - 6, 1, Color(UiLook.INK, 0.2))
 
 
-func _things(pen: UiPen, x: int, y: int, from: String) -> void:
+func _things(pen: UiPen, x: int, y: int, from: String, note: String) -> void:
 	## The bag, and beside it whatever that person would have put there.
 	var bag := UiLook.icon_size("ui_bag")
-	if from == "man":      # its bow sticks out from under the bag
+	if note == "man":      # its bow sticks out from under the bag
 		pen.icon("key", x + 18, y - 6)
 	_shadow(pen, x - 8, y, bag.x - 14)
 	pen.icon("ui_bag" if bag.x > 0 else "bread_bag", x - 8 - bag.x / 2, y - bag.y)
@@ -67,10 +68,10 @@ func _things(pen: UiPen, x: int, y: int, from: String) -> void:
 			_steam(pen, x + 41, y - 30)
 
 
-func _note(pen: UiPen, x: int, y: int, from: String) -> void:
+func _note(pen: UiPen, x: int, y: int, from: String, note: String) -> void:
 	pen.tex(UiLook.made("bnote", func() -> Texture2D: return UiArt.slip(252, 152, UiLook.PAPER, 77).tex()), x, y)
 	pen.tape(x + 98, y - 6, 54, 13, "cream", 3)
-	var list: Array = Words.BREAKFAST[from]
+	var list: Array = Words.BREAKFAST[note]
 	var top := y + 20
 	for i in 3:
 		var a := clampf((t - 0.15 - i * 0.22) * 4.0, 0.0, 1.0)

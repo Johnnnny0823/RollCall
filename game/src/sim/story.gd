@@ -316,7 +316,7 @@ static func _night(w: World) -> void:
 		_clinic_watch(w)
 		if not Items.open(w):
 			_first_shelter(w)
-	if (t > 26.0 or w.is_set("crowded")) and _once(w, "need_cart"):
+	if (t > 26.0 or w.is_set("crowded")) and _once(w, "need_cart") and w.mates.man.mode != "ride":
 		w.say("you", "you_need_cart", 6.0 if w.is_set("once_trapped") else 0.0)
 	open_for_knock(w)
 	if w.is_set("evac"):
@@ -649,12 +649,22 @@ static func eat_breakfast(w: World) -> void:
 		if w.home(id):
 			from = id
 			break
+	var note := from
 	if from == "man":
-		w.flags.has_key = true
-		w.note("got_key")
+		if w.is_set("has_key"):
+			note = "man_again"
+		else:
+			w.flags.has_key = true
+			w.note("got_key")
+	elif from == "you":
+		var kit: Thing = w.things.get("kit_gift")
+		if kit == null:
+			note = "you_hurt"            # he keeps it for the wound he is waiting to see
+		elif kit.at != "":
+			note = "you_again"
 	w.flags.breakfast_from = from
 	w.note("breakfast", {"from": from})
-	w.cue("panel", w.player.pos, {"name": "breakfast", "who": from})
+	w.cue("panel", w.player.pos, {"name": "breakfast", "who": note})
 
 
 static func _choice(w: World, pick: String) -> void:
@@ -671,7 +681,7 @@ static func _choice(w: World, pick: String) -> void:
 				if v == "end":
 					if w.day >= Days.LAST:
 						_finish(w, "end")
-				elif not (v == "lab" and w.is_set("met_zhe")):
+				elif not (v == "lab" and w.is_set("met_zhe") and not w.is_set("zhe_gone")):
 					w.flags.plan = v
 					w.flags.planned = true
 					w.note("plan", {"what": v})
@@ -726,6 +736,10 @@ static func talk(w: World, id: String) -> void:
 	var i: int = w.flags.get("n_" + base, 0)
 	w.flags["n_" + base] = i + 1
 	var key := base + str(i % maxi(1, Lines.count(base)))
+	if id == "man" and w.phase == "dawn" and w.is_set("ate") and not w.is_set("has_key"):
+		w.flags.has_key = true           # she came back after breakfast, or it was not hers
+		w.note("got_key_man")
+		key = "man_key"
 	if quiet(w):
 		w.talk(key)
 	else:
@@ -750,7 +764,9 @@ static func goal(w: World) -> String:
 			var away := missing(w) > 0
 			if w.campus.in_zone(w.player.pos, "base"):
 				if w.day > 1:
-					return "wave" if w.is_set("wave_on") else "hold_later"
+					if w.is_set("wave_on"):
+						return "wave"
+					return "hold_later" if int(w.flags.get("wave_n", 0)) < Days.waves(w).size() else "hold_done"
 				return "hold_missing" if away else "hold"
 			if w.day > 1:
 				return "go_base"

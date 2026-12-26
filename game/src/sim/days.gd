@@ -235,8 +235,12 @@ static func plans(w: World) -> Array:
 		if not w.home(id) and not m.known_dead:
 			out.append(["plan:" + id, p.find.replace("{0}", Lines.NAMES[id]), p.find_note.replace("{0}", w.campus.zone_name(m.last_place)), true, m.last_place])
 	var crate: Thing = w.things.get("crate")
-	var fetched := crate != null and w.campus.in_zone(w.cart().pos if crate.at == "cart" else crate.pos, "base")
-	out.append(["plan:supplies", p.supplies, p.supplies_done if fetched else p.supplies_note, not fetched, "coop"])
+	var spot := "coop"
+	if crate != null:
+		spot = w.campus.zone_id(w.cart().pos if crate.at == "cart" else (w.player.pos if crate.at == "hand" else crate.pos))
+	var fetched := crate != null and spot == "base"
+	var told: String = p.supplies_note if spot == "coop" else p.supplies_out.replace("{0}", w.campus.zone_name(spot))
+	out.append(["plan:supplies", p.supplies, p.supplies_done if fetched else told, not fetched, spot])
 	out.append(["plan:gear", p.gear, p.gear_done if _geared(w) else p.gear_note, not _geared(w), "lockers"])
 	if w.is_set("zhe_gone"):
 		out.append(["plan:lab", p.lab, p.lab_gone, not w.is_set("lab_seen_after"), "e201"])
@@ -269,6 +273,9 @@ static func _boarded(w: World) -> bool:
 
 static func check(w: World) -> void:
 	## Has the thing on the board been done?
+	if w.is_set("zhe_gone") and not w.is_set("lab_seen_after") and w.campus.in_zone(w.player.pos, "e201"):
+		w.flags.lab_seen_after = true
+		w.note("lab_after")
 	var plan: String = w.flags.get("plan", "")
 	if plan in ["", "rest"]:
 		return
@@ -307,6 +314,8 @@ static func meet(w: World, id: String) -> void:
 		"stu_a", "stu_b", "stu_c":
 			if w.phase == "day":
 				w.talk("stu_day")
+			elif w.day == 1 and not w.is_set("seen_t102"):      # still waiting in 102
+				w.talk("stu_night")
 			elif id == "stu_c":
 				if w.is_set("stu_c_told"):
 					w.talk("can_again")
@@ -377,6 +386,10 @@ static func picked(w: World, k: String, v: String) -> void:
 				return
 			Items.spend(w, "bread", 1)
 			w.flags.stu_fed = true
-			w.flags.picked_lk_sport3 = true
 			w.note("fed_stu")
-			w.talk("stu_bread")
+			if w.is_set("picked_lk_sport3"):       # her locker is open already
+				Items.give(w, "plate", 1)
+				w.talk("stu_plate")
+			else:
+				w.flags.picked_lk_sport3 = true
+				w.talk("stu_bread")

@@ -421,6 +421,58 @@ func _people() -> void:
 	var had := Items.have(w, "bread")
 	Story._choice(w, "stu:bread")
 	_check(Items.have(w, "bread") == had - 1 and w.is_set("picked_lk_sport3"), "bread for the key of a locker")
+	_words()
+
+
+func _said(w: World) -> String:
+	## The last conversation that was opened.
+	var id := ""
+	for e: Dictionary in w.events:
+		if e.e == "dialog":
+			id = e.get("id", "")
+	w.events.clear()
+	return id
+
+
+func _words() -> void:
+	## Nobody says something that has not happened yet, and nothing on the board stays open for good.
+	var w := Scenes.night(1, "a", true, 0.0)
+	for s in w.sick:
+		s.delay = 1e6
+	w.events.clear()
+	Days.meet(w, "stu_a")
+	_check(_said(w) == "stu_night" and not w.is_set("met_stu"), "before the knock the three of 102 only wait")
+	w = Scenes.dawn(1)
+	for s in w.sick:
+		s.delay = 1e6
+	w.flags.rolled = true
+	w.flags.ate = true
+	w.flags.erase("has_key")
+	w.events.clear()
+	Story.talk(w, "man")
+	_check(_said(w) == "man_key" and w.is_set("has_key"), "who comes back after breakfast still hands over the key")
+	Story.talk(w, "man")
+	_check(_said(w) != "man_key", "once")
+	w.flags.zhe_gone = true
+	w.flags.met_zhe = true
+	Story._choice(w, "plan:lab")
+	_check(w.flags.get("plan", "") == "lab", "the lamp that went out can be chosen")
+	w.player.pos = w.anchor("zhe")
+	Days.check(w)
+	_check(w.flags.get("plan", "") == "" and w.is_set("lab_seen_after"), "and is done once somebody looked")
+	var crate := Items.spawn(w, "crate", w.anchor("e201_out"), 1, "crate")
+	var row: Array = Days.plans(w).filter(func(r: Array) -> bool: return r[0] == "plan:supplies")[0]
+	_check(row[3] and row[4] == w.campus.zone_id(crate.pos) and w.things.has("crate") and not "合作社" in row[2], "the board knows where the crate was left", row[2])
+	w = Scenes.dawn(1)
+	w.day = 2
+	w.phase = "night"
+	w.player.pos = w.anchor("seat_player")
+	w.flags.wave_n = 0
+	_check(Story.goal(w) == "hold_later", "they are still to come")
+	w.flags.wave_n = 9
+	_check(Story.goal(w) == "hold_done", "after the last of them the goal is to lie down")
+	_check(UiFacts.line(w, {"key": "roll_2", "n": 4}).contains("4"), "four people are four", UiFacts.line(w, {"key": "roll_2", "n": 4}))
+	_check(UiFacts.line(w, {"key": "plan_find_cen_2", "what": "find_cen"}) == "", "finding somebody is told once")
 
 
 func _saves() -> void:

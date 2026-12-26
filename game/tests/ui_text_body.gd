@@ -265,7 +265,7 @@ func look_sheets() -> void:
 	for who: String in ["cen", "you", "man"]:
 		open(away, "clue", who)
 		judge(await shoot(), sheet_of(hud.panel))
-	for who: String in ["man", "you", "cen", "none"]:
+	for who: String in ["man", "you", "cen", "none", "man_again", "you_hurt", "you_again"]:
 		open(away, "breakfast", who)
 		judge(await shoot(), sheet_of(hud.panel))
 	var together := hard(["cen", "you", "man"])

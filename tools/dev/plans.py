@@ -1,6 +1,6 @@
 """Play several whole games on the bare simulation, four engines at a time.
 
-  python tools/dev/plans.py PLAN[:SEED,SEED] ...      default seeds 1,2,3
+  python tools/dev/plans.py [--two] PLAN[:SEED,SEED] ...      default seeds 1,2,3; --two leaves two engines to others
 
 Prints one line per game. The full story of each is in test-output/RollCall/sim/PLAN_SEED.txt.
 """
@@ -21,8 +21,8 @@ def play(job):
 
 
 def main():
-    args = sys.argv[1:] or ALL
-    boxes = ["main", "main2", "main3", "main4"]
+    args = [a for a in sys.argv[1:] if a != "--two"] or ALL
+    boxes = ["main", "main2", "main3", "main4"][:2 if "--two" in sys.argv else 4]
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda box: subprocess.run([sys.executable, "tools/dev/sbx.py", box], capture_output=True), boxes))
     todo = []

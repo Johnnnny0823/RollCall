@@ -62,7 +62,7 @@ static func where(w: World, id: String) -> Dictionary:
 		return {"text": Words.fill(b.day, zone(w, m.last_place)), "sure": true}
 	if at_home and (m.home_night or w.campus.in_zone(w.player.pos, "base")):
 		var e := entry(w, "home_" + id)
-		return {"text": Words.fill(b.home_at, Lines.clock(e.clock)) if not e.is_empty() and not e.get("early", false) else b.home, "sure": true}
+		return {"text": Words.fill(b.home_at, Lines.clock(e.clock)) if w.day == 1 and not e.is_empty() and not e.get("early", false) else b.home, "sure": true}
 	if absf(w.clock - m.last_clock) < 0.3 and m.last_note != "radio":
 		return {"text": Words.fill(b.wait if m.mode == "wait" else b.near, zone(w, m.last_place)), "sure": true}
 	var key: String = b.radio if m.last_note == "radio" else b.last
@@ -133,7 +133,7 @@ static func line(w: World, e: Dictionary) -> String:
 		var what := String(e.get("what", ""))
 		if what.begins_with("lost_"):
 			return Words.fill(t.done_lost, Words.name_of(what.trim_prefix("lost_")))
-		return Words.fill(t.done_on, Words.plan_name(what)) if not Lines.NAMES.has(what) else ""      # finding somebody has a line already
+		return Words.fill(t.done_on, Words.plan_name(what)) if not Lines.NAMES.has(what.trim_prefix("find_")) else ""      # finding somebody has a line already
 	if who.is_valid_int():                 # one of the later days
 		match key.trim_suffix("_" + who):
 			"night":
@@ -143,7 +143,7 @@ static func line(w: World, e: Dictionary) -> String:
 			"rested":
 				return t.rested
 			"roll":
-				return Words.fill(t.roll, int(e.get("n", 0)) + 1)
+				return Words.fill(t.roll, int(e.get("n", 1)))      # the player is counted already
 	for lead: String in ["down_", "silent_", "dead_", "saved_"]:
 		if key.begins_with(lead) and Lines.NAMES.has(who):
 			return Words.fill(t[lead.trim_suffix("_")], Words.name_of(who), zone(w, e.get("place", "")))
@@ -341,7 +341,7 @@ static func goal_zone(w: World) -> String:
 			for id: String in ["you", "man", "cen"]:
 				if not w.home(id) and not (w.mates[id] as Mate).known_dead:
 					return (w.mates[id] as Mate).last_place
-		"go_base", "hold", "hold_later", "wave", "roll", "eat", "plan", "free", "rest", "dusk", "door":
+		"go_base", "hold", "hold_later", "hold_done", "wave", "roll", "eat", "plan", "free", "rest", "dusk", "door":
 			return "base"
 		"supplies", "gear", "lab":
 			for row: Array in Story.plans(w):

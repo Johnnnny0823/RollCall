@@ -968,7 +968,7 @@ func _show_room(w: World) -> void:
 	_shine(_props.vending, 0.32 * light.mains)
 	_shine(_props.sign_exit, 0.75 * light.night if dawn else 0.75 * maxf(light.night, 1.0 - light.mains))
 	_props.tray.visible = dawn
-	_props.breakfast.visible = dawn
+	_props.breakfast.visible = dawn and not w.is_set("ate")
 	_props.supplies.visible = not w.is_set("took_supplies")
 	var rolled := w.is_set("rolled")
 	for id: String in _seats:
