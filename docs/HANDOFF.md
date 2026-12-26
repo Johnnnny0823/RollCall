@@ -16,23 +16,21 @@
 
 ## 現在在哪裡
 
-- **0.4.0「校慶那天」已完成**，可以玩：`D:\AI-Workspace\artifacts\RollCall\0.4.0\RollCall.exe`。使用者還沒回報試玩心得。
-- **0.5.0「出事前一晚」做完、已合回正式專案，但還沒匯出執行檔。** 想先看可以雙擊 `PLAY.cmd`，標題選「新的開始」。
+- **0.5.0「出事前一晚」已匯出**：`D:\AI-Workspace\artifacts\RollCall\0.5.0\RollCall.exe`。使用者還沒回報 0.4.0 與 0.5.0 的試玩心得。
+- 原始碼公開在 https://github.com/Johnnnny0823/RollCall （使用者 2026-12-27 同意）。之後的推送仍要先問。
 - `scratch\RollCall\v05` 是舊的工作副本，內容已合回，之後**直接在正式專案改**。
 - 測試細節與數字在 `STATUS.md`。
 
 ## 接下來做什麼
 
-1. 讀下面「0.5 獨立驗收的結果」，修裡面的缺點。
-2. 查 `lockers` 為什麼變難：真鍵盤第二天去體育中心更衣室開鎖，連續三次倒下，0.4 過得了。輸出在 `D:\AI-Workspace\test-output\RollCall\cases\lockers.txt`。先比較更衣室附近的感染者數量與機器人路線，再決定要不要調整。
-3. 重跑 `core_check`（合回後因電腦太慢沒跑完），跑 `view_check`、`frames.py`（電腦空閒、使用者沒開遊戲時），重跑 `hurry`。規格目標是 95% 的幀在 16.7 毫秒內，沒達到就照實寫。
-4. 修完再請一位新的子代理驗收，然後 `export.py` 匯出 0.5.0，更新 `STATUS.md`，提交。
-5. 把執行檔路徑給使用者，並問：好友們的性別與長相、角色分配好不好、中原大學宿舍的細節、開場能不能跳過（目前標題可選「直接到校慶」）。
-6. 之後照 `docs/M3.md`：0.5 沒做的運動會、社團招生攤位、資訊社劇情；0.6 新校園、大教室、游泳池、生物實驗室、健康中心；0.7 班導與病嬌的主要戲份、`docs/M2.md` 的三群人與救援隊。
+1. 問使用者：0.5.0 的試玩心得、好友們的性別與長相、角色分配好不好、宿舍的細節、開場能不能跳過、去更衣室會不會太難。
+2. 查偶發的慢幀：第二晚約 730 秒與 808 秒各有一幀 340–360 毫秒，早上 475、489 秒約 160 毫秒。用 `frames.py siege dawn`，畫面只佔幾毫秒，問題在模擬或存檔。
+3. 小缺點：早上人群仍偶有相同外型；206 的窗戶看不出開著；任務頁小地圖的「地下」蓋住「洛克齋」；最短路線只會注意到一個徵兆；`hurry` 倍率不足。
+4. 之後照 `docs/M3.md`：0.5 沒做的運動會、社團招生攤位、資訊社劇情；0.6 新校園、大教室、游泳池、生物實驗室、健康中心；0.7 班導與病嬌的主要戲份、`docs/M2.md` 的三群人與救援隊。
 
-## 0.5 獨立驗收的結果（2026-12-27，沒看過實作的子代理，用真鍵盤玩）
+## 0.5 第一次獨立驗收的結果（2026-12-27，沒看過實作的子代理，用真鍵盤玩）
 
-**結論：還不能發布，但很接近。** 從宿舍玩到第一晚停電，沒有當機、程式錯誤或卡死。大宿舍與畫面尺度兩項達成；徵兆與角色兩項部分達成。圖在 `D:\AI-Workspace\screenshots\RollCall\accept05\`（`s_*.png` 是總覽），腳本在 `scratch\RollCall\accept05\route.gd`。以下**全部還沒修**，1 到 6 先修。標「讀碼」的是只讀程式，沒有玩到。
+**結論：還不能發布，但很接近。** 從宿舍玩到第一晚停電，沒有當機、程式錯誤或卡死。大宿舍與畫面尺度兩項達成；徵兆與角色兩項部分達成。圖在 `D:\AI-Workspace\screenshots\RollCall\accept05\`（`s_*.png` 是總覽），腳本在 `scratch\RollCall\accept05\route.gd`。**已在 0.5.0 處理**，只有 12 與 14 是部分修好；以下留作紀錄。標「讀碼」的是只讀程式，沒有玩到。
 
 | # | 缺點 | 怎麼重現、線索 |
 |---|---|---|
@@ -84,7 +82,7 @@
 
 | 東西 | 位置 |
 |---|---|
-| 正式專案（git，分支 main，沒有遠端） | `D:\AI-Workspace\worktrees\RollCall` |
+| 正式專案（git，分支 main，遠端 origin 在 GitHub，公開） | `D:\AI-Workspace\worktrees\RollCall` |
 | 0.5 工作副本（沒有 git） | `D:\AI-Workspace\scratch\RollCall\v05`：`game`、`tools`、`docs_new`（0.5 的 HOWTO、ASSETS、CONTRACT）、`pics`（人物與房間圖） |
 | 給玩家的執行檔 | `D:\AI-Workspace\artifacts\RollCall\<版本>\RollCall.exe` |
 | 測試輸出、截圖 | `D:\AI-Workspace\test-output\RollCall`、`D:\AI-Workspace\screenshots\RollCall` |
