@@ -25,6 +25,11 @@ var turns := false    ## lying there: gets up again
 var seen := false     ## the player saw them run
 var covered := false  ## somebody has laid a sheet over them
 
+var job := ""         ## the evening before: what they are doing (map.json "lives")
+var room := ""        ## and where they live
+var who := ""         ## a name to talk to that is not a role in the scenes
+var raised := 0.0     ## px above the floor: asleep in a bunk
+
 var _aim := Vector2.ZERO
 var _was := Vector2.ZERO
 var _held := 0        ## looks in a row at which they had not got anywhere

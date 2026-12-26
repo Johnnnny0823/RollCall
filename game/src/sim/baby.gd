@@ -149,8 +149,8 @@ static func lay_down(w: World) -> void:
 	w.cue("baby_home", w.anchor("baby_bed"))
 	w.note("baby_home")
 	Items.gain(w, 40, "baby")
-	for id: String in ["man", "you", "cen"]:
-		if w.home(id):
+	for id: String in ["man", "you", "cen", "yang"]:
+		if w.mates.has(id) and w.home(id):
 			w.say(id, id + "_baby_home", 1.0)
 			break
 

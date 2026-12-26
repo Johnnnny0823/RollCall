@@ -105,12 +105,18 @@ func _song() -> void:
 			sp.vol = 0
 			sp.song = 0.0
 			(w.battery_at("speaker") as Thing).charge = 30.0
-			for i in some.size():
-				var s: Sick = some[i]
-				s.pos = Vector2(63.0 + 1.8 * i, 17.5 + 1.7 * (i % 4)) * 16.0
-				s.enter("idle")
 			sp.playing = true
-			Scenes.run(w, 32.0)
+			for k in 64:
+				for i in some.size():        # they stay where they are for as long as they hear nothing
+					var s: Sick = some[i]
+					if not w.is_set("song_got"):
+						s.tgt = ""
+						s.heat = 0.0
+						s.mem = 0.0
+						s.drop_path()
+						s.pos = Vector2(63.0 + 1.8 * i, 17.5 + 1.7 * (i % 4)) * 16.0
+						s.enter("idle")
+				Scenes.run(w, 0.5)
 			var by := w.sick.filter(func(s: Sick) -> bool: return s.delay <= 0.0 and s.group != "street" and s.pos.distance_to(w.player.pos) < 200.0).size()
 			_check(w.is_set("song_far_1"), "turned down low it does not get there, and that is said", "got %s, at %.1f s, %s, %d near, hp %d" % [w.is_set("song_got"), sp.song, sp.playing, by, w.player.hp])
 		else:

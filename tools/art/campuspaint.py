@@ -35,12 +35,16 @@ try:
 except ImportError:
     D = None
 
+if D:                                       # every room of the dormitory in its own colours
+    WL.INSIDE.update(D.dormdress.walls(WL.style))
+
 T, W, H, GROUND = C.T, C.W, C.H, C.GROUND
 OW, OH = C.M.W, C.M.H                       # the old quad, tiles
 CODE, FLOOR, ROOF = WL.CODE, WL.FLOOR, WL.ROOF
 GAP = (18, 46, 6, 4)                        # the only tiles of the old block that may change: the south gate
 DARK = rgb("#15121c")
-OUT_EAST = ((50, 56), (112, 116))           # rows where a road goes through the eastern wall
+OUT_EAST = ((50, 56), (122, 126))           # rows where a road runs on past the eastern edge
+EDGE = 325                                  # and the first column of what lies beyond
 
 
 def up(m: np.ndarray) -> np.ndarray:
@@ -51,7 +55,7 @@ def up(m: np.ndarray) -> np.ndarray:
 # Which material lies where
 # --------------------------------------------------------------------------
 MAT = {
-    "a": F.asphalt, "s": F.city, "r": F.tartan, "q": F.water, "g": F.lawn, "i": F.bricks, "x": None,
+    "a": F.asphalt, "s": F.city, "r": F.tartan, "h": F.tartan, "q": F.water, "g": F.lawn, "i": F.bricks, "x": None,
     "c": lambda p: F.slabs(p, "#a39b95", "#bcb2a6", 24, 12),
     "square": lambda p: F.slabs(p, "#b5a791", "#cfc2a8", 32, 16, "#8c8072"),
     "forecourt": lambda p: F.bricks(p, ("#8c7f86", "#9a8d90", "#a89b9a", "#93868c"), "#6f6670"),
@@ -79,10 +83,17 @@ MAT = {
     "lib.t": lambda p: F.inlay(p, "#cdbfa6", "#d8ccb4", "#6e4a40"), "lib_stacks": lambda p: F.carpet(p, "#74474a", "#9a6a5c", 32, "loom"),
     "lib_study": lambda p: F.carpet(p, "#74474a", "#9a6a5c", 32, "loom"), "lib_desk": lambda p: F.carpet(p, "#5d6656", "#7e8a6c"),
     "lib2_read": lambda p: F.carpet(p, "#47614f", "#728a66", 32, "loom"),
+    # 洛克齋: speckled terrazzo everywhere, worn boards in the rooms, every room in its own colour (dormdef.TINTS)
+    "dorm.t": lambda p: F.terrazzo(p, "#b9b3a2", "#c9c2ae"), "dorm.w": lambda p: F.planks(p, "#a67a52"), "dorm.u": lambda p: F.tiles(p, "#bfdcd6", "#abcdc7", 8, "#8db3ad", "random"),
+    "dorm.o": lambda p: F.carpet(p, "#8a4f45", "#b0705a", 32, "loom"), "dorm.l": lambda p: F.carpet(p, "#4d6470", "#76909a"), "dorm.p": lambda p: F.tiles(p, "#d3c49c", "#c2b189"),
+    "dorm.c": lambda p: F.concrete(p, "#918b8a", "#a39c98", 48), "dorm.e": lambda p: F.concrete(p, "#7c7678", "#8e8787", 48), "dorm.j": F.rubber, "dorm.f": lambda p: F.carpet(p, "#3f4a66", "#66759a"),
     # 體育中心
     "sport.t": lambda p: F.inlay(p, "#b9bdbd", "#c7cac8", "#4f7f9c"), "court": F.hardwood, "fitness": F.rubber,
     "lockers": lambda p: F.tiles(p, "#b9ccd4", "#a8bec8", 8, "#8aa3ae", "random"), "showers": lambda p: F.tiles(p, "#b6d3cb", "#a2c4bb", 8, "#83a89f", "random"),
 }
+
+if D:
+    MAT.update(D.dormdress.floors(F))
 
 
 def material(x: int, y: int) -> str:
@@ -354,7 +365,7 @@ def tracks(im: Img, x0, x1, y0, y1, axis) -> None:
 
 def streets(im: Img) -> None:
     for y0, y1 in ((50, 53), (53, 56), (85, 89), (91, 95), (122, 124), (124, 126)):
-        tracks(im, 7, 205 if y0 in (50, 53, 122, 124) else 144, y0, y1, "h")
+        tracks(im, 7, EDGE if y0 in (50, 53, 122, 124) else 144, y0, y1, "h")
     for x in (68, 134, 196):
         tracks(im, x, x + 2.5, 56, 122, "v")
         tracks(im, x + 2.5, x + 5, 56, 122, "v")
@@ -781,17 +792,15 @@ def surroundings(im: Img) -> None:
             im.rect(i + 8, y * T + 2, 8, 4, rgb("#3a3144"))
     # east and south: trees, with a few roofs among them
     houses(im, 207, 6, 5, 22, "e1")
-    houses(im, 207, 58, 5, 30, "e2")
-    houses(im, 207, 104, 5, 22, "e3")
-    for y0, y1 in ((44, 126),):
+    for y0, y1 in ((44, 50),):
         WL.lay(im, 205 * T, y0 * T, np.tile(np.array(rgb("#625969"), np.float32), ((y1 - y0) * T, T, 1)))
         im.vl(205 * T, y0 * T, (y1 - y0) * T, rgb("#8f848c"))
         im.rect(206 * T - 2, y0 * T, 2, (y1 - y0) * T, rgb("#3b3344"))
         WL.low_wall(im, 205, y0, y1)
-    for x in range(6, 206):
+    for x in range(6, EDGE):
         im.rect(x * T, 126 * T, T, T, rgb("#625969"))
         im.hl(x * T, 126 * T, T, rgb("#8f848c"))
-    X0, X1 = 6 * T, 206 * T
+    X0, X1 = 6 * T, EDGE * T
     im.rect(X0, 126 * T + 3, X1 - X0, 10, rgb("#8a5648"))
     im.hl(X0, 126 * T + 3, X1 - X0, rgb("#b98068"))
     im.hl(X0, 126 * T + 12, X1 - X0, rgb("#54303a"))
@@ -800,8 +809,8 @@ def surroundings(im: Img) -> None:
 
 
 def ways_out(im: Img) -> None:
-    """Two roads leave the campus through the eastern wall and go on until they are lost in the shade of the trees."""
-    X0, X1 = 205 * T, W * T
+    """Two roads run past the dormitory and go on until they are lost in the shade of the trees."""
+    X0, X1 = (EDGE - 4) * T, W * T
     for y0, y1 in OUT_EAST:
         Y0, Y1 = y0 * T, y1 * T
         p = Pad(X0, Y0, X1 - X0, Y1 - Y0)
@@ -810,7 +819,7 @@ def ways_out(im: Img) -> None:
             im.rect(X0 + 14, y, X1 - X0 - 14, 7, rgb("#9c9189"))
             im.hl(X0 + 14, kerb, X1 - X0 - 14, rgb("#cdc3b2"))
         im.hl(X0 + 14, Y1 + 7, X1 - X0 - 14, rgb("#241d2d"))
-        dashes(im, 205, W, (Y0 + Y1) // 2 - 1, YELLOW)
+        dashes(im, 205, EDGE, (Y0 + Y1) // 2 - 1, YELLOW)
         for Y in (Y0 - 20, Y1 - 4):                        # the wall ends in two posts
             im.rect(X0 - 3, Y, 22, 12, rgb("#a79c97"))
             im.hl(X0 - 3, Y, 22, rgb("#cdc1b1"))
@@ -994,7 +1003,7 @@ def sprite_size(n: str, v=None):
 
 
 CROWN = {"royal_palm": (27, 9, 104, 140), "camphor": (40, 26, 34, 74), "pine": (17, 12, 24, 68), "palm": (24, 10, 74, 92)}
-TALLS = {"teach": 62, "union": 48, "biz": 54, "ee": 54, "lib": 58, "sport": 48}
+TALLS = {"dorm": 62, "teach": 62, "union": 48, "biz": 54, "ee": 54, "lib": 58, "sport": 48}
 
 
 def sun_mask(dx: float, dy: float, day: bool) -> np.ndarray:
@@ -1005,9 +1014,10 @@ def sun_mask(dx: float, dy: float, day: bool) -> np.ndarray:
     for b in C.BUILDINGS:
         q = (slice(b["y"], b["y"] + b["h"]), slice(b["x"], b["x"] + b["w"]))
         b_h[q] = TALLS[b["style"]]                         # the storeys above are there, even if we look into the ground floor
-    b_h[:, 205:] = np.maximum(b_h[:, 205:], 30)
+    b_h[:50, 205:] = np.maximum(b_h[:50, 205:], 30)
+    b_h[:, EDGE:] = np.maximum(b_h[:, EDGE:], 30)
     for y0, y1 in OUT_EAST:
-        b_h[y0:y1, 205:] = 0
+        b_h[y0:y1, EDGE:] = 0
     b_h[:47, 88:94] = 34
     b_h[(CODE == C.LOW) & (FLOOR != "q")] = 13
     b_h[(CODE == C.TALL)] = 30
@@ -1113,6 +1123,11 @@ def wet_mask() -> np.ndarray:
 # --------------------------------------------------------------------------
 # All of it
 # --------------------------------------------------------------------------
+def floor_of(words: str) -> str:
+    n = [c for c in words if c.isdigit()]
+    return n[0] + "F" if n else ("B1" if "地下" in words else "1F")
+
+
 def paint() -> Img:
     im = Img(PW, PH, DARK)
     floors(im)
@@ -1159,7 +1174,7 @@ def paint() -> Img:
         t = {"teach": "#cbb48f", "biz": "#c4beb8", "ee": "#a9b3b5", "lib": "#a8785a"}.get(s["id"].split("_")[0], "#c9bda6")
         WL.stairs_up(im, s["a"][0], s["a"][1], t)
         WL.stairs_down(im, s["b"][0], s["b"][1], t)
-    ends = [(*s[e], s[k].split()[1] + "F", e == "a") for s in C.STAIRS for e, k in (("a", "up"), ("b", "down"))]
+    ends = [(*s[e], floor_of(s[k]), e == "a") for s in C.STAIRS for e, k in (("a", "up"), ("b", "down"))]
     for x, y, words, up in ends:
         near = [q for q in ends if q[1] == y and 0 < abs(q[0] - x) < 6 * T]                 # two flights side by side share the space between them
         WL.stair_plate(im, x, y, words, up, near[0][0] if near else None)
@@ -1390,8 +1405,19 @@ def flowers(im, X, Y, w, h, kind=0):
             im.put(x + 1, y, cols[int(r.integers(0, 3))])
 
 
+def ball_court(im, X, Y, w, h):
+    """Basketball in the open: lines drawn once with a brush, worn where they play."""
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    k, y, m = np.minimum(xx, w - 1 - xx), yy - (h - 1) / 2, np.abs(xx - (w - 1) / 2)
+    r, f = np.hypot(k - 20, y), np.hypot(k - 78, y)
+    mark_mask(im, X, Y, (k < 78) & (np.abs(y) < 30), rgb("#3f5f86"), 0.10, 0.62)
+    line = (k < 2) | (np.abs(y) > (h - 1) / 2 - 2) | (m < 1) | (np.abs(np.hypot(m, y) - 28) < 1) | ((k < 79) & (np.abs(np.abs(y) - 30) < 1)) | ((np.abs(k - 78) < 1) & (np.abs(y) < 30))
+    line |= ((np.abs(f - 26) < 1) & (k > 78)) | ((np.abs(r - 98) < 1) & (k > 20)) | ((k < 20) & (np.abs(np.abs(y) - 98) < 1))
+    mark_mask(im, X, Y, line, WHITE, 0.22)
+
+
 FLOOR_ART = dict(papers=papers, confetti=confetti, leaves=leaves, rug=rug, border=border, spill=spill, splats=splats, cable=cable, footprints=footprints,
-                 tape=tape, floor_arrow=floor_arrow, slab_path=slab_path, tactile=tactile, grating=grating, flowers=flowers, bays=bays, chalk=chalk)
+                 tape=tape, floor_arrow=floor_arrow, slab_path=slab_path, tactile=tactile, grating=grating, flowers=flowers, bays=bays, chalk=chalk, ball_court=ball_court)
 
 
 # --------------------------------------------------------------------------

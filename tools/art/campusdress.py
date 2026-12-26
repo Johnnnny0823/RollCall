@@ -1119,4 +1119,11 @@ flo("leaves", 7, 83, 126 * T, 13 * T, 300)
 # --------------------------------------------------------------------------
 import fair_dress  # noqa: E402
 
-fair_keys = fair_dress.keys
+# 0.5: the dormitory
+import dormdress  # noqa: E402
+
+dormdress.dress(sys.modules[__name__])
+
+
+def fair_keys() -> dict:
+    return {**fair_dress.keys(), "lives": dormdress.PLACES, "lives_cast": dormdress.CAST}

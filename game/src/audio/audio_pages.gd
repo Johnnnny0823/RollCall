@@ -7,7 +7,9 @@ const OPEN := {"panel_book": "page", "panel_recap": "page", "panel_duty": "magne
 	"panel_breakfast": "put_down", "panel_intercom": "switch"}
 const NO := ["back", "close", "no", "resume", "cancel"]
 ## The conversation box: how high each speaker's letters are written, and how many go by per dab.
-const SPEAK := {"player": 1.0, "cen": 1.12, "you": 0.96, "man": 1.24, "guard": 0.74, "girl": 1.30, "zhe": 0.87, "stu_a": 1.18, "stu_b": 0.82, "stu_c": 1.27, "voice": 0.78, "suit": 0.80}
+const SPEAK := {"player": 1.0, "cen": 1.12, "you": 0.96, "man": 1.24, "guard": 0.74, "girl": 1.30, "zhe": 0.87, "stu_a": 1.18, "stu_b": 0.82, "stu_c": 1.27, "voice": 0.78, "suit": 0.80,
+	"huang": 0.92, "qian": 1.22, "wei": 0.86, "su": 1.14, "zhan": 0.76, "liao": 0.88, "ke": 1.06, "niao": 1.20, "jiahao": 0.79, "manga": 1.17, "believer": 0.83,
+	"warden": 0.72, "teacher": 0.90, "yandere": 1.32, "magician": 0.94, "net_head": 1.02, "washer": 1.15}
 const DAB := 4
 const SILENT := "，、。？！…：「」 "
 
@@ -63,7 +65,7 @@ func ui(sound: String, pitch := 1.0, gain := 0.0) -> void:
 
 func speak(who: String, letter := "") -> void:
 	## One dab of the pen while somebody's words appear. Any page that types may call it.
-	if letter == "" or not letter in SILENT:
+	if who != "yang" and (letter == "" or not letter in SILENT):          # 揚塵家 signs, or writes
 		ui("talk_blip", SPEAK.get(who, 1.0))
 
 

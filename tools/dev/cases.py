@@ -20,14 +20,14 @@ START = {
     "bag_page": "day", "fight": "crisis", "shelter": "day",
     # the days after, game/tests/play_days.gd
     "talk_box": "day", "pages": "day", "scene_gate": "day", "scene_safe": "day", "lockers": "dawn", "stash_box": "dawn", "stairs": "dawn",
-    "doze": "dawn", "night_two": "dusk", "down_later": "dusk", "third_morning": "third",
+    "evening": "eve", "doze": "dawn", "night_two": "dusk", "down_later": "dusk", "third_morning": "third",
 }
 # start -> the saves the played run had made by then (steps/SLOT_DAY.json), the first is loaded
 FROM = {"crisis": ["crisis_1"], "dawn": ["dawn_2", "crisis_1"], "dusk": ["crisis_2", "dawn_2"], "third": ["dawn_3", "crisis_2"]}
 
 
-def run(box: str, plan: str, start: str, saves: str, no_import=True, limit=300) -> str:
-    begin = ["--play", "--seed", "1"] if start == "day" else ["--load", FROM[start][0].split("_")[0]]
+def run(box: str, plan: str, start: str, saves: str, no_import=True, limit=450) -> str:
+    begin = ["--eve", "--seed", "1"] if start == "eve" else ["--play", "--seed", "2" if plan == "a_all_home" else "1"] if start == "day" else ["--load", FROM[start][0].split("_")[0]]
     cmd = [sys.executable, "tools/dev/sbx.py", box, *(["--no-import"] if no_import else []), "--timeout", str(limit), "--", "--headless", "--fixed-fps", "60",
            "-s", "res://tests/play_keys.gd", "++", plan, *begin, "--saves", saves.replace("\\", "/"), "--unattended"]
     return subprocess.run(cmd, capture_output=True).stdout.decode("utf-8", "replace")

@@ -217,6 +217,8 @@ func cases() -> Dictionary:
 		"knocking": [{"id": "t102", "kind": "person"}, {"id": "t102", "kind": "sick"}, {"id": "gate", "kind": "person"}, {"id": "lib_w", "kind": "person"}, {"id": "lib_w", "kind": "sick"}],
 		"far_scream": [{"sex": "f"}, {"sex": "m"}], "pa_breath": [{}], "lamp_stutter": [{"id": "base"}], "slap": [{}], "phone_ring": [{}],
 		"phone": [{}], "drip": [{}], "trays": [{}], "gate_down": [{}], "scene_dark": [{}],
+		"tap": [{"who": "yang", "dir": Vector2.LEFT}], "pick": [{"kind": "book", "id": "eve_book"}],
+		"eve_over": [{}], "eve_night": [{}], "eve_morning": [{}], "sign_seen": [{"id": "s1"}], "sign_noted": [{"id": "s1"}],
 		"dialog": [{"id": "strange"}], "mutter": _mutters(),
 		"stairs": [{"who": "player", "from": 0, "up": true}, {"who": "cen", "from": 0, "up": false}], "stairs_no": [{"why": "wheels"}], "look_on": [{"id": "terrace_e"}], "look_off": [{"id": "terrace_e"}],
 		"lock_start": [{"id": "x"}], "lock_set": [{"id": "x", "n": 1}, {"id": "x", "n": 3}], "lock_miss": [{"id": "x", "broke": false, "left": 2}, {"id": "x", "broke": true, "left": 1}], "lock_open": [{"id": "x"}], "lock_stop": [{"id": "x"}],

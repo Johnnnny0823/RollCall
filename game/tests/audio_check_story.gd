@@ -393,7 +393,7 @@ func box() -> void:
 	t.say(audio.voices.seen.keys() == ["talk_next"], "it is put away with one sound: %s" % [audio.voices.seen.keys()])
 	var pitches := {}
 	for who: String in Lines.NAMES:
-		if who != "pa":
+		if not who in ["pa", "yang"]:          # 揚塵家 signs: a letter of his makes no sound
 			pitches[AudioPages.SPEAK.get(who, -1.0)] = who
-	t.say(pitches.size() == Lines.NAMES.size() - 1 and not pitches.has(-1.0), "%d speakers, each at a pitch of their own" % pitches.size())
+	t.say(pitches.size() == Lines.NAMES.size() - 2 and not pitches.has(-1.0), "%d speakers, each at a pitch of their own" % pitches.size())
 	t._open = false

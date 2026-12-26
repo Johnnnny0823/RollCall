@@ -88,7 +88,7 @@ func _init() -> void:
 		"dialog": _dialog, "mutter": _mutter, "caption": _caption, "scream": _scream, "far_scream": _far, "crash": _car, "car_alarm": _car, "slap": _far, "knocking": _far, "phone_ring": _far, "bell": _bell, "odd": _odd, "panic": _panic,
 		"lock_start": _lock, "lock_set": _lock, "lock_miss": _lock, "lock_open": _lock, "lock_stop": _lock, "locked": _locked,
 		"stash": _stash, "stash_no": _simple, "stairs_no": _why,
-		"day_start": _day, "dusk": _dusk, "nightfall": _nightfall, "wave": _wave, "wave_over": _wave_over, "plan_done": _plan_done,
+		"day_start": _day, "eve_night": _eve, "eve_morning": _eve, "dusk": _dusk, "nightfall": _nightfall, "wave": _wave, "wave_over": _wave_over, "plan_done": _plan_done,
 		"fair_pa": _fair_pa, "spray_empty": _near_word, "car_dead": _near_word, "baby_wakes": _baby_wakes,
 	}
 
@@ -119,6 +119,8 @@ func bind(w: World) -> void:
 		n.clear()
 	if w.phase == "day" and w.phase_t < 1.0:
 		top.title("day")
+	elif w.phase == "eve" and w.phase_t < 1.0:
+		top.title("eve")
 	UiMapArt.warm()
 
 
@@ -397,6 +399,10 @@ func _stash(e: Dictionary, _w: World, _v: Node) -> void:
 
 func _day(e: Dictionary, w: World, _v: Node) -> void:
 	top.title("morning", Lines.clock(w.clock), Words.count(int(e.get("day", w.day))))
+
+
+func _eve(e: Dictionary, _w: World, _v: Node) -> void:
+	top.title(e.e)
 
 
 func _dusk(_e: Dictionary, w: World, _v: Node) -> void:

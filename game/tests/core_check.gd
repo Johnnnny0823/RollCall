@@ -454,7 +454,7 @@ func _test_repeat() -> void:
 
 func _test_old_saves() -> void:
 	## Saves of the builds before the bag (2) and before the big campus (3) still open and play on.
-	for name: String in ["crisis_v2", "dawn_v2", "crisis_v3", "dawn_v3"]:
+	for name: String in ["crisis_v2", "dawn_v2", "crisis_v3", "dawn_v3", "crisis_v4", "dawn_v4"]:
 		var slot := name.get_slice("_", 0)
 		var from := FileAccess.get_file_as_string("res://tests/data/%s.json" % name)
 		_put_file(Saves.dir + "/%s.json" % slot, from)
@@ -469,6 +469,7 @@ func _test_old_saves() -> void:
 			w.tick(Orders.new())
 			w.events.clear()
 		_check(w.player.hp > 0 or slot == "crisis", "old save %s: runs for half a minute" % name, "%s %.0f" % [w.phase, w.phase_t])
+		_check(w.mates.size() == 3 and w.doors.size() == w.campus.doors.size() and World.from_dict(w.to_dict()) != null, "old save %s: three friends, every door, and it can be saved again" % name)
 		Saves.discard(slot)
 
 

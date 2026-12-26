@@ -3,10 +3,20 @@ extends RefCounted
 ## Every word the player reads. Keys are stable, text is Traditional Chinese (Taiwan).
 ## {0} is filled in by the caller.
 
-const NAMES := {"cen": "阿岑", "you": "阿佑", "man": "小滿", "player": "你", "pa": "校園廣播", "guard": "林伯", "girl": "黃外套女生", "zhe": "阿哲", "stu_a": "阿妤", "stu_b": "家豪", "stu_c": "小昀", "voice": "門後的聲音", "suit": "許先生"}
+const NAMES := {"cen": "李晨恩", "you": "李幹機", "man": "大西瓜", "player": "雪諾", "yang": "揚塵家", "huang": "黃羌登", "qian": "千咚咚", "wei": "阿偉", "su": "蘇同學", "zhan": "老詹", "liao": "料子嫌", "ke": "科承佑", "niao": "尿沐風", "jiahao": "嘉豪", "manga": "漫畫通", "believer": "發傳單的人", "warden": "舍監", "teacher": "班導", "yandere": "常幫忙的同學", "magician": "魔術社社長", "net_head": "資訊社社長", "washer": "洗手的人", "pa": "校園廣播", "guard": "林伯", "girl": "黃外套女生", "zhe": "阿哲", "stu_a": "阿妤", "stu_b": "阿凱", "stu_c": "小昀", "voice": "門後的聲音", "suit": "許先生"}
 
 const SAY := {
 	"door_worn": "教室的門被撞鬆了。天黑前要釘木板，或用桌子擋住。",
+	# --- 揚塵家 signs when somebody can see it, and writes a message when nobody can ---
+	"yang_arrived": "（敲兩下桌子：到。）", "yang_home": "（比了比教室的方向，點頭。）", "yang_hurt": "（甩開那隻手，退了兩步。）", "yang_flee": "（訊息）有人追我。我先躲。",
+	"yang_down": "（訊息）我倒了。你看得到我嗎。", "yang_fading": "（訊息）我還在看你有沒有來。", "yang_up": "（抓住你的手站起來，比了個謝謝。）", "yang_found": "（從暗處對你揮手。）",
+	"yang_fetched": "（跟上來，走在看得到你的地方。）", "yang_hungry": "（指指你的肚子，再指指電鍋。）", "yang_late": "（敲兩下桌子。補到。）", "yang_side": "（訊息）前門有人。我走側門。",
+	"yang_dusk": "（指著窗外：天要黑了。）", "yang_wave": "（把手貼在地板上。……很多人在跑。）", "yang_over": "（手離開地板，搖搖頭：走了。）", "yang_hold": "（已經用肩膀頂住門了。）",
+	"yang_baby": "（你們全部轉頭了。他順著看過去：嬰兒？）", "yang_baby_home": "（伸手接過去，把嬰兒的手放在自己臉上。）",
+	"yang_talk0": "（指指人群：左邊那幾個人，一直往校門看。）", "yang_talk1": "（寫在手機上：音響開多大聲？地板在震。）", "yang_talk2": "（寫：今天大家笑得很用力。）",
+	"yang_seat0": "（寫：你睡，我看門。我不怕吵。）", "yang_seat1": "（寫：他們聽聲音，我看他們。公平。）",
+	"yang_dawn0": "（寫：今天走哪邊？我走前面，你看我的手。）", "yang_dawn1": "（遞給你一張紙，畫著昨晚他們站過的位置。）",
+	"yang_met": "（拍拍胸口，指指你：一起。）",
 	# --- afternoon ---
 	"cen_intro": "音箱交給你推。電源有兩個，舞台前一個，中庭一個，你挑。",
 	"cen_wheel": "不急，慢慢推。",
@@ -42,7 +52,7 @@ const SAY := {
 	"announce_close": "校慶活動提前結束，請各位來賓由公車站方向離場。",
 	# --- night, over the radio or in person ---
 	"you_gate": "校門倒了！先躲著，等他們過去！",
-	"you_trapped": "有東西在抓保健室的門。小滿走不了，我不會丟下她。",
+	"you_trapped": "有東西在抓保健室的門。大西瓜走不了，我不會丟下他。",
 	"you_need_cart": "器材庫是不是有一台推車？",
 	"cen_battery": "音箱裡有顆電池，滿的。整首歌剛好三十秒。",
 	"cen_home_wait": "我在教室，門關著。你們回來我再開。",
@@ -54,7 +64,7 @@ const SAY := {
 	"cen_leaves_cable": "好啦，剩下的不收了。",
 	"cen_coming": "來了。",
 	"cen_home": "我先回教室。",
-	"cen_arrived": "阿岑，到。",
+	"cen_arrived": "李晨恩，到。",
 	"cen_hurt": "放手！",
 	"cen_flee": "不行，我先躲起來！",
 	"cen_welcome": "快進來，門帶上。",
@@ -64,29 +74,29 @@ const SAY := {
 	"cen_hungry": "電鍋旁邊有泡麵，冷罐頭也有。先吃一點。",
 	"cen_seat0": "坐一下。你一直站著，我也會緊張。",
 	"cen_seat1": "我剛剛把線又繞了一次。手比較不會抖。",
-	"you_wont_leave": "小滿還在這裡，我不能走。",
+	"you_wont_leave": "大西瓜還在這裡，我不能走。",
 	"you_wrapped": "固定好了，可以扶著走了。",
 	"you_comes": "我跟在旁邊。你累了換我推。",
-	"you_comes_foot": "我走後面，看著她的腳。",
+	"you_comes_foot": "我走後面，看著他的腳。",
 	"you_push": "我來推，直接回教室。",
 	"you_along": "你走前面，我推著跟上。",
 	"you_side": "前門外面有人。走側門。",
 	"you_tend": "讓我來，你看著門。",
 	"you_down": "…被咬了。我站不起來。",
-	"you_fading": "叫小滿…不要自己走。",
+	"you_fading": "叫大西瓜…不要自己走。",
 	"you_up": "沒事。我知道怎麼包。",
 	"you_hungry": "你臉色很差。電鍋旁邊有東西，先吃。",
 	"you_holds_cart": "前面有人，等他們過去。",
 	"you_home": "好，教室見。",
-	"you_arrived": "阿佑，到。",
-	"you_found": "是我們。小滿也在。",
+	"you_arrived": "李幹機，到。",
+	"you_found": "是我們。大西瓜也在。",
 	"you_fetched": "外面現在怎麼樣？",
 	"you_flee": "退後，先躲！",
 	"you_hurt": "沒事，沒咬到。",
 	"you_quiet": "門外安靜了。他們走了？",
 	"you_back": "又有東西在抓門。",
 	"you_crack": "門板裂了一條縫。",
-	"you_evac": "門撐不住了。我帶小滿走側門，去器材庫躲。",
+	"you_evac": "門撐不住了。我帶大西瓜走側門，去器材庫躲。",
 	"you_knock_ok": "等一下，我開門。",
 	"you_knock_no": "外面還有東西，先不要敲。",
 	"you_bandaged": "手伸過來。…好了，先不要碰水。",
@@ -102,7 +112,7 @@ const SAY := {
 	"man_grabbed": "他抓到我袖子了！",
 	"man_grabbed2": "再一下我會掉下去！",
 	"man_home": "我自己扶著牆走，沒問題。",
-	"man_arrived": "小滿，到。餐券一張沒少。",
+	"man_arrived": "大西瓜，到。餐券一張沒少。",
 	"man_found": "我在這裡，小聲一點。",
 	"man_fetched": "我就知道會有人來。",
 	"man_flee": "我先爬到旁邊！",
@@ -133,8 +143,8 @@ const SAY := {
 	"man_dawn1": "阿發還在宿舍。牠很會發，撐得住。",
 	"man_dawn2": "白天他們都躲在有遮的地方。走中間，曬太陽。",
 	"cen_late": "…我是不是錯過點名了？",
-	"you_late": "補點一下。阿佑，到。",
-	"man_late": "小滿，補到。早餐有留我的嗎？",
+	"you_late": "補點一下。李幹機，到。",
+	"man_late": "大西瓜，補到。早餐有留我的嗎？",
 	# --- the second day and after ---
 	"cen_dusk": "太陽快下去了。門要關了，不要待在外面。", "you_dusk": "快天黑了。外面的事先放著，不要硬撐。", "man_dusk": "天要黑了！先吃飯，拜託。",
 	"cen_wave": "外面有腳步聲…很多。都不要出聲。", "you_wave": "他們往這邊來了。退離門邊。", "man_wave": "你聽，好多人在走路。",
@@ -145,37 +155,41 @@ const SAY := {
 
 ## Prompt next to the use key.
 const ACT := {
+	"fetch_yang": "叫揚塵家出來", "follow_yang": "請揚塵家跟上", "wait_yang": "請揚塵家在這裡等", "clue_yang": "看揚塵家的空位",
+	"eve_book": "拿起點名簿", "eve_bed": "躺下睡覺", "eve_look": "看清楚", "talk_yang": "跟揚塵家說話",
 	"push_speaker": "推音箱", "take_battery": "取下電池（{0} 秒）", "load_battery": "裝上電池（{0} 秒）",
-	"push_cart": "推車", "unload": "扶小滿下車", "take_cargo_battery": "拿起電池", "take_cargo_crate": "搬起補給箱",
+	"push_cart": "推車", "unload": "扶大西瓜下車", "take_cargo_battery": "拿起電池", "take_cargo_crate": "搬起補給箱",
 	"load_cargo_battery": "電池放上推車", "load_cargo_crate": "補給箱放上推車", "push_table": "搬折桌",
 	"pick_can": "撿起空罐", "pick_kit": "撿起護理包", "pick_battery": "拿起電池（{0} 秒）", "pick_crate": "搬起補給箱",
 	"pick_mop": "拿起拖把", "pick_bat": "拿起鋁棒", "pick_spike": "拿起釘棒", "pick_spear": "拿起長柄刀", "pick_sleeve": "撿起護臂", "pick_pad": "撿起護具",
 	"pick_pack": "撿起登山背包", "pick_cloth": "撿起布條（{0}）", "pick_tape": "撿起膠帶（{0}）", "pick_wood": "撿起木條（{0}）", "pick_scrap": "撿起零件（{0}）",
 	"pick_bandage": "撿起繃帶", "pick_ring": "撿起鬧鐘罐", "pick_bread": "撿起麵包", "search": "翻找", "tear": "撕床單", "revive": "扶起{0}",
-	"early": "請阿岑提早交班", "talk_cen": "跟阿岑說話", "talk_you": "跟阿佑說話", "talk_man": "跟小滿說話",
-	"fetch_cen": "叫阿岑出來", "fetch_you": "叫阿佑出來", "fetch_man": "扶小滿出來",
-	"board": "扶小滿上車", "support": "扶著小滿走", "you_push": "請阿佑直接推回教室", "you_along": "請阿佑推著車跟你走",
-	"follow_cen": "請阿岑跟上", "follow_you": "請阿佑跟上", "follow_man": "請小滿跟上",
-	"wait_cen": "請阿岑在這裡等", "wait_you": "請阿佑在這裡等", "wait_man": "讓小滿在這裡等",
+	"early": "請李晨恩提早交班", "talk_cen": "跟李晨恩說話", "talk_you": "欸欸李幹機", "talk_man": "跟大西瓜說話",
+	"fetch_cen": "叫李晨恩出來", "fetch_you": "叫李幹機出來", "fetch_man": "扶大西瓜出來",
+	"board": "扶大西瓜上車", "support": "扶著大西瓜走", "you_push": "請李幹機直接推回教室", "you_along": "請李幹機推著車跟你走",
+	"follow_cen": "請李晨恩跟上", "follow_you": "請李幹機跟上", "follow_man": "請大西瓜跟上",
+	"wait_cen": "請李晨恩在這裡等", "wait_you": "請李幹機在這裡等", "wait_man": "讓大西瓜在這裡等",
 	"shut": "關門", "shut_after": "進去順手關門", "shut_soon": "門會帶上", "open": "開門", "brace": "頂住門", "unlatch": "拉開門閂", "knock": "敲門", "unlock": "用鑰匙開門", "locked": "鎖住了", "pry": "拆下木板", "boarded": "釘死了",
 	"duty": "看值班表", "clinic_plug": "電池接上保健室插座", "clinic_pull": "拔下電池（{0} 秒）",
 	"strip_plug": "電池接上延長線（{0} 秒）", "strip_pull": "拔下電池（{0} 秒）",
 	"cook": "煮一鍋熱食（用掉 {0} 秒電）", "eat": "吃熱食", "cold": "吃冷罐頭", "lamp_on": "開燈看守門口", "lamp_off": "關燈省電",
-	"sleep": "熄燈，等天亮", "sleep_away": "熄燈，等天亮（{0} 人還在外面）", "sleep_no": "現在還不能休息", "bandage": "讓阿佑包紮", "heal": "包紮傷口",
-	"roll": "開始點名", "clue_cen": "看阿岑的空位", "clue_you": "看阿佑的空位", "clue_man": "看小滿的空位",
+	"sleep": "熄燈，等天亮", "sleep_away": "熄燈，等天亮（{0} 人還在外面）", "sleep_no": "現在還不能休息", "bandage": "讓李幹機包紮", "heal": "包紮傷口",
+	"roll": "開始點名", "clue_cen": "看李晨恩的空位", "clue_you": "看李幹機的空位", "clue_man": "看大西瓜的空位",
 	"breakfast": "吃早餐", "plan": "看今天的黑板", "intercom": "用分區廣播", "supplies": "搬補給箱",
 	"pick_plate": "撿起護片（{0}）", "pick_pick": "撿起開鎖工具（{0}）", "pick_lock": "撬開置物櫃（{0} 道鎖）", "need_pick": "置物櫃鎖著", "pick_door": "撬開門鎖（{0} 道鎖）",
 	"ext": "拿滅火器", "pick_ext": "撿起滅火器", "baby_take": "抱起嬰兒", "baby_lay": "把嬰兒放下", "baby_soothe": "哄嬰兒",
 	"stairs_up": "上樓", "stairs_down": "下樓", "look_out": "往窗外看", "stash": "把材料收進箱子（{0}）", "wait_dark": "休息，等天黑", "chat": "搭話",
-	"meet_guard": "跟林伯說話", "meet_zhe": "跟阿哲說話", "meet_stu_a": "跟阿妤說話", "meet_stu_b": "跟家豪說話", "meet_stu_c": "跟小昀說話",
+	"meet_guard": "跟林伯說話", "meet_zhe": "跟阿哲說話", "meet_stu_a": "跟阿妤說話", "meet_stu_b": "跟阿凱說話", "meet_stu_c": "跟小昀說話",
 }
 
 const GOAL := {
+	"help_yang": "揚塵家倒下了，去扶他起來", "find_yang": "去找揚塵家",
+	"eve_book": "點名簿忘在地下室影印室，下去拿", "eve_bed": "回三樓 306 室睡覺", "eve_night": "聽聽外面是什麼聲音", "eve_out": "天亮了，走出宿舍往校園去",
 	"place": "把音箱推到舞台前或中庭的插座", "test": "按 {remote} 試音", "tasks": "收攤前還能做 {0} 件事", "closing": "校慶收攤中",
 	"rescue": "把同學帶回基地教室", "go_base": "回基地教室", "hold": "關好門，到睡墊躺下等天亮", "hold_missing": "還有人沒回來，也可以先躺下等天亮",
 	"roll": "到黑板前點名", "eat": "你的位子上有早餐", "plan": "看黑板，決定今天做什麼",
-	"help_cen": "阿岑倒下了，去扶她起來", "help_you": "阿佑倒下了，去扶他起來", "help_man": "小滿倒下了，去扶她起來",
-	"supplies": "把合作社的補給箱搬回教室", "find_cen": "去找阿岑", "find_you": "去找阿佑", "find_man": "去找小滿",
+	"help_cen": "李晨恩倒下了，去扶他起來", "help_you": "李幹機倒下了，去扶他起來", "help_man": "大西瓜倒下了，去扶他起來",
+	"supplies": "把合作社的補給箱搬回教室", "find_cen": "去找李晨恩", "find_you": "去找李幹機", "find_man": "去找大西瓜",
 	"look_gate": "東校門有怪聲，過去看看", "panic": "快跑，離校門遠一點", "gear": "去體育中心更衣室撬置物櫃，找護片", "lab": "去電學大樓 2 樓看看那盞燈",
 	"door": "把教室的門釘牢或擋住", "rest": "到睡墊躺下等天黑", "free": "看黑板，還可以再選一件事", "dusk": "快天黑了，回教室關門",
 	"wave": "守住教室的門，別出聲", "hold_later": "把門關好，他們晚上會來", "hold_done": "守住了，到睡墊躺下等天亮", "go_sleep": "他們散開了，小心走回教室躺下",
@@ -216,6 +230,7 @@ const SKILL := {
 
 ## Words over somebody's head. A key that ends in a number is one of several to pick from.
 const MUTTER := {
+	"tap_n": "（拍你的肩膀，指向上面）", "tap_s": "（拍你的肩膀，指向下面）", "tap_w": "（拍你的肩膀，指向左邊）", "tap_e": "（拍你的肩膀，指向右邊）", "tap_crowd": "（盯著人群。大家突然都往同一邊看。）",
 	"what0": "他們在跑什麼？", "what1": "在拍片喔？", "what2": "欸，那邊怎麼了？", "what3": "有明星嗎？", "what4": "是不是失火了？", "what5": "大家在跑，要跟嗎？",
 	"run0": "快跑！", "run1": "不要停！", "run2": "他咬人！", "run3": "往側門！", "run4": "不要拍了，走啊！",
 	"east0": "廣播說往東邊！", "east1": "東校門，快！", "east2": "跟著廣播走！",
@@ -259,6 +274,13 @@ static func say(key: String) -> String:
 
 
 static func mutter(key: String) -> String:
+	if key.begins_with("life_"):
+		return EveLines.life(key.trim_prefix("life_").left(-2), key.right(1).to_int())
+	if key.begins_with("sign_"):
+		return EveLines.SEEN[key.trim_prefix("sign_")]
+	if key.begins_with("eve_"):
+		var k := key.trim_prefix("eve_")
+		return EveLines.FEW[k] if EveLines.FEW.has(k) else EveLines.MORNING[k.trim_prefix("m").to_int()]
 	return MUTTER.get(key, key)
 
 

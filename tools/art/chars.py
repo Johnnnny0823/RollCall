@@ -15,6 +15,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 import chars_acts as acts  # noqa: E402
 from heads import HEADS, bowed  # noqa: E402
+from people_faces import FRIENDS  # noqa: E402
 import px  # noqa: E402
 from px import INK, Img, lerp_c, preview, ramp, rgb, shade, write_json  # noqa: E402
 
@@ -30,8 +31,11 @@ HUMAN_ANIMS = {
     "idle": 4, "walk": 8, "run": 8, "sneak": 8, "push": 8, "shove": 4, "throw": 4,
     "hurt": 2, "limp": 8, "carry": 8, "sit": 2, "raise": 3, "work": 4, "phone": 2, "down": 2,
 }
+HEADS.update(FRIENDS)
 # Rows are only ever appended: the engine and old checks count on the indexes of the earlier ones.
-CROWD_ANIMS = {"idle": 4, "walk": 8, "run": 8, "sit": 2, "work": 4, **acts.CROWD_ACTS}
+CROWD_ANIMS = {"idle": 4, "walk": 8, "run": 8, "sit": 2, "work": 4, **acts.CROWD_ACTS,
+               # 0.5, people_life.py
+               "phone": 4, "read": 4, "eat": 4, "guitar": 4, "dance": 8, "lift": 4, "floor": 4, "lie": 4, "towel": 4, "play": 4, "wash": 4}
 SICK_ANIMS = {
     "idle": 6, "walk": 8, "run": 8, "alert": 3, "windup": 3, "lunge": 3,
     "stagger": 3, "bang": 4, "down": 2, **acts.SICK_ACTS,
@@ -105,6 +109,34 @@ OUTFITS = {
               "TTTTTttt", "TTTTtTTt", "tTTTTTtt", ".ttttttt"],
         "sleeve": 6,
     },
+    # --- the friends of 0.5 ---
+    "violet": {     # soft jacket, cream collar and lining, open over a cream shirt
+        "d": ["..WWTTWW..", ".VWWTTWWv.", "VLVWTTWVVv", "VLVVTTVVVv", "VVVVTTVVVv",
+              "VVVVTTVVVv", "VvvVTTVvvv", "vVVVTTVVvv", ".VVvTTvVv."],
+        "u": ["..WWWWWW..", ".VWWWWWWv.", "VLLVVVVVVv", "VLVVVVVVVv", "VVVVVVVVVv",
+              "VVVVVVVVVv", "VVVVVVVVvv", "vVVVVVVvvv", ".vvvvvvvv."],
+        "r": ["..WWWWT.", ".VVWWWTT", ".VLVVVWT", "VLVVVVVT", "VVVVVVVT",
+              "VVVVVVVT", "vVVVvvVT", "vVVVVVvT", ".vvvvvvT"],
+        "sleeve": 6, "over": True,
+    },
+    "medvest": {    # mint first-aid vest over white sleeves, cross on chest and back
+        "d": ["..TTSSTT..", ".VTTTTTTv.", "VLVTTTTVVv", "VLVVTTVRVv", "VVVVTVRRRv",
+              "VVVVKVVRVv", "WWWWKWWWWw", "vVVVKVVVvv", ".VVVKVVVv."],
+        "u": ["..TTTTTT..", ".VLLVVVVv.", "VLVVRRVVVv", "VLVVRRVVVv", "VVRRRRRRVv",
+              "VVVVRRVVVv", "WWWWWWWWWw", "vVVVVVVvvv", ".VVVVVVVv."],
+        "r": ["..TTTTS.", ".VLVVTTT", ".VLVVVTT", "VLVVVVVT", "VVVVVVRR",
+              "VVVVVVVR", "WWWWWWWw", "vVVVVVvv", ".VVVVVVv"],
+        "sleeve": 6,
+    },
+    "melon": {      # green jacket with darker stripes, open over a red shirt with three dark buttons
+        "d": ["..VRSSRV..", ".VNVRRVNv.", "VNVRKRRVNv", "VNVRRRRVNv", "VNVRKRRVNv",
+              "VNVRRRRVNv", "VNVRKRRVNv", "vNVRRRRVnv", ".vnWWWWnv."],
+        "u": ["..VVVVVV..", ".VNVLNVVn.", "VNVLVNVVNv", "VNVLVNVVNv", "VNVVVNVVNv",
+              "VNVVVNVVNv", "VNVVVNVVNv", "vNVVVNVVnv", ".vnvvnvvn."],
+        "r": ["..VVNVR.", ".VLVNVVR", ".NLVNVVK", "VNVVNVVR", "VNVVNVVK",
+              "VNVVNVVR", "vNVVNVvK", "vNVVNVvR", ".nvvnvvW"],
+        "sleeve": 6, "over": True,
+    },
     # --- people of the scenes ---
     "guard": {      # light blue uniform shirt, navy tie and shoulder straps, belt with a buckle
         "d": ["..TTWWTT..", ".VTTVVTTV.", "VLTTVVTTTV", "TLtttVttTt", "TLtWtvtYTt",
@@ -161,10 +193,11 @@ def tones(base, light=0.28, dark=0.34):
 
 class Char:
     def __init__(self, head, outfit, hair, top, pants, shoes="#e8ddc7", skin=None, accents=None,
-                 extra=None, top2=None, sick=False, scale_h=0, tall=0, skirt=None, torn=False, ill=False, scene=False, keep=0.0):
+                 extra=None, top2=None, sick=False, scale_h=0, tall=0, skirt=None, torn=False, ill=False, scene=False, keep=0.0, cloth=None, wrap=None):
         """tall: rows added to the legs. skirt: its colour. torn: the right sleeve is ripped off at the elbow.
         ill: idle and walk of somebody who is about to fall over. scene: struck poses instead of the puppet's.
-        keep: how much of its own colour the clothing keeps after the infection."""
+        keep: how much of its own colour the clothing keeps after the infection. cloth: colours of the outfit by letter.
+        wrap: colour of the bandage round one ankle."""
         self.head, self.outfit = HEADS[head], OUTFITS[outfit]
         sk = [rgb(c) if isinstance(c, str) else c for c in (skin or ["#f2bf99", "#cf8a69"])]
         hb, hd, hl = tones(hair, 0.30, 0.40)
@@ -174,7 +207,7 @@ class Char:
         self.s, self.sd, _ = tones(shoes, 0.2, 0.4)
         self.skin, self.skind = sk
         self.sick, self.extra, self.scale_h = sick, extra, scale_h
-        self.tall, self.torn, self.ill, self.scene = tall, torn, ill, scene
+        self.tall, self.torn, self.ill, self.scene = tall, torn, ill, scene           # scene None: companions
         acc = accents or {}
         a = rgb(acc.get("A", "#2f8f8a"))
         b = rgb(acc.get("B", "#e8ddc7"))
@@ -203,6 +236,8 @@ class Char:
                 self.okey.update(L=shade(v, 0.32), W=rgb("#cdd0e0"), w=rgb("#9fa4bd"))
             if outfit == "check":
                 self.okey.update(C=rgb("#f1ead6"), A=rgb("#d2484a"), W=rgb("#4b465c"), j=shade(v, -0.52), L=shade(v, 0.22))
+        self.okey.update({k: rgb(q) if isinstance(q, str) else q for k, q in (cloth or {}).items()})
+        self.wrap = rgb(wrap) if wrap else None
         if sick:
             for k in list(self.okey):
                 g = sum(self.okey[k]) / 3
@@ -213,7 +248,7 @@ class Char:
         if skirt:
             k = rgb(skirt) if not sick else lerp_c(rgb(skirt), rgb("#39424c"), 0.30)
             self.skirt = k, shade(k, -0.34)
-        self.sleeve = v if outfit in ("denim", "cardigan", "check") else t
+        self.sleeve = v if outfit in ("denim", "cardigan", "check") or "over" in self.outfit else t
         self.sleeved = shade(self.sleeve, -0.32)
         if sick:
             self.sleeve = lerp_c(self.sleeve, rgb("#4a5560"), 0.32 * (1 - keep))
@@ -318,11 +353,12 @@ def draw_head(img: Img, c: Char, d: str, x: int, y: int, tilt: int, ill: bool = 
     if ill:
         rows = bowed(rows, 2)
         y += 1
-    x -= (len(rows[0]) - 16) // 2
+    up = c.head.get("up", 0)
+    x, y = x - (len(rows[0]) - 16) // 2, y - up
     for j, row in enumerate(rows):
         off = 0
         if tilt:
-            off = tilt if j < 5 else 0
+            off = tilt if j < 5 + up else 0
         for i, ch in enumerate(row):
             col = c.key.get(ch)
             if col is not None:
@@ -368,6 +404,9 @@ def legs_front(img: Img, c: Char, P: dict, hip_y: int, back: bool) -> None:
         if side == 0:
             img.vl(x, hip_y, r, c.pl if fwd >= -0.25 else col)
         sc, sd = (c.s, c.sd) if fwd >= -0.25 else (c.sd, shade(c.sd, -0.2))
+        if c.wrap and side == 0 and r > 3:
+            img.rect(x, hip_y + r - 3, 4, 3, c.wrap)
+            img.hl(x, hip_y + r - 2, 4, shade(c.wrap, -0.25))
         img.rect(x, hip_y + r, 4, 2, sc)
         img.hl(x, hip_y + r + 1, 4, sd)
     img.vl(15, hip_y + 1, max(1, rows - 2), shade(c.pd, -0.25))
@@ -382,6 +421,9 @@ def legs_side(img: Img, c: Char, P: dict, hip_y: int) -> None:
         r = max(1, rows - up)
         bend = 1.2 * lift / 3 + P["crouch"] * 0.55
         x, y = vlimb(img, 14, hip_y, r, fx * 0.85, 4, col, cold, bend)
+        if c.wrap and k == "a" and r > 3:
+            img.rect(x, y - 3, 4, 3, c.wrap)
+            img.hl(x, y - 2, 4, shade(c.wrap, -0.25))
         toe = 1 if lift < 1.2 else 0
         img.rect(x, y, 4 + toe, 2, sc)
         img.hl(x, y + 1, 4 + toe, sd)
@@ -637,6 +679,24 @@ def extras(img: Img, c: Char, d: str, x: int, y: int, front_layer: bool) -> None
         img.put(bx + 1, y + 7, b)
 
 
+def phones(img: Img, c: Char, d: str, x: int, y: int) -> None:
+    """Headphones resting round the neck. (x, y): left upper corner of the torso."""
+    k, kd, r = rgb("#3a3850"), rgb("#1f1d2c"), rgb("#e2483f")
+    if d == "r":
+        img.hl(x, y, 3, kd)
+        img.rect(x + 3, y, 4, 4, k)
+        img.rect(x + 4, y + 1, 2, 2, r)
+        return
+    for cx in (x, x + 7):
+        img.rect(cx, y - 1, 3, 5, k)
+        img.vl(cx + 2, y, 4, kd)
+        if d == "d":
+            img.rect(cx + (0 if cx == x else 1), y + 1, 2, 2, r)
+    if d == "u":
+        img.hl(x + 3, y + 1, 4, k)
+        img.hl(x + 3, y + 2, 4, kd)
+
+
 def struck(c: Char, anim: str) -> bool:
     """Drawn by chars_acts. The sheets of 0.2 keep their own `down`, `windup` and `lunge`."""
     if anim in ("knock", "cower", "peek", "fall", "rise", "feed"):
@@ -651,6 +711,14 @@ def draw(c: Char, anim: str, d: str, i: int, n: int) -> Img:
         return draw(c, "idle", "r", 0, 6)                 # the head comes up last, and there it stands
     if struck(c, anim):
         return acts.draw(c, anim, d, i)
+    if anim == "down" and c.scene is None:                # the companions: whole, not cut off at the cell
+        import people_life as life
+        import people_rig as rig
+        b = life.borrow(c, "")
+        b.low = (0, 2)
+        img = rig.trim(rig.flat(b, i).settle(2))
+        img.outline()
+        return img
     if anim == "down":
         base = draw(c, "hurt" if not c.sick else "stagger", "r", 0, 2)
         out = Img(FW, FH)
@@ -698,6 +766,8 @@ def draw(c: Char, anim: str, d: str, i: int, n: int) -> Img:
             draw_torso(img, c, d, 11, yl, 0)
             extras(img, c, d, 11, yl, True)
             draw_head(img, c, d, 8 + (P["hx"] if c.sick or ill else 0), hd_y + dip, P["tilt"], ill)
+            if c.extra == "coil":
+                phones(img, c, d, 11, yl)
             if P["arms"] in ("raise",):
                 arm_front(img, c, 1, P, yl + 1, True)
         else:
@@ -714,6 +784,8 @@ def draw(c: Char, anim: str, d: str, i: int, n: int) -> Img:
                 arm_front(img, c, 0, P, yl + 1, False)
                 arm_front(img, c, 1, P, yl + 1, False)
             draw_head(img, c, d, 8 + (P["hx"] if c.sick or ill else 0), hd_y + dip, P["tilt"], ill)
+            if c.extra == "coil":
+                phones(img, c, d, 11, yl)
             if not early:
                 arm_front(img, c, 0, P, yl + 1, False)
                 arm_front(img, c, 1, P, yl + 1, False)
@@ -740,6 +812,8 @@ def draw(c: Char, anim: str, d: str, i: int, n: int) -> Img:
             acts.head(img, c, c.head[d], 16 + lean + max(0, P["hx"]), hd_y + 14, 18 + 4 * lean)
         else:
             draw_head(img, c, d, 8 + lean + P["hx"], hd_y, P["tilt"])
+        if c.extra == "coil":
+            phones(img, c, d, 12 + lean, ty)
         if not early:
             arm_side(img, c, True, P, sx, ty + 2)
     if c.sick:
@@ -756,14 +830,16 @@ def stain(img: Img, c: Char) -> None:
             img.a[y, x, :3] = lerp_c(tuple(img.a[y, x, :3]), dk, 0.55)
 
 
-def sheet(c: Char, anims: dict) -> Img:
+def sheet(c: Char, anims: dict, name: str = "") -> Img:
     rows = sum(1 if a in acts.ONE_WAY else 3 for a in anims)
     out = Img(FW * 8, FH * rows)
     r = 0
+    import people_life as life
+    body = life.borrow(c, name) if name else None
     for a, n in anims.items():
         for d in (["r"] if a in acts.ONE_WAY else DIRS):
             for i in range(n):
-                f = draw(c, a, d, i, n)
+                f = life.draw(body, a, d, i, n) if body and a in life.LIFE else draw(c, a, d, i, n)
                 out.a[r * FH:(r + 1) * FH, i * FW:(i + 1) * FW] = f.a
             r += 1
     return out
@@ -773,17 +849,21 @@ def sheet(c: Char, anims: dict) -> Img:
 # Cast
 # --------------------------------------------------------------------------
 CAST = {
-    "player": Char("crew", "vest", "#4a3140", "#ece4d2", "#3d4866", "#d9503f", top2="#ef7a30",
+    # Snow: white as it was, a little cooler
+    "player": Char("crew", "vest", "#4a3140", "#e6edf2", "#3d4866", "#d9503f", top2="#ef7a30",
                    accents={"A": "#2e9a93", "B": "#8ff0d0"}, extra="radio"),
-    "cen": Char("cen", "denim", "#2c2b4e", "#2a2536", "#7a93b8", "#2b2433", top2="#456a98",
-                skin=["#f6c9a4", "#d3906f"], accents={"A": "#d8423e", "B": "#f7a38a"}, extra="coil"),
-    "you": Char("you", "scrub", "#6a452f", "#6fc0a3", "#4f9c88", "#f1ead6",
-                skin=["#f0b98f", "#c98362"], accents={"B": "#3b3040", "W": "#dcefea"}, extra="medbag"),
-    "man": Char("man", "apron", "#8b5334", "#c86a4c", "#5b4a63", "#8a4a3a",
-                skin=["#ffd3b0", "#dd9a78"], accents={"A": "#fad676", "B": "#fbf3df", "a": "#c9bda6", "W": "#ffffff"},
-                extra="tickets"),
+    "cen": Char("cen", "denim", "#2c2b4e", "#e3dccb", "#3a4260", "#f1ead6", top2="#3f6fc0",
+                skin=["#f6c9a4", "#d3906f"], accents={"A": "#e2483f"}, extra="coil", cloth={"W": "#e2483f"}),
+    "you": Char("you", "medvest", "#7a4a2e", "#f4f1e6", "#4a5570", "#d8503f", top2="#58bd9c",
+                skin=["#eab38b", "#c17d5e"], accents={"B": "#fff0d2", "W": "#ffffff"}, extra="medbag", cloth={"R": "#fffaf0", "W": "#d8f0c0", "w": "#9fc49a", "K": "#2f6f66", "S": "#eab38b"}),
+    "man": Char("man", "melon", "#33272f", "#d8433f", "#4d5470", "#7c3b34", top2="#4fae52",
+                skin=["#f0c096", "#cc8a66"], cloth={"R": "#d8433f", "K": "#3a1f2a", "N": "#2b6b3c", "n": "#1f5232", "W": "#f4ead2", "S": "#f0c096"}, wrap="#fbf6ea"),
+    "yang": Char("yang", "violet", "#5b4a4e", "#f6ecd6", "#5a5a78", "#c98a4a", top2="#9478c8",
+                 skin=["#f3c8a2", "#cc8c6a"], accents={"A": "#7fe0dc"}, cloth={"W": "#fbf3df", "w": "#cbbfae"}),
 }
-CAST["man"].key["a"] = rgb("#cdbfa6")
+
+for _c in CAST.values():
+    _c.scene = None
 
 CROWD = {
     "c0": ("crop", "tee", "#33293a", "#4f8fc0", "#3a3f55", "#e8ddc7", ["#eab38b", "#c17d5e"], None),
@@ -844,10 +924,10 @@ def build() -> None:
     for name, c in CAST.items():
         sheet(c, HUMAN_ANIMS).save(f"char_{name}.png")
     for name, spec in CROWD.items():
-        sheet(crowd_char(spec, False), CROWD_ANIMS).save(f"crowd_{name}.png")
+        sheet(crowd_char(spec, False), CROWD_ANIMS, name).save(f"crowd_{name}.png")
         sheet(crowd_char(spec, True), SICK_ANIMS).save(f"sick_{name}.png")
     for name in ROLES:
-        sheet(role_char(name, False), CROWD_ANIMS).save(f"crowd_{name}.png")
+        sheet(role_char(name, False), CROWD_ANIMS, name).save(f"crowd_{name}.png")
         sheet(role_char(name, True), SICK_ANIMS).save(f"sick_{name}.png")
     import people_sheets
     people_sheets.build()

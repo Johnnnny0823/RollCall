@@ -4,7 +4,7 @@ extends RefCounted
 ## itself, apart from the night passing while the player sleeps.
 
 const OPENING := Rect2(38.4 * 16.0, 22.3 * 16.0, 5.2 * 16.0, 2.4 * 16.0)
-const ROLL := ["cen", "you", "man", "player"]
+const FRIENDS := ["cen", "you", "man", "yang"]       ## in the order in which they are called; a save from before 0.5 has no "yang"
 const DAYLIGHT := [[34.6, 10.6], [49.4, 12.6], [57.0, 10.6], [29.0, 21.8], [47.0, 21.8], [54.4, 21.6], [36.6, 26.4], [46.6, 26.6],
 	[8.6, 36.6], [16.0, 38.0], [64.0, 19.6], [70.4, 19.0], [76.0, 19.8], [52.5, 41.8], [57.4, 43.6], [33.6, 44.6], [27.0, 36.0]]
 
@@ -15,6 +15,8 @@ static func step(w: World, o: Orders) -> void:
 	if Items.open(w):
 		_hunger(w)
 	match w.phase:
+		"eve":
+			Eve.step(w)
 		"day":
 			_day(w)
 		"siren":
@@ -58,10 +60,14 @@ static func _first_shelter(w: World) -> void:
 		return
 	Items.settle(w)
 	w.say("player", "hungry", 0.9)
-	for id: String in ["cen", "you", "man"]:
+	for id: String in friends(w):
 		if w.home(id):
 			w.say(id, id + "_hungry", 3.4)
 			break
+
+
+static func friends(w: World) -> Array:
+	return FRIENDS.filter(func(id: String) -> bool: return w.mates.has(id))
 
 
 static func missing(w: World) -> int:
@@ -84,7 +90,7 @@ static func calm(w: World) -> bool:
 
 static func quiet(w: World) -> bool:
 	## Safe enough to stand still and talk.
-	return w.phase == "day" or not (w.danger_near(w.player.pos, 150.0) or w.player.hurt_t > 0.0)
+	return w.phase in ["day", "eve"] or not (w.danger_near(w.player.pos, 150.0) or w.player.hurt_t > 0.0)
 
 
 static func _once(w: World, key: String) -> bool:
@@ -106,7 +112,12 @@ static func _day(w: World) -> void:
 	var sp := w.speaker()
 	var cen: Mate = w.mates.cen
 	if w.phase_t > 1.2 and _once(w, "intro"):
-		w.talk("start")
+		if (w.flags.get("signs", {}) as Dictionary).size() >= 4:      # what the player told them last night has not been for nothing
+			(w.things.battery_spare as Thing).charge = Tune.SPARE * 3.0
+			w.things["cloth_eve"] = Items.spawn(w, "cloth", w.campus.open_near(w.player.pos + Vector2(12, 14)), 1, "cloth_eve")
+			w.talk("start_eve")
+		else:
+			w.talk("start")
 	if w.player.grab == "speaker" and _once(w, "wheel"):
 		w.say("cen", "cen_wheel", 2.2)
 	if w.player.grab.begins_with("table") and OPENING.has_point((w.things[w.player.grab] as Thing).pos) and _once(w, "tables"):
@@ -219,7 +230,7 @@ static func _start_closing(w: World) -> void:
 
 
 static func _closing(w: World) -> void:
-	## 小滿 twists her ankle in the crush and 阿佑 walks over to fetch her. Both of them
+	## 大西瓜 twists her ankle in the crush and 李幹機 walks over to fetch her. Both of them
 	## really cross the courtyard, so the player can watch, or get in the way.
 	var t := _add(w, "close_t", Tune.DT)
 	var man: Mate = w.mates.man
@@ -440,7 +451,7 @@ static func knocked(w: World, id: String) -> void:
 
 
 static func open_for_knock(w: World) -> void:
-	## 阿佑 walks to the side door, lifts the latch and goes back to his patient.
+	## 李幹機 walks to the side door, lifts the latch and goes back to his patient.
 	if not w.flags.has("open_for") or w.time < float(w.flags.open_for):
 		return
 	var you: Mate = w.mates.you
@@ -641,7 +652,8 @@ static func _dawn(w: World) -> void:
 static func _next_name(w: World) -> void:
 	w.flags.roll_i = int(w.flags.roll_i) + 1
 	var i: int = w.flags.roll_i
-	if i >= ROLL.size():
+	var roll := friends(w) + ["player"]
+	if i >= roll.size():
 		w.flags.rolling = false
 		w.flags.rolled = true
 		w.flags.erase("roll_who")
@@ -650,7 +662,7 @@ static func _next_name(w: World) -> void:
 		if w.day >= Days.LAST and not w.is_set("goal_done"):
 			_finish(w, "days")
 		return
-	var who: String = ROLL[i]
+	var who: String = roll[i]
 	var here := who == "player" or w.home(who)
 	var gone: bool = who != "player" and (w.mates[who] as Mate).known_dead
 	w.flags.roll_who = who if here else ""
@@ -769,6 +781,8 @@ static func talk(w: World, id: String) -> void:
 static func goal(w: World) -> String:
 	## Key into Lines.GOAL; empty when nothing presses.
 	match w.phase:
+		"eve":
+			return Eve.goal(w)
 		"day":
 			if not w.is_set("tested"):
 				return "test" if w.speaker().socket != "" else "place"

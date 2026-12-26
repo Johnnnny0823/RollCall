@@ -26,9 +26,11 @@ static func fill(w: World) -> void:
 	main.at = "speaker"
 	main.charge = Tune.BATTERY
 	_thing(w, "battery_spare", "battery", w.anchor("battery_spare")).charge = Tune.SPARE
-	_mate(w, "cen", "阿岑", "cen_start", "follow")
-	_mate(w, "you", "阿佑", "you_clinic", "stay")
-	_mate(w, "man", "小滿", "man_stall", "stay")
+	_mate(w, "cen", "李晨恩", "cen_start", "follow")
+	_mate(w, "you", "李幹機", "you_clinic", "stay")
+	_mate(w, "man", "大西瓜", "man_stall", "stay")
+	_mate(w, "yang", "揚塵家", "player_start", "follow")
+	(w.mates.yang as Mate).pos = c.open_near(w.player.pos + Vector2(22, 10))
 	for q: Array in c.data.sick.street:
 		var s := _sick(w, "street", Vector2(q[0], q[1]) * 16.0)
 		s.calm_post = "gate"
@@ -37,6 +39,8 @@ static func fill(w: World) -> void:
 	_visitors(w)
 	Fair.fill(w)
 	people(w)
+	Friends.fair(w)
+	w.flags.friends = true
 	Fair.number(w)
 	w.doors.e201.latched = false      # he only locks himself in when it gets dark
 

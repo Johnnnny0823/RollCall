@@ -415,6 +415,29 @@ func shot_lock() -> void:
 	await snap("lock_break")
 
 
+func shot_east() -> void:
+	teach()
+	Scenes.four = true
+	use(Scenes.dawn(3, ["you", "man"], "a"), Vector2(250, 180))
+	w.flags.rolled = true
+	await _panel("map", "")
+	hud.panel._east = true
+	for k: int in [1, 0, 3]:
+		hud.panel.turn(k)
+		hud.panel._refit()
+		await still(0.3)
+		await snap("east_%d" % k)
+	hud.back()
+	await still(0.3)
+	await _panel("book", "")
+	await snap("book_four")
+	hud.back()
+	await still(0.3)
+	await _panel("tasks", "")
+	await snap("tasks_four")
+	Scenes.four = false
+
+
 func shot_map() -> void:
 	teach()
 	use(Scenes.dawn(3))

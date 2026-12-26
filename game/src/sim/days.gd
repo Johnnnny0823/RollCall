@@ -35,6 +35,7 @@ static func morning(w: World) -> void:
 	var zhe := w.passer("zhe")
 	if zhe != null:
 		zhe.anim = "work"
+	Friends.morning(w)
 	Setup.overnight(w)
 	Kinds.roam(w)
 	Baby.morning(w)
@@ -61,6 +62,7 @@ static func step(w: World) -> void:
 	if not w.is_set("rolled"):
 		w.clock = minf(w.clock + Tune.DT / 9.0, 480.0)
 		return
+	Friends.step(w)
 	w.clock += Tune.DT * PACE * (DOZE if w.is_set("resting") else 1.0)
 	w.rain = 0.0
 	if w.phase_t > 3.0 and w.tick_n % 60 == 0 and not w.is_set("worn_%d" % w.day):
@@ -79,7 +81,7 @@ static func step(w: World) -> void:
 			Story.stop_rest(w, "dusk")
 		w.cue("dusk", w.player.pos)
 		w.cue("save", w.player.pos, {"slot": "crisis"})
-		for id: String in ["cen", "you", "man"]:
+		for id: String in Story.friends(w):
 			if w.home(id):
 				w.say(id, id + "_dusk", 0.8)
 				break
@@ -143,7 +145,7 @@ static func step_night(w: World) -> void:
 	var n: int = w.flags.get("wave_n", 0)
 	if n < list.size() and t > float(list[n][0]) - 9.0 and int(w.flags.get("warned", -1)) != n:
 		w.flags.warned = n
-		for id: String in ["cen", "you", "man"]:
+		for id: String in Story.friends(w):
 			if w.home(id):
 				w.say(id, id + "_wave")
 				break
@@ -255,7 +257,7 @@ static func _wave_over(w: World, since: float, n: int) -> void:
 	if left == 0 and since > 12.0:
 		w.flags.wave_on = false
 		w.cue("wave_over", w.player.pos, {"n": n})
-		for id: String in ["cen", "you", "man"]:
+		for id: String in Story.friends(w):
 			if w.home(id):
 				w.say(id, id + "_over", 0.6)
 				break
@@ -298,7 +300,7 @@ static func plans(w: World) -> Array:
 	## [pick, title, note, still open, place] for every line on the board.
 	var p := Lines.PLAN
 	var out := []
-	for id: String in ["cen", "you", "man"]:
+	for id: String in Story.friends(w):
 		var m: Mate = w.mates[id]
 		if not w.home(id) and not m.known_dead:
 			out.append(["plan:" + id, p.find.replace("{0}", Lines.NAMES[id]), p.find_note.replace("{0}", w.campus.zone_name(m.last_place)), true, m.last_place])

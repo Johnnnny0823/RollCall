@@ -4,6 +4,7 @@ extends CanvasLayer
 ## of each other: Esc takes one off.
 
 signal new_game(seed_number: int)  ## 0 = random
+signal new_eve(seed_number: int)   ## the same, from the evening before
 signal load_game(slot: String)
 signal resume
 signal to_title
@@ -127,6 +128,8 @@ func _chosen(id: String) -> void:
 			_step_back()
 		"resume":
 			_resume()
+		"eve":
+			new_eve.emit(0)
 		"new":
 			new_game.emit(0)
 		"again":

@@ -207,6 +207,7 @@ func far_zone(w: World) -> String:
 
 
 func hard(home: Array) -> World:
+	Scenes.four = true
 	if not _worlds.has(home.size()):
 		_worlds[home.size()] = _hard(home)
 	return _worlds[home.size()]
@@ -283,7 +284,7 @@ func look_dialogs() -> void:
 	## Every line anybody says to the player's face, and every set of answers.
 	var w := hard([])
 	hud.bind(w)
-	var ids := Talks.T.keys() + Talks.ASK.keys()
+	var ids := EveLines.TALK.keys() + Talks.T.keys() + Talks.ASK.keys()
 	for k: String in Lines.SAY:
 		if k.contains("_talk"):
 			ids.append(k)
@@ -333,12 +334,18 @@ func look_map() -> void:
 		w.flags["searched_" + id] = true
 	open(w, "map")
 	var p: UiPage = hud.panel
-	for level: int in [1, 2, 3]:
+	for k: int in 8:
+		var level := k % 4
 		p._near = false
+		p._east = k > 3
 		p.turn(level)
+		p._refit()
 		for q: Dictionary in w.campus.data.places:
 			if p.find("place:" + String(q.id)).is_empty():
 				continue
+			p._near = false
+			p._east = k > 3
+			p._refit()
 			p.focus("place:" + String(q.id))
 			p.moved()
 			where = "map %d %s" % [level, q.id]

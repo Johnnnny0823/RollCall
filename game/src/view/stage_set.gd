@@ -19,7 +19,7 @@ const BOARDS := {"plank_h": [0, 13, 22, 32], "plank_v": [0, 12, 24, 35, 48]}
 const SEARCH_NEAR := 70.0         ## px at which a cupboard starts to look worth opening
 const CHUNK := 256.0              ## furniture is switched on and off in squares of this size
 const REACH := 130.0              ## how far a drawing may stick out of its square
-const FLAT := ["lotus_a", "lotus_b", "blood_a", "blood_b", "blood_c", "drag_mark", "papers_a", "papers_b", "glass_bits"]        ## lies under everybody's feet
+const FLAT := ["lotus_a", "lotus_b", "blood_a", "blood_b", "blood_c", "drag_mark", "papers_a", "papers_b", "glass_bits", "cushion_a", "cushion_b", "cushion_c", "cushion_d", "yoga_mat"]        ## lies under everybody's feet
 const QUAD := Rect2(0, 0, 1408, 800)       ## what stands here has its own small life, see _show_room()
 
 
@@ -235,6 +235,10 @@ static func _frame_texture(w: int, h: int) -> ImageTexture:
 	return ImageTexture.create_from_image(im)
 
 
+var _showers: Array = []      ## [sprite, somebody in it, empty]
+var _washing := true
+
+
 func _put(n: String, at: Vector2, parent: Node, m: Material) -> Sprite2D:
 	var s := Sprite2D.new()
 	art.dress(s, n)
@@ -336,6 +340,8 @@ func _furnish() -> void:
 		if campus.roof[campus.cell_index(at + Vector2(0, 6))] == 0:
 			mirror = _reflect(n, at)
 			mirror.reparent(_part(_wet, at), false)
+		if n.begins_with("shower_busy"):
+			_showers.append([s, n, n.replace("busy", "cub")])
 		if p.get("late", false):         # it was not there in the afternoon
 			_late.append_array([s, mirror, under].filter(func(q: Sprite2D) -> bool: return q != null))
 		var id: String = p.get("id", n)
@@ -640,7 +646,7 @@ func _base_room() -> void:
 	_props["tray"] = _put("bread_tray", food + Vector2(-13, 0), _stage, mat_prop)
 	_props["breakfast"] = _put("bread_bag", food + Vector2(11, 1), _stage, mat_prop)
 	_props["supplies"] = _put("bread_crate", campus.anchors.coop_supplies, _stage, mat_prop)
-	for id: String in ["player", "cen", "you", "man"]:
+	for id: String in ["player", "cen", "you", "man", "yang"]:
 		var at := campus.anchors["seat_" + id] as Vector2
 		_seats[id] = _put("chair_u", at, _stage, mat_prop)
 		spot(at + Vector2(0, -1), 22, 7, 0.30)
@@ -656,18 +662,18 @@ func _base_room() -> void:
 		_props["power_" + k] = _put("battery", campus.anchors[k] + Vector2(-17, 1), _stage, mat_prop)
 	var font := chalk_font()
 	var i := 0
-	for id: String in ["cen", "you", "man"]:
+	for id: String in Story.FRIENDS:
 		var l := Label.new()
 		l.add_theme_font_override("font", font)
 		l.add_theme_font_size_override("font_size", 12)
 		l.add_theme_color_override("font_color", Color(0.80, 0.86, 0.76))
-		l.position = Vector2(112 + i * 50, 23)
+		l.position = Vector2(104 + i * 46, 23)
 		_flat.add_child(l)
 		_names[id] = l
 		var t := Sprite2D.new()
 		t.texture = _chalk_tick()
 		t.centered = false
-		t.position = Vector2(138 + i * 50, 25)
+		t.position = Vector2(138 + i * 46, 25)
 		_flat.add_child(t)
 		_ticks[id] = t
 		i += 1
@@ -716,6 +722,11 @@ func reset(w: World) -> void:
 
 
 func frame(w: World, alpha: float, dt: float, seen: Rect2, here: int) -> void:
+	var wash := w.phase == "eve" and Eve.evening(w)
+	if wash != _washing:                # nobody stands under the shower for a week
+		_washing = wash
+		for q: Array in _showers:
+			art.dress(q[0], q[1] if wash else q[2])
 	_t += dt
 	_tick += 1
 	_show_chunks(seen)
@@ -1180,15 +1191,15 @@ func _show_room(w: World) -> void:
 		art.dress(s, "chair_d" if away else "chair_u")
 		s.position.y = (campus.anchors["seat_" + id] as Vector2).y + (1.0 if away else -1.0)
 	for id: String in _phones:
-		_buzz(_phones[id], campus.anchors["seat_" + id], dawn and not campus.in_zone((w.mates[id] as Mate).pos, "base"))
+		_buzz(_phones[id], campus.anchors["seat_" + id], dawn and w.mates.has(id) and not campus.in_zone((w.mates[id] as Mate).pos, "base"))
 	var i := int(w.flags.get("roll_i", -1))
 	var home: Array = w.flags.get("home_ids", [])
-	for k in 3:
-		var id: String = ["cen", "you", "man"][k]
+	for k in Story.FRIENDS.size():
+		var id: String = Story.FRIENDS[k]
 		var called := rolled or (w.is_set("rolling") and i >= k)
-		_names[id].visible = dawn
+		_names[id].visible = dawn and w.mates.has(id)
 		_names[id].modulate.a = 1.0 if called else 0.7
-		_ticks[id].visible = dawn and called and id in home
+		_ticks[id].visible = dawn and called and w.mates.has(id) and id in home
 
 
 func _buzz(s: Sprite2D, chair: Vector2, on: bool) -> void:

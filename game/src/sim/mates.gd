@@ -10,12 +10,16 @@ const HIDES := ["cen_hide_a", "cen_hide_b", "clinic_flee", "hide_store", "hide_b
 
 static func step(w: World) -> void:
 	for m: Mate in w.mates.values():
+		if w.phase == "eve" and m.mode != "follow":
+			continue                  # at home, each with something of their own
 		m.t += Tune.DT
 		if not m.up():
 			_down(w, m)
 			continue
 		if (w.tick_n + m.id.hash()) % 6 == 0:
 			_sense(w, m)
+			if m.id == "yang":
+				_watch(w, m)
 		m._arm_t = maxf(0.0, m._arm_t - Tune.DT)
 		m._safe_t = maxf(0.0, m._safe_t - Tune.DT)
 		if m._threat_d < 40.0 and m._arm_t <= 0.0:
@@ -47,6 +51,24 @@ static func _sense(w: World, m: Mate) -> void:
 		if d < 170.0 and d < m._threat_d and w.sees(m.pos, s.pos, false):
 			m._threat_d = d
 			m._threat = s.pos
+
+
+static func _watch(w: World, m: Mate) -> void:
+	## 揚塵家 hears nothing and misses nothing: a tap on the shoulder when somebody comes from behind.
+	var p := w.player
+	if w.time < float(w.flags.get("tap_t", 0.0)) or m.pos.distance_squared_to(p.pos) > 80.0 * 80.0 or not w.phase in ["night", "dawn"] or p.hp <= 0:
+		return
+	for s in w.sick:
+		if s.delay > 0.0 or s.tgt != "player" or not s.mode in ["chase", "seek"]:
+			continue
+		var to := s.pos - p.pos
+		if to.length() < 45.0 or to.length() > 230.0 or p.face.dot(to.normalized()) > 0.1 or not w.sees(m.pos, s.pos, false):
+			continue
+		w.flags.tap_t = w.time + 11.0
+		m.turn_to(to.normalized(), 1.0)
+		w.mutter(m, "tap_" + (("e" if to.x > 0.0 else "w") if absf(to.x) > absf(to.y) else ("s" if to.y > 0.0 else "n")))
+		w.cue("tap", m.pos, {"who": m.id, "dir": to.normalized()})
+		return
 
 
 static func _push_back(w: World, m: Mate) -> void:
@@ -152,6 +174,9 @@ static func struck(w: World, m: Mate, s: Sick) -> void:
 		return
 	if m.mode == "ride":
 		w.say("man", "man_grabbed" if m.hp >= 2 else "man_grabbed2")
+		return
+	if m.id == "yang" and m.hp > 0 and w.day <= 1 and m.once("slip"):          # sees it coming, and is gone
+		flee(w, m)
 		return
 	if m.hits < 2:
 		m.vel = (m.pos - s.pos).normalized() * 120.0
@@ -595,7 +620,7 @@ static func _care(w: World, m: Mate) -> void:
 
 
 static func _pack_up(w: World, m: Mate) -> void:
-	## 阿岑 coils cable beside the speaker and slips behind the backdrop when it gets close.
+	## 李晨恩 coils cable beside the speaker and slips behind the backdrop when it gets close.
 	if m.pos.distance_to(m.post) > 10.0:
 		_walk(w, m, m.post, _speed(m, false), 6.0)
 	else:

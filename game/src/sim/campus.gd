@@ -66,6 +66,8 @@ func _load() -> void:
 			sight_wall[y * w + x] = 1 if c == WALL or c == FACE or c == TALL or c == VOID else (2 if c == LOW else 0)
 	for k: String in data.anchors:
 		anchors[k] = Vector2(data.anchors[k][0], data.anchors[k][1])
+	if not anchors.has("seat_yang"):
+		anchors["seat_yang"] = Vector2(232, 185)
 	lanes = (data.crowd_paths as Array).duplicate()
 	lanes.append_array(data.get("far_paths", []))
 	lanes.append_array(data.get("fair_paths", []))
@@ -266,12 +268,16 @@ func under(p: Vector2) -> Vector2:
 
 func stairs_at(p: Vector2, near := 10.0) -> Dictionary:
 	## {id, at, to, up} when p stands on a landing: `to` is where one comes out.
+	## Two flights may be side by side: the nearer one counts.
+	var best := near * near
+	var out := {}
 	for s: Dictionary in stairs:
-		if s.a.distance_squared_to(p) < near * near:
-			return {"id": s.id, "at": s.a, "to": s.b_out, "up": true}
-		if s.b.distance_squared_to(p) < near * near:
-			return {"id": s.id, "at": s.b, "to": s.a_out, "up": false}
-	return {}
+		var a: float = s.a.distance_squared_to(p)
+		var b: float = s.b.distance_squared_to(p)
+		if minf(a, b) < best:
+			best = minf(a, b)
+			out = {"id": s.id, "at": s.a, "to": s.b_out, "up": true} if a <= b else {"id": s.id, "at": s.b, "to": s.a_out, "up": false}
+	return out
 
 
 func by_stairs(p: Vector2, near: float) -> bool:

@@ -66,20 +66,23 @@ func _names(pen: UiPen, x: int, y: int) -> void:
 	_label(pen, x + 2, y + 13)
 	pen.right(Lines.clock(w.clock), x + 252, y + 27, UiLook.INK4)
 	var i := 0
-	for id: String in ["cen", "you", "man", "player"]:
-		var top := y + 50 + i * 55
+	for id: String in Story.friends(w) + ["player"]:
+		var top := y + 46 + i * (45 if w.mates.size() > 3 else 55)
 		var info := UiFacts.where(w, id)
-		photo(pen, id, "calm" if info.sure else "tense", x, top)
+		photo(pen, id, "calm" if info.sure else "tense", x, top, 42 if w.mates.size() > 3 else 50)
 		pen.hand(Words.name_of(id), x + 62, top + 2, UiLook.INK1, 20)
 		pen.hand(Words.ABOUT[id], x + 66 + UiLook.hand_width(Words.name_of(id), 20), top + 8, UiLook.INK4, 12)
 		var px := 15 if UiLook.hand_width(info.text, 15) <= ROOM else 13       # a long one takes two lines
-		var y0 := top + (28 if px == 15 else 24)
+		var tight := px == 13 and w.mates.size() > 3
+		if tight:
+			px = 12
+		var y0 := top + (28 if px == 15 else (22 if tight else 24))
 		for part in UiLook.block(info.text, ROOM, px):
 			pen.hand(part, x + 62, y0, UiLook.BLUE if info.sure else UiLook.RED0, px)
 			if not info.sure and px == 15:
 				for k in range(0, UiLook.hand_width(part, px), 6):
 					pen.box(x + 62 + k, y0 + 18, 4, 1, Color(UiLook.RED0, 0.5))
-			y0 += 15
+			y0 += 12 if tight else 15
 		i += 1
 	var g := Story.goal(w)
 	if Lines.GOAL.has(g):
@@ -101,21 +104,21 @@ func _label(pen: UiPen, x: int, y: int) -> void:
 	pen.text(Words.BOOK.title, x + 12, y + 5, UiLook.INK1, 2)
 
 
-static func photo(pen: UiPen, id: String, mood: String, x: int, y: int) -> void:
+static func photo(pen: UiPen, id: String, mood: String, x: int, y: int, tall := 50) -> void:
 	## A student card photo, taped in.
-	pen.box(x + 1, y + 1, 53, 51, Color(UiLook.INK, 0.28))
-	pen.box(x, y, 52, 50, UiLook.PAPER)
-	pen.edge(x, y, 52, 50, UiLook.INK3)
+	pen.box(x + 1, y + 1, 53, tall + 1, Color(UiLook.INK, 0.28))
+	pen.box(x, y, 52, tall, UiLook.PAPER)
+	pen.edge(x, y, 52, tall, UiLook.INK3)
 	var back: Color = (UiLook.TAPES[UiLook.tone_of(id)] as Array)[1]
-	pen.box(x + 2, y + 2, 48, 46, back)
-	pen.box(x + 2, y + 34, 48, 14, back.darkened(0.08))
+	pen.box(x + 2, y + 2, 48, tall - 4, back)
+	pen.box(x + 2, y + tall - 16, 48, 14, back.darkened(0.08))
 	var s := UiLook.sprite("%s_%s" % [id, mood])
 	if s.is_empty():
 		s = UiLook.sprite(id + "_calm")
 	if not s.is_empty():
 		var r: Rect2 = s[1]
-		var h := minf(r.size.y, 46.0)
-		pen.c.draw_texture_rect_region(s[0], Rect2(Vector2(x + 2 + (48 - r.size.x) / 2, y + 48 - h) * pen.u, Vector2(r.size.x, h) * pen.u), Rect2(r.position, Vector2(r.size.x, h)))
+		var h := minf(r.size.y, tall - 4.0)
+		pen.c.draw_texture_rect_region(s[0], Rect2(Vector2(x + 2 + (48 - r.size.x) / 2, y + tall - 2 - h) * pen.u, Vector2(r.size.x, h) * pen.u), Rect2(r.position, Vector2(r.size.x, h)))
 	pen.tape(x + 16, y - 4, 20, 8, "cream", id.length() + 3, 0.9)
 
 

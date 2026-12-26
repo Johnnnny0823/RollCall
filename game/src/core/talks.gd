@@ -77,7 +77,7 @@ const T := {
 	"stu_found": [
 		["voice", "tense", "不要拉簾子！…你會講話？"],
 		["player", "calm", "會。外面現在沒有東西。"],
-		["stu_a", "tense", "我們班家豪去開的門。門一開，我就跑了。我沒有回頭。"],
+		["stu_a", "tense", "我們班阿凱去開的門。門一開，我就跑了。我沒有回頭。"],
 		["stu_a", "calm", "我叫阿妤。我還不敢出去。你有吃的嗎？"],
 	],
 	"stu_back": [
@@ -141,6 +141,8 @@ const ASK := {
 
 static func lines(id: String) -> Array:
 	## Small talk has only one line; it lives with the other lines in Lines.SAY.
+	if EveLines.TALK.has(id):
+		return EveLines.TALK[id]
 	if T.has(id):
 		return T[id]
 	return [[id.get_slice("_", 0), "calm", Lines.say(id)]] if Lines.SAY.has(id) else []

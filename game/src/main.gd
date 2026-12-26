@@ -41,6 +41,7 @@ func _ready() -> void:
 	hud.pick.connect(_picked)
 	hud.ask.connect(_asked)
 	menu.new_game.connect(new_game)
+	menu.new_eve.connect(new_eve)
 	menu.load_game.connect(load_game)
 	menu.resume.connect(_resume)
 	menu.to_title.connect(title)
@@ -56,7 +57,9 @@ func _boot(a: PackedStringArray) -> void:
 	var slot := _arg(a, "--load")
 	if slot != "" and load_game(slot):
 		return
-	if "--play" in a:
+	if "--eve" in a:
+		new_eve(int(_arg(a, "--seed")))
+	elif "--play" in a:
 		new_game(int(_arg(a, "--seed")))
 	else:
 		title()
@@ -79,6 +82,12 @@ func title() -> void:
 func new_game(seed_number: int) -> void:
 	Saves.new_run()
 	_enter(World.fresh(seed_number if seed_number > 0 else randi() % 9999 + 1), true)
+
+
+func new_eve(seed_number: int) -> void:
+	## From the evening before.
+	Saves.new_run()
+	_enter(World.eve(seed_number if seed_number > 0 else randi() % 9999 + 1), true)
 
 
 func load_game(slot: String) -> bool:
@@ -207,6 +216,8 @@ func _react(ev: Array[Dictionary]) -> void:
 				Saves.write_later(e.slot, world)
 			"say":
 				_listen = LISTEN
+			"eve_over":
+				_enter.call_deferred(World.after(world), true)
 			"down":
 				_down = DOWN_WAIT
 		if STOPS.has(e.e):

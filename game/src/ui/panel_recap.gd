@@ -117,9 +117,9 @@ func _string(x0: float, x1: float, y: float, k: float, i: int) -> void:
 
 func _people(pen: UiPen, x: int, y: int) -> void:
 	var i := 0
-	for id: String in ["cen", "you", "man", "player"]:
+	for id: String in Story.friends(w) + ["player"]:
 		var here: bool = id == "player" or UiFacts.home(w, w.mates[id])
-		var cy := y + i * 22
+		var cy := y + i * (18 if w.mates.size() > 3 else 22)
 		pen.edge(x, cy + 2, 15, 15, UiLook.INK3)
 		if here:
 			var u := pen.u
@@ -131,5 +131,5 @@ func _people(pen: UiPen, x: int, y: int) -> void:
 			say = Words.RECAP.gone if m.known_dead else Words.fill(Words.RECAP.away, UiFacts.spot(w, m.last_place), Lines.clock(m.last_clock))
 		if _days and not here and not w.mates[id].known_dead:
 			say = Words.fill(Words.DAYS.away, UiFacts.spot(w, w.mates[id].last_place))
-		pen.hand(say, x + 66, cy + 4, UiLook.INK4 if here else UiLook.RED0, 13)
+		pen.hand(say, x + 82, cy + 4, UiLook.INK4 if here else UiLook.RED0, 13)
 		i += 1

@@ -4,6 +4,9 @@ extends RefCounted
 ## and for unit tests only: nothing that uses this counts as proof the game can be played.
 
 
+static var four := false       ## the tests of the interface: with everybody there can be
+
+
 static func run(w: World, seconds: float, o: Orders = null) -> void:
 	if o == null:
 		o = Orders.new()
@@ -26,6 +29,11 @@ static func day(seed_number := 1, place := "a", seconds := 3.0) -> World:
 
 static func night(seed_number := 1, place := "a", early := false, seconds := 25.0) -> World:
 	var w := day(seed_number, place, 1.0)
+	if four:
+		w.mates.yang.pos = w.anchor("seat_yang")
+		w.mates.yang.mode = "seat"
+	else:
+		w.mates.erase("yang")        # the scenes were measured with three companions; sim_yang.gd has the fourth
 	w.flags.tested = true
 	w.flags.place = place
 	w.crowd.assign(w.crowd.filter(func(q: Passer) -> bool: return q.role != ""))

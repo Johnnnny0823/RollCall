@@ -49,6 +49,14 @@ const ZONES := {
 	"stadium": ["none", {}, 0.0], "pond": ["none", {"pond": 1.0}, 0.0], "teach_yard": ["street", {"pond": 0.2}, 0.0], "union_yard": ["street", {"palms": 0.2}, 0.0],
 	"avenue": ["none", {"palms": 1.0}, 0.0], "lib_square": ["none", {"palms": 0.45, "pond": 0.15}, 0.0], "north_road": ["none", {"palms": 0.3}, 0.0],
 	"south_road": ["none", {"palms": 0.35}, 0.0], "city_w": ["street", {}, 0.0], "city_e": ["street", {}, 0.0], "sport_yard": ["none", {"palms": 0.2}, 0.0],
+	"dorm_court": ["none", {"palms": 0.2}, 0.0], "dorm_yard": ["street", {"palms": 0.3}, 0.0], "dorm_back": ["street", {}, 0.0],
+	"dorm_lobby": ["corridor", {}, 1.0], "dorm1_hall": ["corridor", {}, 1.0], "dorm1_cor": ["corridor", {}, 1.0], "dorm2_hall": ["corridor", {}, 1.0], "dorm2_cor": ["corridor", {}, 1.0], "dorm3_hall": ["corridor", {}, 1.0], "dorm3_cor": ["corridor", {}, 1.0], "dorm_b_hall": ["corridor", {}, 1.0], "dorm_b_cor": ["corridor", {}, 1.0], "d2esc": ["corridor", {}, 1.0], "d3esc": ["corridor", {}, 1.0], "db_esc": ["corridor", {}, 1.0],
+	"d2bath_m": ["tiled", {"showers": 1.0}, 0.0], "d2bath_f": ["tiled", {"showers": 1.0}, 0.0], "d3bath_m": ["tiled", {"showers": 1.0}, 0.0], "d3bath_f": ["tiled", {"showers": 1.0}, 0.0], "d1wc": ["tiled", {"showers": 0.4}, 0.4],
+	"d101": ["class", {}, 1.0], "d102": ["class", {}, 1.0], "d103": ["class", {}, 1.0], "d104": ["class", {}, 1.0], "d201": ["class", {}, 1.0], "d202": ["class", {}, 1.0], "d203": ["class", {}, 1.0], "d204": ["class", {}, 1.0], "d205": ["class", {}, 1.0], "d206": ["class", {}, 1.0], "d207": ["class", {}, 1.0], "d208": ["class", {}, 1.0],
+	"d301": ["class", {}, 1.0], "d302": ["class", {}, 1.0], "d303": ["class", {}, 1.0], "d304": ["class", {}, 1.0], "d305": ["class", {}, 1.0], "d306": ["class", {}, 1.0], "d307": ["class", {}, 1.0], "d308": ["class", {}, 1.0],
+	"d_guest": ["class", {}, 1.0], "d_lounge": ["class", {}, 1.0], "d_study": ["class", {}, 1.0], "db_games": ["class", {}, 1.0], "db_gym": ["class", {}, 1.0], "db_net": ["class", {}, 1.0], "db_tables": ["class", {}, 1.0], "db_laundry": ["class", {}, 1.0], "db_bikes": ["hall", {}, 1.0],
+	"d_shop": ["small", {}, 1.0], "d_mail": ["small", {}, 1.0], "d_porter": ["small", {}, 1.0], "d2tea": ["small", {}, 1.0], "d3tea": ["small", {}, 1.0], "db_plant": ["small", {}, 1.0], "db_copy": ["small", {}, 1.0], "db_store": ["small", {}, 1.0], "db_clubs": ["small", {}, 1.0],
+	"d2dry": ["none", {"terrace": 0.6}, 0.0], "d3dry": ["none", {"terrace": 0.6}, 0.0],
 	"biz_yard": ["street", {"palms": 0.25}, 0.0], "ee_yard": ["street", {"palms": 0.25}, 0.0],
 }
 ## The city behind the wall, by day, before anything has happened. Elsewhere outside: 0.25.
@@ -351,6 +359,8 @@ func _beds(w: World, dt: float, quick: bool) -> void:
 	match w.phase:
 		"day":
 			beds.wind.want = 0.0
+		"eve":
+			beds.wind.want = 0.10
 		"siren":
 			beds.wind.want = 0.10 + 0.04 * minf(t, 11.0)
 		"night":
@@ -382,13 +392,15 @@ func _beds(w: World, dt: float, quick: bool) -> void:
 		_:
 			beds.stampede.want = 0.0
 			beds.panic.want = 0.0
-	beds.traffic.want = _city * (hot if w.phase == "siren" else (1.0 if w.phase == "day" else 0.0))
+	if w.phase == "eve":             # voices through walls; a street that does not get quiet tonight
+		beds.crowd.want = _crowd * (0.55 if w.mains else 0.0)
+	beds.traffic.want = _city * (0.6 if w.phase == "eve" else (hot if w.phase == "siren" else (1.0 if w.phase == "day" else 0.0)))
 	# the days after it: an empty campus belongs to the birds, then to the insects
 	var light := w.phase == "dawn"
 	var h := w.clock
-	beds.birds.want = smoothstep(1.0, 4.0, t) * (1.0 - 0.88 * smoothstep(560.0, 690.0, h)) if light else 0.0
+	beds.birds.want = smoothstep(1.0, 4.0, t) * (1.0 - 0.88 * smoothstep(560.0, 690.0, h)) if light else (0.8 * smoothstep(300.0, 380.0, h) * (1.0 - smoothstep(600.0, 700.0, h)) if w.phase == "eve" else 0.0)
 	beds.afternoon.want = smoothstep(590.0, 720.0, h) * (1.0 - smoothstep(985.0, 1050.0, h)) if light else 0.0
-	beds.evening.want = smoothstep(985.0, 1050.0, h) if light else ((0.12 + 0.88 * (1.0 - smoothstep(0.0, 40.0, t))) * (0.0 if zone == "avenue" else 1.0) * (1.0 - smoothstep(0.05, 0.3, r)) if night and w.day > 1 else 0.0)
+	beds.evening.want = 0.5 * (1.0 - inside) if w.phase == "eve" else smoothstep(985.0, 1050.0, h) if light else ((0.12 + 0.88 * (1.0 - smoothstep(0.0, 40.0, t))) * (0.0 if zone == "avenue" else 1.0) * (1.0 - smoothstep(0.05, 0.3, r)) if night and w.day > 1 else 0.0)
 	beds.room.want = inside * quiet * _tone
 	for id: String in PLACES:
 		beds[id].want = _own.get(id, 0.0) * quiet

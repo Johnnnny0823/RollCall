@@ -10,6 +10,8 @@ from __future__ import annotations
 import copy
 import math
 
+import numpy as np
+
 import chars_acts as acts
 from px import Img, lerp_c, rgb, shade
 
@@ -36,16 +38,38 @@ class Canvas(Img):
     def rect(self, x, y, w, h, c, a=255):
         super().rect(x + self.PAD, y, w, h, c, a)
 
-    def settle(self) -> Img:
+    def settle(self, m: int = 1) -> Img:
+        """m: free columns left and right; 2 leaves room for the outline and one more."""
         self.a[BASE:] = 0                                  # bags and brims lie on the ground, not in it
         used = self.a[:, :, 3].any(axis=0).nonzero()[0]
         x0, x1 = int(used[0]) - self.PAD, int(used[-1]) - self.PAD
-        dx = max(1 - x0, 0) if x1 + max(1 - x0, 0) <= FW - 2 else 0
-        if x1 > FW - 2 and x0 - (x1 - FW + 2) >= 1:
-            dx = FW - 2 - x1
-        elif not dx and (x0 < 1 or x1 > FW - 2):           # wider than the cell: keep the middle
+        dx = max(m - x0, 0) if x1 + max(m - x0, 0) <= FW - 1 - m else 0
+        if x1 > FW - 1 - m and x0 - (x1 - FW + 1 + m) >= m:
+            dx = FW - 1 - m - x1
+        elif not dx and (x0 < m or x1 > FW - 1 - m):           # wider than the cell: keep the middle
             dx = rnd((FW - 1) / 2 - (x0 + x1) / 2)
         return self.crop(self.PAD - dx, 0, FW, FH)
+
+
+def trim(img: Img) -> Img:
+    """New sheets: whatever still does not fit (a paw, a plume) ends where the outline can close round it inside the cell."""
+    img.a[:2] = 0
+    img.a[:, :2] = 0
+    img.a[:, -2:] = 0
+    return img
+
+
+def rim(b, img: Img) -> Img:
+    """A thin cold light on the upper left edge of dark cloth, for people who would be a hole in the night otherwise."""
+    light = getattr(b, "rim", None)
+    if light:
+        dark = {tuple(c[:3]) for c in (*b.okey.values(), *(b.key[n] for n in "AaB"), b.p, b.pd, b.pl, b.sleeve, b.sleeved) if sum(c[:3]) < 300}
+        solid = np.pad(img.a[:, :, 3] > 0, 1)
+        left, up = ~solid[1:-1, :-2], ~solid[:-2, 1:-1]
+        for y, x in zip(*np.nonzero(solid[1:-1, 1:-1] & (left | up))):
+            if tuple(int(v) for v in img.a[y, x, :3]) in dark:
+                img.put(int(x), int(y), light if left[y, x] or x < 18 else lerp_c(light, b.okey["T"], 0.5))
+    return img
 
 
 class Body:
@@ -137,6 +161,8 @@ class Body:
 # Heads and clothes as clouds of pixels around their joint
 # --------------------------------------------------------------------------
 def face(b, d: str, bow: int = 0, eyes: str = "", mouth: str = "") -> list[str]:
+    if mouth == "open" and getattr(b, "covered", False):   # a mask over the mouth
+        mouth = ""
     rows = list(b.heads[d]) if b.mask else acts.face_rows(b, d, 0, eyes, mouth)
     if bow:
         u = b.up
@@ -934,6 +960,12 @@ def frame(b, anim: str, d: str, i: int, n: int) -> Img:
 
 
 def draw(b, anim: str, d: str, i: int, n: int) -> Img:
-    img = frame(b, anim, d, i, n).settle()
+    import people_life
+    if anim in people_life.LIFE and not b.sick:
+        return people_life.draw(b, anim, d, i, n)
+    img = frame(b, anim, d, i, n).settle(getattr(b, "margin", 1))
+    if getattr(b, "margin", 1) > 1:
+        trim(img)
+    rim(b, img)
     img.outline()
     return img

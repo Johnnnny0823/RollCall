@@ -35,6 +35,7 @@ const TAPES := {
 	"red": [Color("c43c40"), Color("e56a58"), Color("8c2536"), PAPER],
 	"cen": [Color("86a9cc"), Color("b4d0e2"), Color("4a6791"), INK1],
 	"you": [Color("7fc3a2"), Color("b4dfbb"), Color("3f7f6b"), INK1],
+	"yang": [Color("c3b1e6"), Color("e6dcf7"), Color("7a66a8"), INK1],
 	"man": [Color("f2c88e"), Color("ffe6bd"), Color("b37f55"), INK1],
 	"player": [Color("fba44c"), Color("ffd08a"), Color("c94c28"), INK1],
 	"pa": [Color("b9c5c8"), Color("e2e8e2"), Color("6d7d8d"), INK1],

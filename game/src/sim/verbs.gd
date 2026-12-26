@@ -105,6 +105,10 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 				Days.at_lab(w)
 			else:
 				Story.knocked(w, id)
+		"friend":
+			Friends.meet(w, f.arg)
+		"eve_book", "eve_no", "eve_sleep", "eve_sign", "eve_mate", "eve_chat":
+			Eve.use(w, verb, f.arg)
 		# --- people ---
 		"meet":
 			Days.meet(w, f.arg)

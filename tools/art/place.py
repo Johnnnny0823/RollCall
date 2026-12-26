@@ -92,12 +92,15 @@ EXTRA: dict[str, tuple[int, int]] = {
     "bunting_w": (96, 14),
     "bunting_v": (14, 64),        # like bunting_h, but the string runs away from us; pieces join
 }
+import place_dorm  # noqa: E402  0.5: 洛克齋; it brings the sizes of its own things along
+EXTRA.update(place_dorm.SIZES)
+
 FAMILIES = ["_open", "_on"]                    # states: same record size and pivot as the piece without the ending
 
 LOOPS = {**{f"fire_{c}": "fire_a" for c in "bcdef"}, **{f"fire_low_{c}": "fire_low_a" for c in "bcd"}}          # pictures of one loop, cut alike
 HANGS = {"bunting_h": 42, "bunting_w": 42, "bunting_v": 60}     # px between the foot line and the lower edge
 
-PAINTERS = ["place_rooms", "place_halls", "place_sport", "place_out", "place_green", "place_bits", "place_more", "fair_cars", "fair_fire", "fair_bits", "fair_stalls"]
+PAINTERS = ["place_rooms", "place_halls", "place_sport", "place_out", "place_green", "place_bits", "place_more", "fair_cars", "fair_fire", "fair_bits", "fair_stalls", "place_dorm"]
 
 
 def wanted() -> dict[str, tuple[int, int]]:
@@ -187,13 +190,15 @@ def build() -> tuple[dict, list[str]]:
 def fair_rules(chk) -> None:
     """What place_check.py has to know about the sprites of 0.4: which lie flat, which hang, where a state may differ."""
     chk.FLAT |= {"scorch_a", "scorch_b", "skid", "balloon_pop"} | set(TABLE["lost"])
-    chk.WALL |= {"ext_box", "ext_box_open"}
+    chk.WALL |= ({"ext_box", "ext_box_open"} | place_dorm.WALL) - {"string_lights"}   # those are strung up high: see HANGS
+    chk.FLAT |= place_dorm.FLAT
+    chk.CHANGES.update({n: (0, 0, 80, 60) for n in place_dorm.SIZES if n.endswith("_on")})
     chk.CHANGES.update(car_a_on=(1, 17, 60, 11), car_b_on=(1, 20, 62, 11), car_v_open=(1, 40, 38, 12), car_c_open=(1, 40, 38, 12), car_d_open=(1, 40, 38, 12), car_crash_on=(1, 20, 60, 12), ext_box_open=(0, 0, 18, 24))
-    old = chk.problems
+    old, hangs = chk.problems, {**HANGS, "string_lights": 22}
 
     def problems(im, rec, colours, say=lambda s: None):
-        out = [b for b in old(im, rec, colours, say) if not any(b.startswith(n + ": foot is") for n in HANGS)]
-        for n, up in HANGS.items():
+        out = [b for b in old(im, rec, colours, say) if not any(b.startswith(n + ": foot is") for n in hangs)]
+        for n, up in hangs.items():
             foot = chk.extent(chk.cut(im, rec[n]), rec[n])[3]
             if abs(foot + up) > 4:
                 out.append(f"{n}: hangs {-foot} px over the floor, not {up}")

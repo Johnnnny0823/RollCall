@@ -16,6 +16,7 @@ const SILENT := {
 	"panel": "the page makes its own sound when it opens",
 	"found": "each thing that is taken out makes its own", "xp": "a number", "ring": "the clock is a loop, see _clocks",
 	"swing_miss": "the air was heard already", "sick_down": "its wave is played when the weight arrives",
+	"eve_over": "the scene changes", "eve_morning": "the birds come up, see AudioPlaces", "eve_night": "the picture is black, and then the pounding is heard", "sign_seen": "the line that is thought is the sign", "sign_noted": "the conversation was it",
 	"mate_silent": "nobody announces it, that the radio stays quiet is all there is",
 	"dialog": "the box itself is heard, letter by letter, see AudioPages", "caption": "a line of print", "cut_move": "the ear goes along, see AudioPlaces.moved",
 }
@@ -255,6 +256,11 @@ func beside(w: World, sound: String, at: Vector2, gain := 0.0, pitch := 1.0) -> 
 
 func away(w: World, sound: String, at: Vector2, reach: float, gain := 0.0, pitch := 1.0, least := 0.0) -> AudioVoices.Voice:
 	## Something with a place but no wave of its own.
+	if sound == "gasp_yang":
+		sound = "gasp_man"
+		pitch *= 0.92
+	elif sound == "yes_yang":            # he nods
+		sound = "cloth"
 	var line := AudioEar.line(w, at, reach)
 	var part := maxf(least, AudioEar.share(line.x, reach))
 	return voices.place(sound, AudioEar.side(w, at), part, AudioEar.dull(line.y, part), gain, pitch)
@@ -497,7 +503,7 @@ func _event(e: Dictionary, w: World) -> void:
 		"obey":
 			var who: String = e.who
 			_later(0.28, func() -> void:
-				if not talk.says(who):
+				if who != "yang" and not talk.says(who):
 					away(w, "yes_" + who, at, 14.0))
 		"brace":
 			own("cloth", 4.0)
@@ -638,6 +644,11 @@ func _event(e: Dictionary, w: World) -> void:
 			own("rattle", -6.0)
 		"full", "nothing", "no_room", "sleep_no":
 			own("dull")
+		"pick":                         # the roll book, off the glass of the copier
+			own("cloth", 3.0)
+			own("pen", 0.0)
+		"tap":                          # a hand on the shoulder
+			own("cloth", 5.0)
 		"pick_next":
 			own("pick")
 		"bandaged":
@@ -951,6 +962,8 @@ func _roll(e: Dictionary, w: World, at: Vector2) -> void:
 	var who: String = e.get("who", "")
 	if not e.get("here", false):
 		_later(1.5, func() -> void: away(w, "phone", at, 16.0))
+	elif who == "yang":             # knocks on the desk, twice
+		_later(0.62, func() -> void: away(w, "knock", at, 18.0, -4.0))
 	elif who != "player":
 		_later(0.62, func() -> void: away(w, "yes_" + who, at, 18.0, 2.0))
 	else:
@@ -1197,7 +1210,7 @@ func _waiting(w: World, dt: float) -> void:
 	if _phone > 0.0:
 		return
 	_phone = AudioBank.shared().rng.randf_range(17.0, 31.0)
-	for id: String in ["man", "you", "cen"]:
-		if not w.campus.in_zone((w.mates[id] as Mate).pos, "base") and not w.is_set("read_" + id):
+	for id: String in ["man", "you", "cen", "yang"]:
+		if w.mates.has(id) and not w.campus.in_zone((w.mates[id] as Mate).pos, "base") and not w.is_set("read_" + id):
 			away(w, "phone", w.anchor("seat_" + id), 15.0, -3.0)
 			return

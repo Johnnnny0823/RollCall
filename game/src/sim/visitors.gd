@@ -5,7 +5,7 @@ extends RefCounted
 ## others see somebody run and wonder, until they see why. Nobody is ever taken off the campus:
 ## each of them reaches a way out, hides, or lies where they fell until they get up again.
 
-const OUT := [[2.4, 89.5], [203.4, 51.5], [203.4, 114.0]]     ## where the roads leave the campus, in tiles
+const OUT := [[2.4, 89.5], [322.0, 53.0], [322.0, 124.0]]     ## where the roads leave the campus, in tiles
 const FAR := 620.0           ## people this far from the picture are only moved now and then
 const CELL := 128.0          ## fear spreads through a grid this coarse
 const QUAD_LIE := 6

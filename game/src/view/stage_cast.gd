@@ -23,12 +23,13 @@ const SLOPE := {"mop": [-1.96, -0.60], "bat": [-2.05, -0.72], "spike": [-2.05, -
 
 ## What to show when a sheet has no such movement: the next best one, and so on.
 const INSTEAD := {
+	"read": "work", "guitar": "sit", "dance": "work", "lift": "work", "floor": "sit", "towel": "idle", "play": "sit", "wash": "work",
 	"wail": "alert", "pant": "stagger", "knock": "bang", "bang": "work", "cower": "crouch", "crouch": "sneak", "peek": "alert", "alert": "idle", "fall": "lie", "lie": "down", "down": "sit", "sit": "idle",
 	"rise": "stagger", "stagger": "hurt", "hurt": "idle", "feed": "eat", "eat": "work", "work": "idle", "windup": "alert", "lunge": "run", "run": "walk", "sneak": "sit",
 	"limp": "walk", "push": "walk", "carry": "walk", "shove": "work", "throw": "work", "raise": "idle", "phone": "idle", "walk": "idle",
 }
 const LYING := ["down", "fall", "feed", "rise"]        ## these are drawn from one side only
-const FPS := {"idle": 2.8, "work": 5.0, "knock": 7.0, "peek": 1.6, "cower": 3.0, "feed": 4.0, "phone": 1.6, "sit": 1.4, "bang": 6.0, "alert": 5.0, "windup": 5.0, "lunge": 8.0, "raise": 6.0, "wail": 7.0, "pant": 3.4}
+const FPS := {"read": 0.8, "eat": 2.2, "guitar": 5.0, "dance": 6.0, "lift": 3.0, "floor": 0.9, "lie": 0.8, "towel": 1.4, "play": 2.6, "wash": 3.0, "idle": 2.8, "work": 5.0, "knock": 7.0, "peek": 1.6, "cower": 3.0, "feed": 4.0, "phone": 1.6, "sit": 1.4, "bang": 6.0, "alert": 5.0, "windup": 5.0, "lunge": 8.0, "raise": 6.0, "wail": 7.0, "pant": 3.4}
 const BITE := 0.17                  ## seconds the leap onto somebody takes in the picture
 const TURNING := 0.34               ## how long they still look alive once they begin to move
 const RISE := 1.6                   ## seconds the simulation gives them to get up
@@ -40,6 +41,7 @@ class Actor:
 	var rows := 99                  ## how many the sheet really has
 	var kind := ""
 	var sheet := ""                 ## key into Art.anims
+	var raised := 0.0               ## px above the floor, asleep in a bunk
 	var node: Sprite2D
 	var mirror: Sprite2D
 	var spot: Sprite2D
@@ -122,7 +124,7 @@ func _init(a: StageArt, l: StageLight, s: StageSet, layers: Dictionary) -> void:
 	_mat_friend = l.feed(StageSet.material("body_mover", {"sun_mode": 1, "mark": 0.875}), lit)
 	var red := StageSet.material("edge", {"ink": Color(1.0, 0.36, 0.26)})
 	var warm := StageSet.material("edge", {"ink": Color(1.0, 0.80, 0.46)})
-	for i in 6:
+	for i in 7:
 		var e := Sprite2D.new()
 		e.centered = false
 		e.region_enabled = true
@@ -361,7 +363,7 @@ func _play(a: Actor, anim: String, frame_n: int, lift := 0.0, sort := 0.0) -> vo
 	var flip := a.left and (dir == 2 or int(def.dirs) == 1) or a.turned and dir != 2
 	var foot := a.at.round()
 	var off := -FEET + a.jolt.round() - Vector2(0, roundf(lift))
-	off.y += a.low
+	off.y += a.low - a.raised
 	var film: bool = _light.env.film > 0.0 and lift < 2.0 and a.low == 0
 	var now := [cell, flip, foot, off, sort, a.squash, a.clear, a.flash, a.flat, a.tell, film, _set.lamps, a.shine]
 	if now == a.drawn:
@@ -373,8 +375,8 @@ func _play(a: Actor, anim: String, frame_n: int, lift := 0.0, sort := 0.0) -> vo
 	a.mirror.visible = film
 	s.frame_coords = cell
 	s.flip_h = flip
-	s.position = foot + Vector2(0, sort - a.low)
-	s.offset = off
+	s.position = foot + Vector2(0, sort - a.low) + Vector2(0, (3.0 if a.raised > 0.0 else 0.0))
+	s.offset = off - Vector2(0, 3.0 if a.raised > 0.0 else 0.0)
 	s.scale = Vector2(1.0 + a.squash * 0.10, 1.0 - a.squash * 0.16)
 	s.modulate.a = a.clear
 	var fx := Color(a.flash, a.flat, a.tell, a.shine)
@@ -433,7 +435,7 @@ func _player(w: World, alpha: float) -> void:
 	var resting := w.is_set("resting")
 	a.lie = move_toward(a.lie, 1.0 if resting else 0.0, _dt * 2.6)
 	if a.lie > 0.0:
-		a.at = a.at.lerp(w.anchor("bedroll") + Vector2(1, 0), smoothstep(0.0, 1.0, a.lie))
+		a.at = a.at.lerp((Eve.BED if w.phase == "eve" else w.anchor("bedroll")) + Vector2(1, 0), smoothstep(0.0, 1.0, a.lie))
 	_turn(a, p.face)
 	var load := _load(w)
 	var flicker := p.iframe > 0.0 and p.hp > 0 and fposmod(p.iframe, 0.18) < 0.09
@@ -687,7 +689,7 @@ func ghosts(w: World, m: ShaderMaterial, corner: Vector2) -> void:
 	## Tells the last shader where the player and their company are, so it can draw them through cover.
 	var at := PackedVector4Array()
 	var cell := PackedVector2Array()
-	for id: String in ["player", "cen", "you", "man"]:
+	for id: String in ["player", "cen", "you", "man", "yang"]:
 		var a: Actor = actors.get(id)
 		if a == null:
 			at.append(Vector4.ZERO)
@@ -979,6 +981,7 @@ func _passer(w: World, q: Passer, alpha: float) -> void:
 		return
 	if q.mode == "act":
 		a.low = LOW if q.anim in ["fall", "down"] else 0
+		a.raised = q.raised
 		_act(a, q.anim if q.anim != "" else "idle", salt)
 		return
 	if q.mode in ["gape", "flee"]:

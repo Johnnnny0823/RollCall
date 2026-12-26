@@ -99,6 +99,8 @@ static func line(w: World, e: Dictionary) -> String:
 	var t := Words.LOG
 	var key: String = e.key
 	var who := key.get_slice("_", key.get_slice_count("_") - 1)
+	if key.begins_with("sign_"):
+		return EveLines.NOTED[key.trim_prefix("sign_")]
 	match key:
 		"placed":
 			return t["placed_" + String(e.get("place", "none"))]
@@ -362,8 +364,8 @@ static func goal_zone(w: World) -> String:
 		"look_gate":
 			return w.campus.zone_id(w.anchor("gate_in")) if w.campus.anchors.has("gate_in") else ""
 		"rescue", "hold_missing":
-			for id: String in ["you", "man", "cen"]:
-				if not w.home(id) and not (w.mates[id] as Mate).known_dead:
+			for id: String in ["you", "man", "cen", "yang"]:
+				if w.mates.has(id) and not w.home(id) and not (w.mates[id] as Mate).known_dead:
 					return (w.mates[id] as Mate).last_place
 		"go_base", "hold", "hold_later", "hold_done", "go_sleep", "wave", "roll", "eat", "plan", "free", "rest", "dusk", "door":
 			return "base"

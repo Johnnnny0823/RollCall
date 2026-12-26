@@ -17,7 +17,7 @@ INK_MOUTH = rgb("#3a2030")
 # animations drawn here, and how many frames they have
 CROWD_ACTS = {"knock": 4, "cower": 2, "peek": 2, "fall": 4, "down": 2}
 SICK_ACTS = {"rise": 5, "feed": 4, "knock": 4}
-ONE_WAY = ("down", "fall", "rise", "feed")
+ONE_WAY = ("down", "fall", "rise", "feed", "lie")
 
 
 def rnd(v: float) -> int:

@@ -1,6 +1,6 @@
 """Measures frame times of the real program at 1920x1080 while the key-driven player plays.
 
-  python tools/dev/frames.py [WIDTHxHEIGHT] [day] [night] [dawn] [walk] [siege]
+  python tools/dev/frames.py [WIDTHxHEIGHT] [eve] [day] [night] [dawn] [walk] [siege]
 walk is the way across the big campus on the second day, siege the second night in the classroom.
 Run it alone: anything else that uses the computer spoils the numbers. The window is off screen,
 vertical sync is off, and sound goes to the Dummy driver. One part after the other: about ten minutes in all, the siege alone takes four.
@@ -14,7 +14,7 @@ import threading
 import time
 
 CASES = r"D:\AI-Workspace\test-output\RollCall\cases"
-PARTS = [("day", "", ["a_all_home", "--play", "--seed", "1", "--until", "24"]), ("night", "crisis_1", ["night_walk", "--load", "crisis"]),
+PARTS = [("eve", "", ["evening", "--eve", "--seed", "1"]), ("day", "", ["a_all_home", "--play", "--seed", "1", "--until", "24"]), ("night", "crisis_1", ["night_walk", "--load", "crisis"]),
     ("dawn", "dawn_2", ["save_dawn", "--load", "dawn"]), ("walk", "dawn_2", ["lockers", "--load", "dawn"]), ("siege", "crisis_2", ["night_two", "--load", "crisis"])]
 
 

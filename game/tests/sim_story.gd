@@ -285,7 +285,9 @@ func _stairs() -> void:
 			w.tick(o)
 			o.use_hit = false
 			w.tick(o)
-			asked += int(w.campus.region_of(w.player.pos) != home)
+			if w.campus.region_of(w.player.pos) != home:
+				if w.campus.by_stairs(w.player.pos, 40.0):      # out of doors one can walk on past them
+					asked += 1
 			_run(w, 0.8)
 			o.move = Vector2.DOWN
 			for i in 30:

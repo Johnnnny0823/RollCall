@@ -165,7 +165,7 @@ func _pick(w: World) -> String:
 				return _new("plug")
 			if p.grab.begins_with("table"):
 				return _new("turn")
-			if _closing > 6.0 and Story.calm(w):      # not at once: 小滿 twisting her ankle should be seen
+			if _closing > 6.0 and Story.calm(w):      # not at once: 大西瓜 twisting her ankle should be seen
 				return _new("hurry")
 			if not w.is_set("tested"):
 				if sp.socket != "":

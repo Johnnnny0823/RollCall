@@ -4,9 +4,9 @@ extends UiBit
 ## stays empty while a phone goes on buzzing.
 
 const W := 196
-const H := 262
+const H := 268
 const TOP := 50
-const STEP := 46
+const STEP := 38
 
 var _names: Array = []        ## {who, here, t}
 var _on := false
@@ -81,7 +81,7 @@ func _draw() -> void:
 	pen.tex(sheet(), 0, 0)
 	pen.hand(Words.ROLL.title, 34, 20, UiLook.INK1, 18)
 	pen.right(_clock, W - 16, 25, UiLook.INK4)
-	for i in 4:
+	for i in 5:
 		var y := TOP + i * STEP
 		pen.box(16, y + 38, W - 32, 1, Color(UiLook.BLUE1, 0.35))
 		pen.text(str(i + 1), 17, y + 14, UiLook.PAPER3)
@@ -91,8 +91,8 @@ func _draw() -> void:
 		_row(pen, _names[i], TOP + i * STEP)
 	if _end >= 0:
 		var a := clampf(_end_t * 2.0 - 0.6, 0.0, 1.0)
-		var s: String = Words.ROLL.all if _end >= 4 else Words.fill(Words.ROLL.end, _end)
-		pen.hand(s, 34, TOP + 4 * STEP + 2, Color(UiLook.INK1, a), 16)
+		var s: String = Words.ROLL.all if _end >= _names.size() else Words.fill(Words.ROLL.end, _end)
+		pen.hand(s, 34, TOP + 5 * STEP - 4 + 2, Color(UiLook.INK1, a), 16)
 
 
 func _row(pen: UiPen, q: Dictionary, y: int) -> void:

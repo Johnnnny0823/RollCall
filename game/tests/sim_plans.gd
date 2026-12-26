@@ -513,7 +513,7 @@ static func on_foot(b: Bot) -> void:
 
 
 static func ayou_pushes(b: Bot) -> void:
-	## Bring the cart, let 阿佑 push it home alone while the player goes for 阿岑.
+	## Bring the cart, let 李幹機 push it home alone while the player goes for 李晨恩.
 	var w := b.w
 	if not await afternoon(b, "a", ["clear", "power"]):
 		return

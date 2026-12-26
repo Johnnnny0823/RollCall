@@ -15,7 +15,8 @@ func _init() -> void:
 
 
 func all() -> Dictionary:
-	return {"day_stage": day_stage, "night_stage": night_stage, "dawn_base": dawn_base, "corridor": corridor, "clinic": clinic, "cart": cart, "barricade": barricade,
+	return {"eve_room": eve_room, "eve_next": eve_next, "eve_lounge": eve_lounge, "eve_bath": eve_bath, "eve_games": eve_games, "eve_net": eve_net, "eve_corridor": eve_corridor, "eve_court": eve_court, "eve_fever": eve_fever, "eve_awake": eve_awake, "eve_dawn": eve_dawn, "eve_lobby": eve_lobby,
+		"day_stage": day_stage, "night_stage": night_stage, "dawn_base": dawn_base, "corridor": corridor, "clinic": clinic, "cart": cart, "barricade": barricade,
 		"home": home, "yard": yard, "stalls": stalls, "push": push, "shove": shove, "tell": tell, "hurt": hurt, "throw": throw_can, "flicker": flicker,
 		"blackout": blackout, "bolt": bolt, "rest": rest, "roll": roll, "glass": glass, "siege": siege, "pack_1": pack.bind(1.6), "pack_2": pack.bind(4.2), "pack_3": pack.bind(8.6), "pack_4": pack.bind(16.0), "siege_day": siege.bind(true), "base_day": base_day, "down": down, "dev": dev, "hidden": hidden, "doors": doors, "lock_day": lock_day, "lock_night": lock_night, "lock_dawn": lock_dawn,
 		"armed_down": armed.bind("mop", Vector2.DOWN), "armed_up": armed.bind("bat", Vector2.UP), "armed_left": armed.bind("spike", Vector2.LEFT), "armed_right": armed.bind("spear", Vector2.RIGHT),
@@ -271,7 +272,7 @@ func fallen() -> void:
 
 
 func mate_down() -> void:
-	## 阿佑 is down between two of the fallen, 小滿 did not make it, 阿岑 is on her feet.
+	## 李幹機 is down between two of the fallen, 大西瓜 did not make it, 李晨恩 is on her feet.
 	fallen()
 	place(w.mates.you, w.player.pos + Vector2(-34, 18), Vector2.RIGHT)
 	place(w.mates.man, w.player.pos + Vector2(-70, -12), Vector2.LEFT)
@@ -561,7 +562,7 @@ func lock_night() -> void:
 
 
 func lock_dawn() -> void:
-	## 阿岑 did not come home: her chair, her phone and a warm bag are by the microphone.
+	## 李晨恩 did not come home: her chair, her phone and a warm bag are by the microphone.
 	var q := _behind_doors(30.0)
 	place(q.mates.cen, q.anchor("cen_hide_b"))
 	Story.sleep(q)
@@ -1336,3 +1337,67 @@ func people_modes() -> void:
 				q.vel = q.face * 110.0
 		view.consume([], w)
 		view.frame(w, 1.0, Tune.DT)
+
+
+func _eve(x: float, y: float, step := Eve.FETCH, sec := 2.0) -> void:
+	var e := World.eve(4)
+	if step >= Eve.AWAKE:
+		Eve._wake(e)
+	if step >= Eve.MORNING:
+		Eve._rise(e)
+	e.player.pos = e.campus.open_near(Vector2(x, y) * 16.0)
+	e.player._prev = e.player.pos
+	if e.mates.has("yang") and step != Eve.AWAKE:
+		var m: Mate = e.mates.yang
+		m.pos = e.campus.open_near(e.player.pos + Vector2(20, 8))
+		m._prev = m.pos
+	bind(e)
+	play(sec)
+
+
+func eve_room() -> void:
+	_eve(256.6, 204.0)
+
+
+func eve_next() -> void:
+	_eve(239.0, 205.6)
+
+
+func eve_lounge() -> void:
+	_eve(238.0, 88.4)
+
+
+func eve_bath() -> void:
+	_eve(118.0, 184.0)
+
+
+func eve_games() -> void:
+	_eve(238.0, 185.0)
+
+
+func eve_net() -> void:
+	_eve(68.0, 207.6)
+
+
+func eve_corridor() -> void:
+	_eve(255.0, 194.6)
+
+
+func eve_court() -> void:
+	_eve(229.0, 112.0)
+
+
+func eve_fever() -> void:
+	_eve(147.5, 206.6)
+
+
+func eve_awake() -> void:
+	_eve(256.0, 208.0, Eve.AWAKE, 3.0)
+
+
+func eve_dawn() -> void:
+	_eve(266.0, 116.0, Eve.MORNING, 4.0)
+
+
+func eve_lobby() -> void:
+	_eve(266.0, 95.4, Eve.MORNING, 3.0)

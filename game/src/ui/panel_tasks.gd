@@ -34,7 +34,7 @@ func _rows() -> Array:
 			if not r[0] in ["plan:end", "recap"]:
 				out.append(r)
 		return out
-	for id: String in ["cen", "you", "man"]:
+	for id: String in Story.friends(w):
 		var m: Mate = w.mates[id]
 		if w.home(id):
 			out.append(["mate:" + id, Lines.NAMES[id], Words.BOOK.home, false, "base"])

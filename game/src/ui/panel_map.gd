@@ -8,12 +8,14 @@ const SIDE := 448
 const WIDE := 160
 const PAN := 300.0            ## design px a second
 const ROADS := ["north_road", "south_road", "avenue"]
+const PAGE := 212            ## tiles: the sheet has two pages, the campus and, turned over to the right, the dormitory grounds
 const HAND := {"stadium": 15, "avenue": 15, "old": 13, "pond": 12, "main_gate": 11}
 
 var w: World
 var who := ""
 
 var _level := 1
+var _east := false            ## the page with the dormitory
 var _near := false
 var _eye := Vector2.ZERO      ## middle of the window when close, in tiles
 var _to := Vector2.ZERO
@@ -39,10 +41,11 @@ func _init() -> void:
 func open() -> void:
 	_read()
 	_level = _my_level
-	super()
 	var start := _my_place
 	if not _goal.is_empty():
 		start = UiFacts.place_of(w, (_goal.r as Rect2).get_center() * 16.0)
+	_east = _me.x > 204.0 if _goal.is_empty() else (_goal.r as Rect2).get_center().x > 204.0
+	super()
 	focus("place:" + start)
 	_kept = focused()
 
@@ -76,7 +79,7 @@ func _read() -> void:
 		_marks.append(["map_lock", c.under(d._mid) / 16.0, UiFacts.level_of(w, d._mid)])
 		_notes[UiFacts.place_of(w, d._mid)].shut.append(d._name)
 	_people.clear()
-	for id: String in ["cen", "you", "man"]:
+	for id: String in Story.friends(w):
 		var m: Mate = w.mates[id]
 		var info := UiFacts.where(w, id)
 		var p := m.pos if info.sure and m.pos.distance_to(w.player.pos) < 330.0 else Vector2.INF
@@ -150,16 +153,16 @@ func _road(zone: Rect2i) -> Rect2:
 # Moving over the sheet
 # --------------------------------------------------------------------------
 func layout() -> void:
-	var levels := 1
-	for q: Dictionary in w.campus.regions:
-		levels = maxi(levels, int(q.level))
 	if not _near:
 		var list: Array = (w.campus.data.places as Array).duplicate()
 		list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.w * a.h > b.w * b.h)
 		for q: Dictionary in list:
-			spot("place:" + q.id, SHOW.position.x + int(q.x) * 2, SHOW.position.y + int(q.y) * 2, int(q.w) * 2, int(q.h) * 2, "place")
-	for i in levels:
-		spot("floor:%d" % (i + 1), SIDE + i * 54, 12, 50, 19, "floor", {"level": i + 1})
+			var r := Rect2i(int(q.x) * 2 - _from(), int(q.y) * 2, int(q.w) * 2, int(q.h) * 2).intersection(Rect2i(Vector2i.ZERO, SHOW.size))
+			if r.size.x >= int(q.w) and r.size.x > 14:         # more than half of it is on this page
+				spot("place:" + q.id, SHOW.position.x + r.position.x, SHOW.position.y + r.position.y, r.size.x, r.size.y, "place")
+		spot("page", SHOW.position.x + 4 if _east else SHOW.end.x - 62, SHOW.end.y - 21, 58, 17, "page")
+	for i in 4:
+		spot("floor:%d" % i, SIDE + i * 40, 12, 37, 19, "floor", {"level": i})
 
 
 func press(s: Dictionary) -> void:
@@ -168,11 +171,21 @@ func press(s: Dictionary) -> void:
 	elif s.kind == "place":
 		_kept = s.id
 		var r: Rect2i = s.r
-		closer(Vector2(r.get_center() - base - SHOW.position) / 2.0)
+		closer(Vector2(r.get_center() - base - SHOW.position + Vector2i(_from(), 0)) / 2.0)
+	elif s.kind == "page":
+		_east = not _east
+		_kept = "place:dorm" if _east else "place:old"
+		_refit()
+		focus("page")
 
 
 func turn(level: int) -> void:
-	_level = clampi(level, 1, UiMapArt.LEVELS)
+	_level = clampi(level, 0, UiMapArt.LEVELS)
+
+
+func _from() -> int:
+	## Design pixels by which the whole plan is shifted on this page.
+	return (UiMapArt.size(w.campus).x - PAGE) * UiMapArt.FAR if _east else 0
 
 
 func closer(at: Vector2) -> void:
@@ -185,6 +198,7 @@ func closer(at: Vector2) -> void:
 func away() -> void:
 	if _near:
 		_kept = "place:" + UiFacts.place_of(w, _eye * 16.0)
+		_east = _eye.x > 204.0
 	_near = false
 	_refit()
 	focus(_kept)
@@ -218,7 +232,7 @@ func tick(dt: float) -> void:
 func _tile(p: Vector2) -> Vector2:
 	## From the window's design pixels to a place on the plan.
 	var q := p - Vector2(base + SHOW.position)
-	return _eye + (q - Vector2(SHOW.size) * 0.5) / UiMapArt.NEAR if _near else q / UiMapArt.FAR
+	return _eye + (q - Vector2(SHOW.size) * 0.5) / UiMapArt.NEAR if _near else (q + Vector2(_from(), 0)) / UiMapArt.FAR
 
 
 func handle(event: InputEvent) -> bool:
@@ -255,8 +269,8 @@ func handle(event: InputEvent) -> bool:
 	if event is InputEventKey and event.is_pressed():
 		var k := event as InputEventKey
 		var c := k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode
-		if not k.echo and c >= KEY_1 and c < KEY_1 + UiMapArt.LEVELS:
-			turn(c - KEY_1 + 1)
+		if not k.echo and c >= KEY_0 and c <= KEY_0 + UiMapArt.LEVELS:
+			turn(c - KEY_0)
 			return true
 		if _near and _way(k) != Vector2i.ZERO:
 			return true                # tick() moves the sheet for as long as the key is down
@@ -308,13 +322,13 @@ func _draw() -> void:
 	_plan(pen, x + SHOW.position.x, y + SHOW.position.y)
 	_aim(pen, x + 12, y + 296)
 	_side(pen, x + SIDE, y + 12)
-	var keys: Array = [["=← ↑ ↓ →", Words.MAP.move if _near else Words.MAP.pick], ["use", Words.MAP.far if _near else Words.MAP.near], ["=1-3", Words.MAP.level], ["map", Words.MAP.close]]
+	var keys: Array = [["=← ↑ ↓ →", Words.MAP.move if _near else Words.MAP.pick], ["use", Words.MAP.far if _near else Words.MAP.near], ["=0-3", Words.MAP.level], ["map", Words.MAP.close]]
 	foot(pen, keys)
 
 
 func _plan(pen: UiPen, x: int, y: int) -> void:
 	var k := UiMapArt.NEAR if _near else UiMapArt.FAR
-	var from := Vector2.ZERO
+	var from := Vector2(_from(), 0)
 	if _near:
 		from = (_eye * k - Vector2(SHOW.size) * 0.5).round()
 	var o := Vector2(x, y) - from
@@ -324,6 +338,11 @@ func _plan(pen: UiPen, x: int, y: int) -> void:
 		_close_names(pen, o, k)
 	else:
 		_far_names(pen, o)
+		for s in spots:
+			if s.kind == "page":
+				var r: Rect2i = s.r
+				pen.tape(r.position.x, r.position.y, r.size.x, r.size.y, "yellow" if is_on(s.id) else "cream", 6)
+				pen.middle(Words.MAP.west if _east else Words.MAP.east, r.get_center().x, r.position.y + 3, UiLook.INK1)
 	for m: Array in _marks:
 		var p: Vector2 = o + m[1] * k
 		if m[2] == _level and _inside(p, 6.0):
@@ -379,6 +398,8 @@ func _far_names(pen: UiPen, o: Vector2) -> void:
 		var mid := o + Vector2(q.x + q.w * 0.5, q.y + q.h * 0.5) * 2.0
 		if q.id == "old":                # its rooms are small and well known, so it is named at the edge
 			mid = o + Vector2(q.x + q.w * 0.5, 40.5) * 2.0
+		if not _inside(mid, 16.0 if q.id != "main_gate" else 4.0) and not (q.id == "main_gate" and not _east):
+			continue
 		if q.id in ["avenue", "stadium", "pond", "main_gate", "old"]:
 			var px: int = HAND[q.id]
 			if q.id == "main_gate":
@@ -388,7 +409,7 @@ func _far_names(pen: UiPen, o: Vector2) -> void:
 			_name(pen, name, mid, px, UiLook.INK1)
 			continue
 		var wide := UiLook.width(name) + 10
-		var dim := _level > 1 and not _tall(q.id)
+		var dim := _level != 1 and not _tall(q.id)
 		pen.box(mid.x - wide / 2 + 1, mid.y - 7, wide, 16, Color(UiLook.INK, 0.25))
 		pen.box(mid.x - wide / 2, mid.y - 8, wide, 16, UiLook.PAPER if not dim else UiLook.PAPER1)
 		pen.edge(mid.x - wide / 2, mid.y - 8, wide, 16, UiLook.INK2 if not dim else UiLook.INK4)
@@ -459,7 +480,7 @@ func _ring(pen: UiPen, o: Vector2, k: int) -> void:
 		draw_polyline(pts, Color(UiLook.PAPER, 0.8), 3.4 * u)
 		draw_polyline(pts, UiLook.RED, 1.6 * u)
 	if int(_goal.level) != _level and t > 0.4:
-		var s := Words.fill(Words.MAP.up, _goal.level)
+		var s: String = Words.MAP.down if int(_goal.level) == 0 else Words.fill(Words.MAP.up, _goal.level)
 		var wide := UiLook.width(s) + 8
 		var at := Vector2(clampf(mid.x - wide / 2.0, win.position.x + 2, win.end.x - wide - 2), minf(mid.y + half.y + 3.0, win.end.y - 16))
 		pen.box(at.x, at.y, wide, 14, UiLook.RED)
@@ -524,7 +545,7 @@ func _side(pen: UiPen, x: int, y: int) -> void:
 			var r: Rect2i = s.r
 			var on: bool = s.level == _level
 			pen.tape(r.position.x, r.position.y - (1 if on else 0), r.size.x, r.size.y, "yellow" if on else "cream", 3 + s.level, 1.0 if on else 0.75)
-			pen.middle(Words.fill(Words.MAP.floor, s.level), r.get_center().x, r.position.y + (3 if on else 4), UiLook.INK1 if on else UiLook.INK3)
+			pen.middle(Words.MAP.cellar if s.level == 0 else Words.fill(Words.MAP.floor, s.level), r.get_center().x, r.position.y + (3 if on else 4), UiLook.INK1 if on else UiLook.INK3)
 			if s.level == _my_level:
 				pen.box(r.end.x - 8, r.position.y + 4, 3, 3, UiLook.ORANGE)
 			if is_on(s.id):
@@ -539,8 +560,8 @@ func _side(pen: UiPen, x: int, y: int) -> void:
 	var n: Dictionary = _notes.get(id, {})
 	if not n.is_empty():
 		var rooms: Array = n.rooms.get(_level, [])
-		if _level > 1 and rooms.is_empty():
-			pen.hand(Words.fill(Words.MAP.single, _level), x, top, UiLook.INK4, 13)
+		if _level != 1 and rooms.is_empty():
+			pen.hand(Words.MAP.no_cellar if _level == 0 else Words.fill(Words.MAP.single, _level), x, top, UiLook.INK4, 13)
 			top += 16
 		elif not rooms.is_empty():
 			for s in UiLook.roll(rooms, WIDE - 4, 12).slice(0, 5):
@@ -556,7 +577,7 @@ func _side(pen: UiPen, x: int, y: int) -> void:
 				pen.hand(s, x + 14, top + 1, UiLook.RED0, 12)
 				top += 15
 	# everybody else
-	top = y + 196
+	top = y + (196 if _people.size() < 4 else 179)
 	pen.hand(Words.MAP.people, x, top, UiLook.INK3, 13)
 	pen.box(x + UiLook.hand_width(Words.MAP.people, 13) + 5, top + 8, WIDE - 9 - UiLook.hand_width(Words.MAP.people, 13), 1, UiLook.PAPER3)
 	top += 18

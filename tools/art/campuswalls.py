@@ -61,6 +61,7 @@ INSIDE = {
     "lib_study": style("#e6dabd", "#84543c", "panel", 15, "#d6a870"),
     "lib2_read": style("#e6dcc2", "#5d6f56", "panel", 15, "#d6a870"),
     "sport": style("#cfd3d2", "#5f7f9c", "block", 13, "#eef3ec"),
+    "dorm": style("#e9e2cc", "#7fae9c", "tile4", 14, "#f4eedc"),
     "court": style("#c69458", "#a9743f", "slats", 16, "#eef3ec"),
     "fitness": style("#8d93a0", "#50566a", "plain", 12, "#ef7a30"),
     "lockers": style("#dfe9e6", "#6fa0b4", "full", 14), "showers": style("#e2ece6", "#7cbcb0", "full", 14),
@@ -72,6 +73,7 @@ OUTSIDE = {
     "ee": style("#d5dcdb", "#9fb0b4", "tile8", 13, "#c94c28"),
     "lib": style("#a9644c", "#8b4c3e", "brick", 14, "#e2d2ad"),
     "sport": style("#bcbcb8", "#98999b", "board", 14, "#4f86a8"),
+    "dorm": style("#d9b48a", "#b5654a", "brick", 15, "#f0e4c6"),
 }
 FENCE = style("#cdbfa8", "#a5573f", "tile4", 14)
 HOARD = style("#8fa39a", "#6f8a86", "rib", 14, "#e8ddc7")
@@ -371,7 +373,7 @@ def win_sport(im, X, Y, w):
     im.rect(X - 1, Y + 19, w + 2, 2, rgb("#8d9396"))
 
 
-WINS = {"teach": win_teach, "union": win_union, "biz": win_biz, "ee": win_ee, "lib": win_lib, "sport": win_sport}
+WINS = {"teach": win_teach, "union": win_union, "biz": win_biz, "ee": win_ee, "lib": win_lib, "sport": win_sport, "dorm": win_teach}
 
 
 def fronts(im: Img) -> None:
@@ -480,7 +482,7 @@ def low_wall(im: Img, x: int, y0: int, y1: int) -> None:
 # Lettering
 # --------------------------------------------------------------------------
 PLATE = {"teach": ("#7d3f33", "#f8f1de"), "union": ("#f8f1de", "#b8433a"), "biz": ("#3b3947", "#e4c48a"), "ee": ("#475468", "#eef3ec"),
-         "lib": ("#f0e2bf", "#6e3a30"), "sport": ("#2f5f80", "#eef3ec"), "": ("#1f6a52", "#f8f1de")}
+         "lib": ("#f0e2bf", "#6e3a30"), "sport": ("#2f5f80", "#eef3ec"), "dorm": ("#2f6b5c", "#f8f1de"), "": ("#1f6a52", "#f8f1de")}
 
 
 def letters(im: Img, q: dict) -> None:

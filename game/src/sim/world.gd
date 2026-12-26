@@ -3,8 +3,8 @@ extends RefCounted
 ## The whole game state and its 60 Hz clock. No nodes, no rendering: the view reads this,
 ## saves write this, and the headless tests run exactly this.
 
-const VERSION := 4
-const READS := [2, 3, 4]       ## versions from_dict still understands
+const VERSION := 5
+const READS := [2, 3, 4, 5]       ## versions from_dict still understands
 
 var seed_value := 1
 var tick_n := 0
@@ -63,6 +63,23 @@ static func fresh(seed_number: int) -> World:
 	w._after_load()
 	for b in w.bodies():
 		b._mark = b.pos
+	return w
+
+
+static func eve(seed_number: int) -> World:
+	## The evening before, in the dormitory.
+	var w := fresh(seed_number)
+	Eve.fill(w)
+	w._after_load()
+	for b in w.bodies():
+		b._mark = b.pos
+	return w
+
+
+static func after(was: World) -> World:
+	## The festival, for somebody who has seen the evening before.
+	var w := fresh(was.seed_value)
+	Eve.hand_over(was, w)
 	return w
 
 
@@ -721,7 +738,7 @@ static func from_dict(d: Dictionary) -> World:
 		if d.doors.has(def.id):
 			Pack.load_into(door, d.doors[def.id])
 			door.bind(def)
-		elif int(d.version) < 4:       # the campus has grown since then
+		elif int(d.version) < VERSION:       # the campus has grown since then
 			door.setup(def)
 		else:
 			return null
@@ -732,6 +749,10 @@ static func from_dict(d: Dictionary) -> World:
 		Setup.grown(w)
 	if not d.has("lying") and w.phase == "day" and not w.is_set("closing"):       # from before the fair had visitors
 		Fair.fill(w)
+	if int(d.version) < VERSION:         # and here and there a hedge stands where somebody stood
+		for b: Body in w.bodies():
+			if not w.fits(b.pos, b.r):
+				b.pos = w.campus.open_near(b.pos, b.r)
 	w._after_load()
 	w._slow_t = float(d.get("slow_t", 0.0))
 	w._seen_spots.assign(Array(Pack.points(d.get("spots", []))))

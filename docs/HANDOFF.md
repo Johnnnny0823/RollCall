@@ -1,0 +1,105 @@
+# 《明天還要點名》交接單
+
+寫於 2026-12-27，給下一個帳號、下一個對話。**先看「現在在哪裡」與「接下來做什麼」**，其餘用到再查。
+
+## 給使用者：換帳號之後怎麼開始
+
+同一台電腦、同一個資料夾 `D:\AI-Workspace\worktrees\RollCall`，開新對話後貼這段：
+
+> 請先完整閱讀 docs/HANDOFF.md，再讀 STATUS.md，然後從「接下來做什麼」的第一項繼續。回覆用繁體中文。可以自行分派子代理。
+
+換了電腦的話，要一起搬：`D:\AI-Workspace\worktrees\RollCall`、`D:\AI-Workspace\scratch\RollCall\v05`、`D:\AI-Workspace\tools\godot\4.8`。
+
+## 這是什麼
+
+校園殭屍生存遊戲，Godot 4.8，2D 像素、俯視。使用者是企劃與玩家，AI 擔任總監、主程式、製作人，**直接做，不必每步討論**。原始企劃是 `CLAUDE-CODE.md`，但**使用者後來試玩說的話優先**，全部記在本檔、`docs/M2.md`、`docs/M3.md`。
+
+## 現在在哪裡
+
+- **0.4.0「校慶那天」已完成**，可以玩：`D:\AI-Workspace\artifacts\RollCall\0.4.0\RollCall.exe`。使用者還沒回報試玩心得。
+- **0.5.0「出事前一晚」做完、已合回正式專案，但還沒匯出執行檔。** 想先看可以雙擊 `PLAY.cmd`，標題選「新的開始」。
+- `scratch\RollCall\v05` 是舊的工作副本，內容已合回，之後**直接在正式專案改**。
+- 測試細節與數字在 `STATUS.md`。
+
+## 接下來做什麼
+
+1. 讀下面「0.5 獨立驗收的結果」，修裡面的缺點。
+2. 查 `lockers` 為什麼變難：真鍵盤第二天去體育中心更衣室開鎖，連續三次倒下，0.4 過得了。輸出在 `D:\AI-Workspace\test-output\RollCall\cases\lockers.txt`。先比較更衣室附近的感染者數量與機器人路線，再決定要不要調整。
+3. 跑 `view_check`、`frames.py`（電腦空閒、使用者沒開遊戲時），重跑 `hurry`。規格目標是 95% 的幀在 16.7 毫秒內，沒達到就照實寫。
+4. 修完再請一位新的子代理驗收，然後 `export.py` 匯出 0.5.0，更新 `STATUS.md`，提交。
+5. 把執行檔路徑給使用者，並問：好友們的性別與長相、角色分配好不好、中原大學宿舍的細節、開場能不能跳過（目前標題可選「直接到校慶」）。
+6. 之後照 `docs/M3.md`：0.5 沒做的運動會、社團招生攤位、資訊社劇情；0.6 新校園、大教室、游泳池、生物實驗室、健康中心；0.7 班導與病嬌的主要戲份、`docs/M2.md` 的三群人與救援隊。
+
+<!--ACCEPT-->
+
+## 使用者要的東西（目前方向）
+
+- 學校叫「無比強洛克大學」。整體參考台灣大學與中原大學的感覺，但**遊戲裡不能出現真實路名或校名**。做法學《災變前夜》：災難前的徵兆、大宿舍、地圖與樓層；只學原則，不抄素材、文字、配置。
+- 開場在超級大的學生宿舍，房間大、人很多、有地下室、男女同棟，每個人都在做自己的事。
+- 主角「雪諾」。宿舍好友：揚塵家（聽障，會看人群，一直跟著主角，不會很快死）、李幹機（大家都喊「欸欸李幹機」）、李晨恩、黃羌登、千咚咚、阿偉、大西瓜、蘇同學、老詹。
+- 三位外校高中同學，很強、會活下來：料子嫌、科承佑、尿沐風。
+- 還要的角色：會情勒的班導、病嬌女同學、怪宗教預言者、很快死的漫畫通、穿全黑外套說「我是嘉豪」的嘉豪。
+- 社團：圍棋、象棋、魔術、熱舞、啦啦隊、資訊社（黑客社，是劇情轉機）；校慶運動會、招生攤位、生物實驗室、游泳池、健康中心。
+- 晚上的屍潮要看得見、成群跑來。更恐怖、更吵、更慌亂。人要多。
+- 不喜歡：操作僵硬、背包難用、重複任務、卡住、東西莫名消失、感染者憑空出現。
+- 已做的角色對應是我暫定的：李晨恩顧音箱、大西瓜坐推車、李幹機在保健室、揚塵家跟著走。**還沒問到**：好友們的性別與長相、這樣分配好不好、中原大學宿舍的細節。文字目前一律用「他」。
+
+## 絕對不能做的事
+
+- 不改 `CLAUDE-CODE.md`、`CODEX-REVIEW.md`、`START-HERE.md`。檢查：在 `docs` 上一層執行 `sha256sum -c docs/brief.sha256`。
+- 不發布、不上傳、不推送 git、不付費、不安裝、不下載，除非使用者當次同意。不代叫 Codex。不碰 `c:\Users\xnikz\OneDrive\桌面\OS\myOSshell_project`。
+- 不關使用者自己開著的 `RollCall.exe`（寫這份時 0.3.0 還開著）。不碰 `%APPDATA%\RollCall` 的存檔。不覆蓋 `D:\AI-Workspace\artifacts\RollCall` 裡已有的版本資料夾。
+- **測試不准發出聲音**：引擎一律加 `--headless` 或 `--audio-driver Dummy`。
+- 沒做到就說沒做到：沒聽過聲音、沒量過 60 FPS 就不能宣稱。不能用無敵、傳送、改狀態來證明「玩家過得了關」。
+- 浴室畫面只能有頭、肩、小腿和毛巾；所有角色都是成年人；不拿聽障開玩笑；不放真實歌手、品牌、宗教。
+- commit 訊息用英文，不加署名行。
+
+## 檔案在哪裡
+
+| 東西 | 位置 |
+|---|---|
+| 正式專案（git，分支 main，沒有遠端） | `D:\AI-Workspace\worktrees\RollCall` |
+| 0.5 工作副本（沒有 git） | `D:\AI-Workspace\scratch\RollCall\v05`：`game`、`tools`、`docs_new`（0.5 的 HOWTO、ASSETS、CONTRACT）、`pics`（人物與房間圖） |
+| 給玩家的執行檔 | `D:\AI-Workspace\artifacts\RollCall\<版本>\RollCall.exe` |
+| 測試輸出、截圖 | `D:\AI-Workspace\test-output\RollCall`、`D:\AI-Workspace\screenshots\RollCall` |
+| 引擎 | `D:\AI-Workspace\tools\godot\4.8\Godot_v4.8-stable_win64_console.exe` |
+| 覆蓋前的備份 | `C:\Users\xnikz\.claude\backups\日期\` |
+| 企劃與規格 | `STATUS.md` 現況、`docs/M3.md` 0.4 起的藍圖、`docs/M2.md` 生還者與救援隊、`docs/CONTRACT.md` 技術規格（第 10 節是 0.5） |
+
+## 程式怎麼分
+
+- `game/src/sim`：規則，每秒 60 步，不碰畫面。`world.gd` 是核心；`eve.gd` 前一晚；`friends.gd` 校慶的朋友；`mates.gd` 同伴；`infected.gd` 感染者；`days.gd` 日夜；`visitors.gd` 校慶人潮；`outbreak.gd` 出事；`campus.gd` 地圖。
+- `game/src/view` 畫面、`game/src/ui` 介面、`game/src/audio` 聲音：只讀世界狀態，靠 `world.events` 得知發生什麼。
+- `game/src/core/lines.gd`、`eve_lines.gd`：台詞。`game/src/ui/words.gd`：介面文字。
+- `game/data/map.json` 由 `tools/art` 的程式產生（宿舍在 `dormdef.py`、`dormdress.py`），不要手改。地圖 328×213 格，每格 16 像素；樓上與地下室畫在地面層下方。
+- 世界新增欄位時，`World.to_dict` 要手動列；其他類別的欄位會自動存。存檔版本 `World.VERSION`，舊版要能讀。
+
+## 測試指令（在專案或 v05 的資料夾內執行）
+
+引擎一律經過 `tools/dev/sbx.py`，它會先複製一份再跑，不會動到存檔。全機同時最多四個。`multi`、`plans`、`cases`、`siege` 共用同四格，**一次只能跑一種**。新增圖片、地圖或 `class_name` 後，第一次不要加 `--no-import`。
+
+```
+python tools/dev/multi.py --fresh core_check sim_rules sim_yang sim_eve sim_story:gate,scenes sim_story:stairs,locks,craft,people,saves sim_story:days sim_fair:crowd,suit sim_fair:cars,fire,spray,kinds,baby,saves sim_night:door sim_night:caught,cloth,table sim_night:song,street,dread
+python tools/dev/multi.py ui_compile ui_text:1280 ui_text:1920 audio_check:events,assets,story audio_check:scenes,menus audio_check:places,box audio_check:fair,crowd
+python tools/dev/cases.py --fresh          真鍵盤案例，約 13 分鐘
+python tools/dev/plans.py                  整局模擬 24 局，約 10 分鐘
+python tools/dev/sbx.py t4 --timeout 540 -- --headless -s res://tests/ui_flow.gd
+python tools/dev/sbx.py t4 -- --resolution 1280x720 --audio-driver Dummy -s res://tests/view_check.gd
+python tools/art/campuscheck.py            地圖走得到
+python tools/dev/frames.py eve day night   幀時間，要單獨跑
+python tools/dev/export.py                 匯出到 artifacts，版本號取自 game/project.godot
+```
+
+截圖：在 v05 執行 `python eveshot.py room dawn court`，輸出在 `D:\AI-Workspace\screenshots\RollCall\v05`。
+
+git 一律這樣下（D 槽是 exFAT）：
+`git -c safe.directory=D:/AI-Workspace/worktrees/RollCall -c maintenance.auto=false -c gc.auto=0 ...`
+
+## 踩過的坑
+
+- 畫面錯誤純規則測試看不到。第四位同伴曾讓畫面每一幀都出錯，是真鍵盤測試抓到的。加人、加同伴後一定要跑 `cases.py evening`。
+- 測試機器人走樓梯會被瞬間帶到另一層，之後要重算目標。世界換新時，機器人的計時也要歸零。
+- `python ... | cut` 會把輸出憋到最後才出現；輸出請直接寫進檔案。
+- PowerShell 與 Bash 語法不要混用；含中文或跳脫字元的多行程式寫成檔案再跑。
+- 使用者的遊戲開著、電腦降速時，幀時間會變成兩倍，不能當結論。
+- 完成前一定要請一位沒看過程式的子代理獨立驗收，作者不能驗自己。

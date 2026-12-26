@@ -18,6 +18,7 @@ func layout() -> void:
 	var last := UiFiles.newest()
 	if not last.is_empty():
 		_rows.append(["load:" + String(last.slot), Words.MENU["continue"], (Words.LOAD.last + "　" if UiFiles.old(last) else "") + UiFiles.told(last)])
+	_rows.append(["eve", Words.MENU.eve, ""])
 	_rows.append(["new", Words.MENU.new, ""])
 	if UiFiles.any():
 		_rows.append(["load", Words.MENU.load, ""])

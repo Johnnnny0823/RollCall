@@ -35,6 +35,9 @@ func _ready() -> void:
 	add_child(menu)
 	hud.pick.connect(func(c: String) -> void: out.append("pick " + c))
 	hud.ask.connect(func(c: String) -> void: out.append("ask " + c))
+	menu.new_eve.connect(func(n: int) -> void:
+		out.append("eve %d" % n)
+		menu.close())
 	menu.new_game.connect(func(n: int) -> void:
 		out.append("new %d" % n)
 		menu.close())
@@ -421,7 +424,7 @@ func test_talk_queue() -> void:
 
 func test_talk_words() -> void:
 	## {name}-style parts are filled from the event and from the key settings.
-	check((load("res://src/ui/panel_talk.gd") as GDScript).fill("{who} 還有 {n} 個，按 {use}", {"who": "阿岑", "n": 3}) == "阿岑 還有 3 個，按 " + UiLook.key("use"), "args and keys are filled in")
+	check((load("res://src/ui/panel_talk.gd") as GDScript).fill("{who} 還有 {n} 個，按 {use}", {"who": "李晨恩", "n": 3}) == "李晨恩 還有 3 個，按 " + UiLook.key("use"), "args and keys are filled in")
 
 
 func test_talk_names() -> void:
@@ -537,6 +540,13 @@ func test_map() -> void:
 	check(p._level == 3, "3 the third")
 	await click(middle(p, "floor:1"))
 	check(p._level == 1, "and a click the first again")
+	await key(KEY_0)
+	check(p._level == 0, "0 the cellars")
+	await key(KEY_1)
+	await click(middle(p, "page"))
+	check(p._east and not p.find("place:dorm").is_empty(), "the tab turns to the dormitory")
+	await click(middle(p, "page"))
+	check(not p._east, "and back")
 	p.focus("place:lib")
 	await key(KEY_ENTER)
 	check(p._near, "Enter looks closer")
@@ -1076,12 +1086,18 @@ func test_title() -> void:
 	out.clear()
 	menu.open_title()
 	await wait(0.1)
-	check(menu.is_open() and menu.page.focused() == "new", "without saves the first choice is a new day")
+	check(menu.is_open() and menu.page.focused() == "eve", "without saves the first choice is the evening before")
 	check(menu.page.find("load").is_empty(), "nothing to load is not offered")
 	await key(KEY_ESCAPE)
 	check(menu.is_open() and out.is_empty(), "Esc on the title does nothing")
 	await key(KEY_ENTER)
-	check(out == ["new 0"] and menu.page == null, "new game")
+	check(out == ["eve 0"] and menu.page == null, "the evening before")
+	out.clear()
+	menu.open_title()
+	await wait(0.1)
+	await key(KEY_DOWN)
+	await key(KEY_ENTER)
+	check(out == ["new 0"] and menu.page == null, "straight to the festival")
 	Saves.write("dawn", Scenes.dawn(12, ["you", "man"], "a"))
 	out.clear()
 	menu.open_title()

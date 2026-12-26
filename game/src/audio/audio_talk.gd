@@ -32,6 +32,10 @@ func reset() -> void:
 
 func say(who: String, key: String, radio: bool) -> void:
 	_drop(who)                 # nobody talks over themselves
+	if who == "yang":                   # signs, or a message arrives: no voice
+		if Lines.say(key).begins_with("（訊息）"):
+			_add(0.02, who, "radio_in", 1.5, -6.0, true)
+		return
 	var t := 0.02
 	if radio:
 		_add(t, who, "radio_in", 1.0, 0.0, true)

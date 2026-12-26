@@ -83,7 +83,7 @@ func _build() -> void:
 	low.layer = -10
 	add_child(low)
 	_present = StageSet.material("present", {"world": _world.get_texture(), "sheet_a": _art.sheet("char_player"), "sheet_b": _art.sheet("char_cen"),
-		"sheet_c": _art.sheet("char_you"), "sheet_d": _art.sheet("char_man")})
+		"sheet_c": _art.sheet("char_you"), "sheet_d": _art.sheet("char_man"), "sheet_e": _art.sheet("char_yang")})
 	_out = ColorRect.new()
 	_out.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_out.material = _present

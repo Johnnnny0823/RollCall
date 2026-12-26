@@ -385,3 +385,65 @@ static func down_later(b: Bot) -> void:
 	b.w = b.main.world
 	b.failed = ""
 	b.check(b.w.day == 2 and b.w.phase == "dawn" and b.w.player.hp > 0, "back in the morning, with the whole day ahead", "%s day %d" % [b.w.phase, b.w.day])
+
+
+# --------------------------------------------------------------------------
+# The evening before
+# --------------------------------------------------------------------------
+static func _stroll(b: Bot, goal: Vector2, near := 12.0, limit := 200.0) -> bool:
+	## Through the dormitory, storeys included, running.
+	var w := b.w
+	var end := w.time + limit
+	while w.player.pos.distance_to(goal) > near and b.w == w:
+		if w.time > end:
+			b.halt()
+			return false
+		var from := w.campus.region_of(w.player.pos)
+		var to := w.campus.region_of(goal)
+		b.o.run = true
+		b.o.move = b.quant(b._heading(w.player.pos, goal if from == to else w.campus.way(from, to), w.nav.walk))
+		await b._open_ahead()
+		await b.framed
+	b.halt()
+	return true
+
+
+static func evening(b: Bot) -> void:
+	## From the bed to the copier, through the night, to the festival, with the keys of a player.
+	var w := b.w
+	b.check(w.phase == "eve", "it begins in the dormitory", w.phase)
+	await b.wait(2.0)
+	b.check(await _stroll(b, Eve.COPIER + Vector2(0, 20)), "down to the copy room", str(w.player.pos / 16.0))
+	b.check(await b.tap("eve_book") and int(Eve.state(w).step) == Eve.BACK, "the roll book is found there")
+	b.tap_key("map")
+	await C.frames(b, 20)
+	b.check(b.main.hud.panel_name == "map", "the map opens in the dormitory")
+	b.tap_key("map")
+	await C.frames(b, 30)
+	b.tap_key("quick_save")
+	await b.wait(0.6)
+	var kept: Variant = Saves.read("quick").get("world")
+	b.check(kept is World and (kept as World).phase == "eve", "F5 keeps the evening")
+	b.check(await _stroll(b, Vector2(101.4, 206.6) * 16.0) and Eve.state(w).signs.size() >= 1, "the net club is around the corner", str(Eve.state(w).signs))
+	b.check(await _stroll(b, Eve.BED + Vector2(0, -22)), "back upstairs", str(w.player.pos / 16.0))
+	b.check((w.mates.yang as Mate).pos.distance_to(w.player.pos) < 160.0, "the friend came along")
+	b.check(await b.press_long("eve_bed"), "to bed")
+	b.check(await b.until(func() -> bool: return int(Eve.state(w).step) == Eve.AWAKE, 60.0), "awake in the middle of the night")
+	await b.wait(2.0)
+	b.check(await _stroll(b, Eve.BED + Vector2(0, -22)) and await b.press_long("eve_bed"), "to bed again")
+	b.check(await b.until(func() -> bool: return int(Eve.state(w).step) == Eve.MORNING, 60.0), "morning")
+	await b.wait(1.0)
+	b.check(await _stroll(b, Vector2(265.6, 115.0) * 16.0), "out of the building", str(w.player.pos / 16.0))
+	await _stroll(b, Vector2(206.0, 99.0) * 16.0, 8.0, 90.0)
+	for i in 240:
+		if b.main.world != w:
+			break
+		await b.framed
+	await C.frames(b, 10)
+	var day: World = b.main.world
+	b.check(day != w and day.phase == "day" and not (day.flags.signs as Dictionary).is_empty(), "then it is the afternoon of the festival", "%s %s" % [day.phase, day.flags.get("signs", {})])
+	await b.wait(1.5)
+	b._path_t = 0.0                  # a new world counts its seconds from the beginning
+	b._dodge_until = 0.0
+	var q := b.w.passer("f_huang")
+	b.check(q != null and await b.go(q.pos, 23.0, true) and await b.tap("p_f_huang"), "a friend from the dormitory is there and talks")

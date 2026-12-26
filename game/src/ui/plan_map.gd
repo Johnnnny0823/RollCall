@@ -51,12 +51,14 @@ static func draw(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, 
 
 static func _all(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, ring: Dictionary) -> void:
 	var tiles := Vector2(UiMapArt.size(w.campus))
+	var left := tiles.x - 212.0 if (ring.r as Rect2).get_center().x > 204.0 else 0.0       # one page of the plan, as in the big one
+	tiles.x = 212.0
 	var k := minf(SIZE.x / tiles.x, SIZE.y / tiles.y)
-	var o := Vector2(x, y) + ((Vector2(SIZE) - tiles * k) * 0.5).floor()
+	var o := Vector2(x - left * k, y) + ((Vector2(SIZE) - tiles * k) * 0.5).floor()
 	for q: Dictionary in w.campus.data.places:
 		var r := Rect2i(Rect2(o + Vector2(q.x, q.y) * k, Vector2(q.w, q.h) * k))
 		var name: String = Words.MAP_SHORT.get(q.id, q.name)
-		if q.id in ["pond", "main_gate"]:
+		if q.id in ["pond", "main_gate"] or q.x < left or q.x + q.w > left + tiles.x:
 			continue
 		if q.id in ["avenue", "stadium"]:
 			if q.id == "avenue":                 # too narrow at this size to carry its name
@@ -75,8 +77,8 @@ static func _all(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, 
 	var half := Vector2(UiLook.icon_size("ui_circle")) / 2.0
 	c = c.clamp(Vector2(x, y) + half - Vector2(5, 5), Vector2(x, y) + Vector2(SIZE) - half + Vector2(5, 5)).round()
 	pen.icon_mid("ui_circle", c.x, c.y)
-	if int(ring.level) > 1:
-		var s := Words.fill(Words.MAP.floor, ring.level)
+	if int(ring.level) != 1:
+		var s: String = Words.MAP.cellar if int(ring.level) == 0 else Words.fill(Words.MAP.floor, ring.level)
 		var wide := UiLook.width(s) + 6
 		var tx := c.x + half.x - 6 if c.x + half.x + wide < x + SIZE.x + 6 else c.x - half.x - wide + 6
 		pen.box(tx, c.y + 5, wide, 13, UiLook.RED)

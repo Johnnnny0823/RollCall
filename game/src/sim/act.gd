@@ -16,6 +16,17 @@ static func step(w: World, o: Orders) -> void:
 		p.vel = p.vel.move_toward(Vector2.ZERO, 10.0)
 		w.shift(p, p.vel * dt)
 		return
+	if w.phase == "eve":         # nobody fights, throws or plays music tonight
+		if w.is_set("resting"):
+			p.vel = Vector2.ZERO
+			return
+		p.latch = o.toggle_grab
+		p.stamina = p.stamina_max
+		_focus(w, p, o)
+		_use(w, p, o)
+		_work(w, p, o)
+		_move(w, p, o)
+		return
 	if w.is_set("resting") and (o.move.length() > 0.4 or o.use_hit or o.shove or o.throw or p.hurt_t > 0.0):
 		Story.stop_rest(w, "self")
 	p.latch = o.toggle_grab

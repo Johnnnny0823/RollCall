@@ -7,6 +7,10 @@ extends RefCounted
 
 static func list(w: World) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	if w.phase == "eve":
+		Eve.reach(w, out)
+		out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.score < b.score)
+		return out
 	_things(w, out)
 	_mates(w, out)
 	_doors(w, out)
@@ -92,11 +96,14 @@ static func _people(w: World, out: Array[Dictionary]) -> void:
 	var p := w.player
 	if w.phase == "siren":
 		return
+	Friends.reach(w, out)
 	for q in w.crowd:
 		if q.gone or absf(q.pos.x - p.pos.x) > 30.0 or absf(q.pos.y - p.pos.y) > 30.0 or q.mode in ["hit", "down", "flee", "leave", "gape"]:
 			continue
 		var d := q.pos.distance_to(p.pos)
 		if d > 28.0 or not w.sees(p.pos, q.pos, false):
+			continue
+		if q.id.begins_with("f_"):
 			continue
 		if q.role != "":
 			_add(w, out, "p_" + q.id, q.pos, d, 4.0, "meet", "chat" if q.role.begins_with("stu_") and not w.is_set("met_stu" if q.role == "stu_a" else "met_" + q.role) else "meet_" + q.role, "", "", q.id)
@@ -126,6 +133,8 @@ static func _mates(w: World, out: Array[Dictionary]) -> void:
 			continue
 		if m.mode == "down":
 			_add(w, out, m.id, m.pos, d, -14.0, "revive", "revive", "", "", m.title)
+			continue
+		if aside(w, m):
 			continue
 		if m.mode == "push":       # he is at the handle already; only the way changes
 			var next := "you_push" if m.along else "you_along"
@@ -359,3 +368,8 @@ static func _base_power(w: World, out: Array[Dictionary], bat: Thing) -> void:
 		_spot(w, out, "lamp", "base_lamp", "lamp_off", "lamp_off")
 	elif strip != null and strip.charge > 0.0:
 		_spot(w, out, "lamp", "base_lamp", "lamp_on", "lamp_on")
+
+
+static func aside(w: World, m: Mate) -> bool:
+	## Whoever walks along all the time is only meant when the player turns to them.
+	return m.id == "yang" and m.mode == "follow" and w.player.face.dot((m.pos - w.player.pos).normalized()) < 0.6

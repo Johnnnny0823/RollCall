@@ -66,7 +66,7 @@ static func _bake(campus: Campus) -> void:
 		var c := UiCanvas.new(z.x, z.y, 5)
 		_tiles(c, campus, campus.regions[0], k)
 		out["1|%d" % k] = c.img
-		for level in range(2, LEVELS + 1):
+		for level: int in [0] + range(2, LEVELS + 1):
 			var d := UiCanvas.new(z.x, z.y, 6)
 			d.img.copy_from(c.img)
 			d.wash(0, 0, z.x, z.y, Color(UiLook.PAPER, 0.62))

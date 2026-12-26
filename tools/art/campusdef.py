@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mapdef as M  # noqa: E402
 
 T = M.T
-W, H = 212, 176
+W, H = 328, 213
 GROUND = 127                    # rows below this one hold the upper storeys
 FREE, CAP, FACE, GLASS, LOW, TALL, VOID = M.FREE, M.CAP, M.FACE, M.GLASS, M.LOW, M.TALL, M.VOID
 NEW = "@"                       # solid, still to be turned into CAP or FACE
@@ -371,7 +371,10 @@ zone("stadium", "大操場", 147, 3, 58, 42)
 fill(142, 104, 8, 12, LOW, "q", 0)
 fill(141, 106, 10, 8, LOW, "q", 0)
 zone("pond", "鴨母池", 139, 98, 13, 23)
-fill(205, 0, 7, GROUND + 4, VOID, "x")
+fill(205, 0, W - 205, 50, VOID, "x")
+fill(325, 0, 3, GROUND + 4, VOID, "x")
+import dormdef  # noqa: E402
+dormdef.build(sys.modules[__name__])
 fill(0, 126, W, 5, VOID, "x")
 door("main_gate", "正門", "v", 6, 88, 3, latch="chain", kind="gate", hp=260)
 

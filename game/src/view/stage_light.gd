@@ -750,6 +750,19 @@ func _mood(w: World, dt: float) -> void:
 			inside = (DAY[i][3] as Color).lerp(DAY[i + 1][3], k)
 			dusk = lerpf(DAY[i][4], DAY[i + 1][4], k)
 			night = move_toward(night, 0.0, dt)
+		"eve":
+			var step: int = w.flags.eve.step
+			var light := step >= Eve.MORNING
+			var asleep := step in [Eve.AWAKE, Eve.SLEEP]
+			sky = Color(0.60, 0.62, 0.78) if light else Color(0.27, 0.33, 0.55)
+			sun = Color(0.46, 0.38, 0.24) if light else Color(0, 0, 0)
+			inside = Color(0.47, 0.48, 0.58) if light else (Color(0.20, 0.23, 0.38) if asleep else Color(0.44, 0.42, 0.50))
+			dir = Vector2(-1.25, 0.42)
+			mask = "sun_dawn"
+			dusk = 0.35 if light else 1.0
+			night = 0.0 if light else 1.0
+			water = Color(0.62, 0.64, 0.74) if light else Color(0.23, 0.32, 0.52)
+			grade = GRADE_DAWN if light else (GRADE_NIGHT if asleep else _between(GRADE_DAY, GRADE_NIGHT, 0.45))
 		"dawn":
 			var k := smoothstep(0.0, 150.0, w.phase_t)
 			sky = Color(0.47, 0.54, 0.74).lerp(Color(0.60, 0.61, 0.75), k)
@@ -820,7 +833,7 @@ func _mood(w: World, dt: float) -> void:
 	env.sun = suns[mask]
 	env.sun_late = suns.sun_day
 	env.sun_mix = over
-	env.sun_shadows = 1.0 if w.phase != "night" else 0.0
+	env.sun_shadows = 1.0 if w.phase != "night" and night < 0.5 else 0.0
 	env.film = film
 	env.pool = pool
 	env.rain = w.rain if w.phase == "night" else 0.0

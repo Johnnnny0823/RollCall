@@ -70,7 +70,7 @@ func _draw() -> void:
 		pen.hand_lines(UiLook.block(spots[at].more, 172, 14), x + MAP_X + 2, y + 193, UiLook.CHALK, 14, 18)
 	elif carried:
 		_side(pen, x + MAP_X + 2, y + 174)
-	elif w.home_mates().size() == 3:
+	elif w.home_mates().size() == w.mates.size():
 		pen.hand(Words.PLAN.full, x + MAP_X + 2, y + 174, UiLook.CHALK1, 14)
 	if carried:
 		tab(pen, find("close"), Words.BOOK.close, "cream", 7)

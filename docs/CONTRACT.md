@@ -132,7 +132,7 @@ Units are pixels of the 1408x800 campus painting, 16 px = 1 tile, y grows downwa
 `tools/art/mappaint.py` (`mock()`) for how the pieces stack.
 
 `World`: `phase` (`day` 16:06, `siren`, `night` = blackout from 18:00, `dawn` 06:40), `phase_t` seconds in it, `clock` minutes, `rain` 0..1, `mains` (power on),
-`flags` (Dictionary), `log_book`, `player`, `mates {cen, you, man}`, `sick[]`, `crowd[]`, `things{}`, `doors{}`, `speaker()`, `cart()`,
+`flags` (Dictionary), `log_book`, `player`, `mates {cen, you, man, yang}`, `sick[]`, `crowd[]`, `things{}`, `doors{}`, `speaker()`, `cart()`,
 `battery_at(place)`, `held(kind)`, `sees(a, b, crouched)` (sight line; glass is clear), `is_set(flag)`, `home_mates()`.
 
 Common body fields: `pos _prev vel face mode t walked`. `walked` = distance covered, use it to step walk cycles (about 5 px per frame walking, 7 running).
@@ -485,3 +485,15 @@ Taste, on top of 9: everybody is an adult; showers show heads, shoulders and shi
 - `w.mates.yang` 揚塵家 is there from the start, mode `follow`. A save from before 0.5 has no `yang`: everything that lists companions asks `Story.friends(w)`. Hears nothing, misses nothing: `Mates._watch` sends `tap` `{who, dir}` and a mutter `tap_n|s|w|e` when somebody chases the player from outside their view (every 11 s at most). Caught once on the first night: gets away. Answers the roll call by knocking.
 - `Friends` (`friends.gd`): passers `f_<who>` at the festival; the five from the dormitory and the three from other schools are `safe`. On the second morning `f_liao f_ke f_niao` stand at the classroom door until 25 s after the player has spoken to them (`flags.three_told`), leave wood, cloth and bread, and go.
 - `flags.signs` with four or more entries: the spare battery is charged further and a cloth lies ready (`start_eve`).
+
+### 10.6 Facts checked against the code
+
+- `Eve` (`eve.gd`) steps in `w.flags.eve.step`: `FETCH BACK DOZE AWAKE SLEEP MORNING OVER` (0..6); `flags.eve` also holds `t`, seconds in the step. Other flags it sets: `resting` (DOZE, SLEEP), `lit_street` (from waking to rising).
+- Clock: stops at 1438 in `FETCH`/`BACK`, is set to 160 on waking and 390 on rising. `AWAKE` notes sign `s8` by itself; `s9`, `s10` can only be found in `MORNING`.
+- `eve_over` (leaving west in `MORNING`): `main.gd` enters `World.after(world)`, which copies the signs to `flags.signs` and the notebook.
+- Events: `eve_night`, `eve_morning`, `eve_over` (no extra), `sign_seen`/`sign_noted` `{id}`, `tap` `{who, dir}`, `pick` `{kind: "book", id: "eve_book"}`. `sign_noted` also comes from looking at a sign closely.
+- Four or more signs: at the start of `day` (`Story._day`) the spare battery gets `Tune.SPARE * 3`, a `cloth_eve` lies by the player and the talk is `start_eve`.
+- `Campus.stairs_at(p, near)` takes the nearer flight when two are side by side.
+- `yang` can be told to wait like the others; while following, is only a use target when the player faces them (`Reach.aside`).
+- `Friends.step`: the three also leave at `Days.DUSK - 60` when nobody has spoken to them.
+- Saves: `World.VERSION` is 5. Versions 2 to 4 are still read: doors they do not know are set up new, bodies that no longer fit are moved to open ground, and nobody joins a running game (no `yang`).
