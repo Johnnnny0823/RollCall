@@ -13,9 +13,11 @@ const KIND := {
 	"phone": ["phone1", 3, 2.4, true], "growl": ["snd_growl", 6, 1.8, true], "cook": ["snd_cook", 3, 1.6, true],
 	"hit": ["ui_snd_bang", 4, 1.3, false], "fall": ["ui_snd_bang", 4, 1.4, true], "ring": ["ui_snd_can", 7, 1.7, true],
 	"scream": ["ui_snd_scream", 8, 1.8, false], "bell": ["ui_snd_bell", 7, 3.0, true], "odd": ["ui_ear", 7, 2.6, true],
+	"alarm": ["ui_snd_car", 8, 1.9, true], "wail": ["ui_snd_scream", 8, 2.2, true], "baby": ["ui_snd_baby", 8, 2.6, true], "spray": ["ui_snd_step", 1, 1.0, false],
 }
 
 var marks: Array[Mark] = []
+var keep: Array[Rect2] = []      ## design px: taken by something that came first
 var _pool: Array[Mark] = []
 
 
@@ -86,6 +88,8 @@ func hear(w: World, view: Node, kind: String, at: Vector2, level: float, src: St
 		return
 	if src == "player" and not kind in ["can", "ring"]:
 		return          # their own hands and feet are no news
+	if kind == "baby" and w.player.cradle:
+		return          # in their own arms; the face in the corner says it
 	if not Settings.on("captions") and not Settings.on("sound_icons"):
 		return
 	if w.campus.region_of(at) != w.campus.region_of(w.player.pos):
@@ -102,7 +106,7 @@ func hear(w: World, view: Node, kind: String, at: Vector2, level: float, src: St
 	var far := 3.0 if level > 11.0 else (2.0 if level > 4.0 else 1.0)
 	var group := _family(kind)
 	for m in marks:
-		if _family(m.kind) == group and (m.at.distance_to(at) < 110.0 or group == "song"):
+		if _family(m.kind) == group and (m.at.distance_to(at) < (640.0 if kind == "alarm" else 110.0) or group == "song"):
 			m.at = m.at.lerp(at, 0.5)
 			if spec[1] >= m.weight:
 				m.kind = kind
@@ -182,7 +186,7 @@ func _lay_out(w: World, view: Node, dt: float) -> void:
 	var win := Vector2(UiLook.size)
 	var room := Rect2(12, 40, win.x - 24, win.y - 40 - 84)      # clear of clock, hands, remote and subtitles
 	var me: Vector2 = view.to_screen(w.player.pos) / u
-	var used: Array[Rect2] = []
+	var used: Array[Rect2] = keep.duplicate()
 	var people := _people(w, view, u)
 	for m in marks:
 		var q: Vector2 = view.to_screen(m.at) / u

@@ -699,6 +699,147 @@ func shot_keys() -> void:
 	menu.close()
 
 
+func _quiet_night(at := "socket_a") -> void:
+	teach()
+	use(Scenes.night(5, "b", false, 20.0))
+	w.sick.clear()
+	w.player.hp = 3
+	w.player.pos = w.anchor(at) + Vector2(-24, 20)
+
+
+func _fire(at: Vector2) -> void:
+	var f := Fire.new()
+	f.id = "shot"
+	f.pos = at
+	f.size = 0.8
+	w.fires.append(f)
+
+
+func shot_ext() -> void:
+	_quiet_night()
+	hud.hint.learned.erase("ext")
+	var th := Items.spawn(w, "ext", w.player.pos)
+	th.charge = 0.7
+	Act.take(w, th)
+	await still(1.6)
+	await snap("ext_hint")
+	th.charge = 0.0
+	w.events.append({"e": "spray_empty", "pos": w.player.pos})
+	await still(0.4)
+	await snap("ext_empty")
+	teach()
+	for q: Dictionary in w.campus.data.get("ext", []):
+		w.player.bag.erase(th.id)
+		w.player.gear.erase("weapon")
+		w.things.erase(th.id)
+		hud.top.clear()
+		w.player.pos = w.campus.open_near(Vector2(q.x, q.y + 10.0))
+		w.player.face = Vector2.UP
+		hud.hint.clear()
+		await play(0.5)
+		if Act.focus_info(w).get("id", "") == "ext_" + String(q.id):
+			break
+	await snap("ext_box")
+	_fill(["ext", "mop"])
+	hud.toggle_bag()
+	await still(0.5)
+	await snap("ext_bag")
+	hud._drop_panel()
+
+
+func shot_pa() -> void:
+	teach()
+	use(Scenes.day(3, "a", 1.0))
+	w.flags.tested = true
+	w.player.pos = w.speaker().pos + Vector2(-22, 8)
+	w.events.append({"e": "fair_pa", "key": "calm_4", "pos": w.player.pos})
+	await still(0.8)
+	await snap("pa_calm")
+	hud.pa.clear()
+	for k: String in ["wrong_0", "wrong_1"]:
+		hud.talk.hear("cen", "cen_hungry", "near")
+		w.events.append({"e": "fair_pa", "key": k, "pos": w.player.pos})
+		await still(0.9)
+		await snap("pa_" + k)
+		hud.pa.clear()
+
+
+func shot_cradle() -> void:
+	_quiet_night()
+	hud.hint.learned.erase("baby")
+	w.player.cradle = true
+	for q: Array in [["calm", 0.85], ["restless", 0.45], ["cry", 0.12]]:
+		w.flags.baby = {"state": "held", "hush": q[1], "t": 0.0, "beat": 0.0, "near": 0.0}
+		if q[0] == "restless":
+			w.events.append({"e": "full", "why": "baby", "pos": w.player.pos})
+		if q[0] == "cry":
+			hud.talk.hear("man", "man_baby_home", "near")
+		await still(1.6 if q[0] == "calm" else 0.7)
+		await snap("cradle_" + q[0])
+	hud.toggle_map()
+	await still(0.6)
+	await snap("map_bed")
+	hud.panel.closer(w.campus.under(w.anchor("baby_bed")) / 16.0)
+	await still(0.3)
+	await snap("map_bed_near")
+	hud._drop_panel()
+	w.player.cradle = false
+
+
+func shot_firsts() -> void:
+	_quiet_night()
+	hud.hint.learned.erase("alarm")
+	w.events.append({"e": "car_alarm", "id": "x", "on": true, "pos": w.player.pos + Vector2(500, 0)})
+	w.events.append({"e": "heard", "kind": "alarm", "level": 20.0, "src": "car", "pos": w.player.pos + Vector2(500, 0)})
+	w.events.append({"e": "heard", "kind": "wail", "level": 20.0, "src": "sick", "pos": w.player.pos + Vector2(-500, 60)})
+	w.events.append({"e": "heard", "kind": "baby", "level": 9.0, "src": "baby", "pos": w.player.pos + Vector2(100, -600)})
+	await still(1.3)
+	await snap("hint_alarm")
+	hud.hint.done("alarm")
+	hud.hint.learned.erase("fire")
+	_fire(w.player.pos + Vector2(50, 30))
+	await still(1.6)
+	await snap("hint_fire")
+	hud.hint.done("fire")
+	hud.hint.learned.erase("blind")
+	w.fires.clear()
+	w.events.append({"e": "sick_blind", "n": 0, "pos": w.player.pos})
+	await still(1.3)
+	await snap("hint_blind")
+
+
+func shot_fair() -> void:
+	_dawn()
+	_log_a_day()
+	w.flags.fair = {"all": 240, "out": 90, "seen_out": 41, "turned": 20, "down": 30}
+	for q: Array in [["baby_heard", {}], ["baby_taken", {}], ["baby_home", {}], ["met_runner", {}], ["suit_seen", {}], ["suit_in", {}], ["met_wailer", {}], ["met_breaker", {}], ["suit_left", {"n": 5}], ["covered", {}]]:
+		w.note(q[0], q[1])
+	w.flags.rolled = true
+	await _panel("recap", "")
+	await still(2.6)
+	await snap("recap_fair")
+	hud._drop_panel()
+	w.day = 3
+	w.flags.ending = "days"
+	for q: Array in [["found_cen", {}], ["met_zhe", {}], ["fed_stu", {}], ["made_pad", {}], ["boarded", {}]]:
+		w.note(q[0], q[1])
+	await _panel("recap", "")
+	await still(2.6)
+	await snap("recap_fair_days")
+	hud._drop_panel()
+	await _panel("book", "")
+	await still(0.6)
+	for i: int in hud.panel._pages.size():
+		hud.panel._page = i
+		hud.panel._refit()
+		await snap("book_new_%d" % (i + 1))
+	hud._drop_panel()
+	await _talk("suit_door")
+	await still(1.0)
+	await snap("suit_talk")
+	hud._drop_panel()
+
+
 func shot_hint() -> void:
 	teach(false)
 	use(World.fresh(4), Vector2(1024, 520))

@@ -245,7 +245,7 @@ func places() -> void:
 	later.sick.clear()
 	var wrong := []
 	for q: Array in [      # world, minutes, zone, has to be there, must not be
-			[w, 0, "avenue", ["palms", "traffic", "day"], ["wind", "birds", "evening"]], [w, 0, "canteen", ["canteen"], ["library", "hall"]], [w, 0, "library:lib_study", ["library"], ["crowd", "room"]],
+			[w, 0, "avenue", ["palms", "traffic", "day"], ["wind", "birds", "evening"]], [w, 0, "canteen", ["canteen"], ["library", "hall"]], [w, 0, "library:lib_study", ["library"], ["crowd:0.25", "room"]],
 			[no, 0, "avenue", ["wind"], ["traffic", "evening", "birds", "day", "crowd"]], [no, 0, "canteen", ["room"], ["canteen"]], [no, 0, "library:lib_stacks", ["library"], ["traffic"]],
 			[no, 0, "court", ["hall"], ["showers", "library"]], [no, 0, "showers", ["showers"], ["hall", "library"]], [no, 0, "pond", ["pond"], ["traffic"]], [no, 0, "terrace", ["terrace"], ["hall"]],
 			[later, 430, "avenue", ["birds", "palms"], ["traffic", "day", "crowd", "afternoon"]], [later, 830, "avenue", ["afternoon"], ["birds:0.2", "evening", "traffic"]], [later, 1068, "field", ["evening"], ["afternoon", "birds:0.2"]]]:

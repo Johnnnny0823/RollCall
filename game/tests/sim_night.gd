@@ -29,6 +29,7 @@ func _chased(phase: String, grab: bool, run: bool, gap: float) -> float:
 	w.phase = phase
 	for q: Sick in w.sick:
 		q.delay = 1e6
+	w.crowd.clear()          # nobody else to run into, or after
 	var p := w.player
 	p.pos = Vector2(24.0, 11.0) * 16.0
 	var t: Thing = w.things.values().filter(func(q: Thing) -> bool: return q.kind == "table")[0]
@@ -46,6 +47,7 @@ func _chased(phase: String, grab: bool, run: bool, gap: float) -> float:
 	s.tgt = "player"
 	s.seen = p.pos
 	s.notice = 1.0
+	s.unseen = 0.0           # it was looking for somebody else until now
 	s.enter("chase")
 	var o := Orders.new()
 	o.use = grab

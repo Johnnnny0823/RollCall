@@ -131,6 +131,7 @@ static func _day(w: World) -> void:
 	if w.flags.has("closing_at") and w.time > float(w.flags.closing_at):
 		w.flags.erase("closing_at")
 		_start_closing(w)
+	Fair.step(w)
 	if w.is_set("strange"):
 		Outbreak.step_day(w)
 	elif w.is_set("closing"):
@@ -273,6 +274,7 @@ static func _blackout(w: World) -> void:
 		d.latched = id == "e201"
 	w.settle()
 	Setup.night_wave(w)
+	Baby.begin(w)
 	var cen: Mate = w.mates.cen
 	var place: String = w.flags.get("place", "a")
 	if w.is_set("did_cen"):
@@ -310,7 +312,10 @@ static func _blackout(w: World) -> void:
 # --------------------------------------------------------------------------
 static func _night(w: World) -> void:
 	Days.scenes(w)
+	if w.tick_n % 20 == 0:
+		Kinds.meet(w)
 	if w.day > 1:
+		Baby.night(w)
 		Days.step_night(w)
 		return
 	var t := w.phase_t
@@ -709,6 +714,8 @@ static func _choice(w: World, pick: String) -> void:
 				w.noise(w.anchor("horn_" + v), Tune.L_HORN, "horn", "horn")
 		"zhe", "stu", "can":
 			Days.picked(w, k, v)
+		"suit":
+			Baby.picked(w, v)
 		_:
 			Items.choice(w, k, v)
 

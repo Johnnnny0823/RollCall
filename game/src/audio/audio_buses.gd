@@ -5,7 +5,8 @@ extends RefCounted
 ##   Master (limiter)
 ##     Music    <- Song (dull, pan)  Dawn  Score
 ##     Sfx      <- World (menu dulls it)  <- Room (the echo of where the ear is)  <- Wall, Far (fixed dullness)
-##     Ambient  <- Outdoor (dull indoors)  Indoor
+##     Ambient  <- Outdoor (dull indoors)  <- Mob (many people at once; steps back for warnings)
+##              <- Indoor
 ##     Voice    <- Talk (the same echo)  Radio (narrow)
 ##
 ## A sound that was made with its room in it goes to World and skips the echo.
@@ -15,7 +16,7 @@ extends RefCounted
 
 const TREE := [["Music", "Master"], ["Sfx", "Master"], ["Ambient", "Master"], ["Voice", "Master"],
 	["Song", "Music"], ["Dawn", "Music"], ["Score", "Music"], ["World", "Sfx"], ["Room", "World"], ["Wall", "Room"], ["Far", "Room"],
-	["Outdoor", "Ambient"], ["Indoor", "Ambient"], ["Talk", "Voice"], ["Radio", "Voice"]]
+	["Outdoor", "Ambient"], ["Mob", "Outdoor"], ["Indoor", "Ambient"], ["Talk", "Voice"], ["Radio", "Voice"]]
 const WORLDLY := ["Song", "Dawn", "Score", "World", "Outdoor", "Indoor", "Talk", "Radio"]
 const OPEN := 20500.0
 ## What a kind of room gives back: size, damping, how much, delay of the first answer in ms, spread, thinned below.

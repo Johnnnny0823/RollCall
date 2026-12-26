@@ -35,7 +35,7 @@ static func _movable(w: World, out: Array[Dictionary], th: Thing, dist: float, b
 static func _things(w: World, out: Array[Dictionary]) -> void:
 	var p := w.player
 	for th: Thing in w.things.values():
-		if th.at != "" or th._fly_t >= 0.0 or th._ring > 0.0:
+		if th.at != "" or th._fly_t >= 0.0 or th._ring > 0.0 or th.kind == "pram":
 			continue
 		var d := th.pos.distance_to(p.pos)
 		if d > 46.0:
@@ -252,7 +252,7 @@ static func _spots(w: World, out: Array[Dictionary]) -> void:
 	if not w._off and w.player.grab == "":           # just came out of these: they only take somebody back who asks
 		var st := w.campus.stairs_at(w.player.pos, 40.0)
 		if not st.is_empty():
-			_add(w, out, "stairs", st.at, (st.at as Vector2).distance_to(w.player.pos), 6.0, "stairs", "stairs_up" if st.up else "stairs_down")
+			_add(w, out, "stairs", st.at, (st.at as Vector2).distance_to(w.player.pos), -4.0, "stairs", "stairs_up" if st.up else "stairs_down")
 	var bat := w.held("battery")
 	if w.player.hp < Tune.HP_MAX and (w.held("kit") != null or w.held("bandage") != null):
 		out.append({"id": "self", "pos": w.player.pos, "score": 24.0, "tap": "heal", "text": "heal", "hold": "", "text2": "", "arg": ""})
@@ -268,6 +268,19 @@ static func _spots(w: World, out: Array[Dictionary]) -> void:
 					_add(w, out, "s_" + id, at, d, 4.0, "search", "tear" if id in ["bed_a", "bed_b"] else "search")
 				else:
 					_add(w, out, "s_" + id, at, d, 4.0, "pick_lock", "pick_lock" if Items.at_hand(w, "pick") > 0 else "need_pick", "", "", pins)
+	if w.phase != "day":
+		for q: Dictionary in w.campus.data.get("ext", []):
+			var off := Vector2(q.x, float(q.y) + 14.0).distance_to(w.player.pos)
+			if off < 24.0 and not w.flags.get("ext_open", {}).has(q.id):
+				_add(w, out, "ext_" + String(q.id), Vector2(q.x, q.y), off, 2.0, "ext", "ext", "", "", q.id)
+		if Baby.can_take(w):
+			_spot(w, out, "pram", "pram", "baby_take", "baby_take", "", -4.0, 24.0)
+		match Baby.state(w):
+			"held":
+				_spot(w, out, "baby_bed", "baby_bed", "baby_lay", "baby_lay", "", -14.0, 30.0)
+			"home":
+				if w.phase == "night" and float(w.flags.baby.hush) < 0.6:
+					_spot(w, out, "baby_bed", "baby_bed", "baby_soothe", "baby_soothe", "", -6.0, 26.0)
 	for q: Dictionary in w.campus.looks:
 		var far: float = (q.pos as Vector2).distance_to(w.player.pos)
 		if far < 24.0:

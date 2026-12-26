@@ -30,6 +30,8 @@ static func called(w: World, id: String) -> String:
 	## The students of 102 are strangers with a look until the player has met them ("met_stu" is stu_a).
 	if id.begins_with("stu_") and w != null and not w.is_set("met_" + id) and not (id == "stu_a" and w.is_set("met_stu")):
 		return Words.WHO.get(id, Words.name_of(id))
+	if id == "suit" and not (w != null and not w.is_set("suit_met") and (w.is_set("suit_in") or w.is_set("suit_no"))):
+		return Words.WHO.suit          # he gives his name only at the door, and only to somebody who has not seen him before
 	return Words.name_of(id)
 
 
@@ -127,6 +129,8 @@ static func line(w: World, e: Dictionary) -> String:
 			return Words.fill(t.hot_meal, int(e.with)) if int(e.get("with", 0)) > 0 else t.hot_meal_alone
 		"wrapped":
 			return t.wrapped_lamp if e.get("lamp", false) else t.wrapped
+		"suit_left":
+			return Words.fill(t.suit_took, int(e.n)) if int(e.get("n", 0)) > 0 else t.suit_left
 		"cen_hid":
 			return t.cen_hid_song if e.get("song", false) else t.cen_hid
 	if key.begins_with("plan_"):
@@ -215,6 +219,10 @@ static func rest(w: World, most: int) -> PackedStringArray:
 			out.append(Words.fill(p.down_silent, Words.name_of(m.id), spot(w, m.last_place)))
 		elif w.noted("saved_" + m.id):
 			out.append(Words.fill(p.saved, Words.name_of(m.id)))
+	for key: String in ["baby_home", "baby_gone", "baby_taken"]:
+		if w.noted(key):
+			out.append(p[key])
+			break
 	if w.noted("evacuated"):
 		out.append(p.evacuated)
 	if w.noted("hot_meal"):
@@ -228,6 +236,16 @@ static func rest(w: World, most: int) -> PackedStringArray:
 	return out.slice(0, most)
 
 
+static func fair(w: World) -> String:
+	## How many were at the festival, and how many of them the player saw get away. The rest stay unknown.
+	var f: Dictionary = w.flags.get("fair", {})
+	var all := int(f.get("all", 0))
+	if all <= 0:                    # a save from before anybody was counted
+		return ""
+	var out := int(f.get("seen_out", 0))
+	return (Words.fill(Words.FAIR.some, all, out) if out > 0 else Words.fill(Words.FAIR.none, all)) + (Words.FAIR.rest if out < all else "")
+
+
 static func later(w: World, most: int) -> PackedStringArray:
 	## What became of the second day and after, most telling first.
 	var p := Words.LATER_ON
@@ -237,6 +255,12 @@ static func later(w: World, most: int) -> PackedStringArray:
 			out.append(Words.fill(Words.PAIR.down_lost, Words.name_of(m.id), spot(w, m.last_place)))
 		elif w.noted("found_" + m.id):
 			out.append(Words.fill(p.found, Words.name_of(m.id)))
+	for key: String in ["suit_left", "suit_in", "suit_no"]:
+		if w.noted(key):
+			out.append(p[key])
+			break
+	if w.noted("baby_home"):
+		out.append(p.baby_home)
 	if w.is_set("zhe_gone"):
 		out.append(p.zhe_gone)
 	elif w.is_set("zhe_safe"):
@@ -249,7 +273,7 @@ static func later(w: World, most: int) -> PackedStringArray:
 		out.append(p.bus_story if w.noted("bus_story") else p.met_stu_c)
 	if w.log_book.any(func(e: Dictionary) -> bool: return String(e.key).begins_with("plan_supplies")):
 		out.append(p.supplies)
-	for key: String in ["made_pad", "boarded", "slept_2"]:
+	for key: String in ["covered", "made_pad", "boarded", "slept_2"]:
 		if w.noted(key):
 			out.append(p[key])
 	if out.is_empty():

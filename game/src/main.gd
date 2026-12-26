@@ -232,6 +232,8 @@ func _keys() -> void:
 		hud.toggle_tasks()
 	elif Input.is_action_just_pressed("dev_overlay"):
 		view.dev_overlay = not view.dev_overlay
+	elif Input.is_action_just_pressed("quick_save") and world.flags.has("cut"):
+		hud.top.news(Words.NOTICE.save_wait)
 	elif Input.is_action_just_pressed("quick_save") and world.player.hp > 0 and not hud.blocks_game() and not world.flags.has("cut"):
 		world.cue("save", world.player.pos, {"slot": "quick"})
 

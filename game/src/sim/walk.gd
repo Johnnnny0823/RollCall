@@ -42,7 +42,7 @@ static func go(w: World, b: Body, goal: Vector2, speed: float, g: AStarGrid2D, n
 			aim = goal
 		elif b.pos.distance_squared_to(aim) < 49.0:
 			brake(b)
-			return true
+			return b._path_goal.distance_squared_to(goal) <= 22.0 * 22.0      # the end of the way before is not the end of this one
 	var dir := (aim - b.pos).normalized()
 	b.vel = b.vel.lerp(dir * speed, 0.22)
 	b.turn_to(b.vel, 0.24)

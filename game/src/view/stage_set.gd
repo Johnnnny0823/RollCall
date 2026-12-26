@@ -12,8 +12,8 @@ const SIGNS := [["sign_base", 168, 246, 272], ["sign_clinic", 1144, 246, 272], [
 const LEFT_BEHIND := Vector2(718, 513)
 ## The lantern on the classroom floor, between the chairs.
 const LANTERN := Vector2(208, 168)
-const WIDTHS := {"speaker": 26, "cart": 34, "table": 38, "battery": 17, "kit": 16, "crate": 30, "can": 9}
-const HEIGHTS := {"speaker": 38.0, "cart": 18.0, "table": 24.0, "crate": 20.0}
+const WIDTHS := {"speaker": 26, "cart": 34, "table": 38, "battery": 17, "kit": 16, "crate": 30, "can": 9, "pram": 24, "ext": 11}
+const HEIGHTS := {"speaker": 38.0, "cart": 18.0, "table": 24.0, "crate": 20.0, "pram": 26.0}
 ## Rows where one board ends and the next begins, so that they can go one at a time.
 const BOARDS := {"plank_h": [0, 13, 22, 32], "plank_v": [0, 12, 24, 35, 48]}
 const SEARCH_NEAR := 70.0         ## px at which a cupboard starts to look worth opening
@@ -85,6 +85,37 @@ class Hint:
 	var clear := 0.0
 
 
+class Car:
+	var id := ""
+	var node: Sprite2D
+	var mirror: Sprite2D
+	var plain := ""
+	var lit := ""            ## the same with its lamps on
+	var on := false
+	var at := Vector2.ZERO
+
+
+class Stand:
+	## A stall or tent that can burn down.
+	var id := ""
+	var node: Sprite2D
+	var mirror: Sprite2D
+	var plain := ""
+	var at := Vector2.ZERO
+	var burnt := false
+	var scorch: Sprite2D
+	var near: Array[Sprite2D] = []   ## what hangs on it or leans against it and goes with it
+	var roofs: Array[Roof] = []
+
+
+class Balloon:
+	var node: Sprite2D
+	var mirror: Sprite2D
+	var skin := ""
+	var at := Vector2.ZERO
+	var gone := false
+
+
 var art: StageArt
 var light: StageLight
 var campus: Campus
@@ -111,6 +142,13 @@ var _in_view: Array[Vector2i] = []
 var _states: Array[State] = []
 var _roofs: Array[Roof] = []
 var _awnings: Array[Roof] = []
+var cars := {}                    ## id -> Car
+var stands := {}                  ## id -> Stand
+var balloons: Array[Balloon] = []
+var let_go: Array[Balloon] = []   ## came loose since StageBlaze last looked
+var _boxes := {}                  ## extinguisher box -> [sprite, mirror]
+var _wreck: Array[Sprite2D] = []  ## the car in the wall, its reflection, its shadow and the marks of its tyres
+var _gone := []                   ## hidden for good: went up in flames with a stall
 var _late: Array = []             ## what only stands there after it has happened
 var _props := {}                  ## id or name -> Sprite2D, for outlines and animation
 var _tall := {}                   ## square -> [[sprite, foot]] of props that throw a readable shadow
@@ -164,6 +202,7 @@ func _init(a: StageArt, l: StageLight, c: Campus, layers: Dictionary) -> void:
 	_doors()
 	_base_room()
 	_search_spots(layers.glow)
+	_fair()
 	_stand_alone_names()
 	for i in 16:
 		_led.append(_dot(_stage, Color.BLACK, mat_led))
@@ -305,7 +344,25 @@ func _furnish() -> void:
 		var found: String = spots.get(at, "")
 		if found != "":
 			_props["s_" + found] = s      # furniture answers to the name of what can be searched there
-		if art.has(n + "_open") or art.has(n + "_on"):
+		if id.begins_with("car_"):
+			var q := Car.new()
+			q.id = id
+			q.node = s
+			q.mirror = mirror
+			q.plain = n
+			q.lit = n + "_on" if art.has(n + "_on") else (n + "_open" if art.has(n + "_open") else n)
+			q.at = at
+			cars[id] = q
+		elif n == "ext_box":
+			_boxes[id] = [s, mirror]
+		elif n.begins_with("balloon_"):
+			var q := Balloon.new()
+			q.node = s
+			q.mirror = mirror
+			q.skin = n
+			q.at = at
+			balloons.append(q)
+		elif art.has(n + "_open") or art.has(n + "_on"):
 			var q := State.new()
 			q.node = s
 			q.mirror = mirror
@@ -321,6 +378,131 @@ func _furnish() -> void:
 			_covers.get_or_add(key, []).append(s)
 		if art.has(p.s + "_top"):
 			_roofs.append(_roof(p.s + "_top", at, 1.2 if QUAD.has_point(at) else 0.8))
+
+
+func _fair() -> void:
+	## Everything that will not look the same after the evening of the fair.
+	for e: Dictionary in campus.data.get("burn", []):
+		var q := Stand.new()
+		q.id = e.id
+		q.at = Vector2(e.x, e.y)
+		q.node = _props.get(e.id)
+		if q.node == null:
+			continue
+		q.plain = e.get("s", "")
+		for m: Sprite2D in _part(_wet, q.at).get_children():
+			if m.position == q.node.position:
+				q.mirror = m
+		q.scorch = _put("scorch_a" if int(q.at.x) / 16 % 2 == 0 else "scorch_b", q.at + Vector2(0, -3), _part(_flat, q.at), mat_prop)
+		q.scorch.visible = false
+		for r in _roofs:
+			if absf(r.base.x - q.at.x) < 34.0 and absf(r.base.y - q.at.y) < 30.0:
+				q.roofs.append(r)
+		for b in balloons:
+			if absf(b.at.x - q.at.x) < 38.0 and absf(b.at.y - q.at.y) < 52.0:
+				q.near.append(b.node)
+				if b.mirror != null:
+					q.near.append(b.mirror)
+		stands[q.id] = q
+	if campus.anchors.has("crash") and art.has("car_crash"):
+		var at: Vector2 = campus.anchors.crash
+		_wreck = [_put("car_crash", at, _stage, mat_prop), _reflect("car_crash", at), spot(at + Vector2(2, -2), 60, 10, 0.34), _put("skid", at + Vector2(66, -3), _flat, mat_prop)]
+		for s in _wreck:
+			s.visible = false
+	if campus.anchors.has("baby_bed"):
+		_props["baby"] = _put("baby_held", campus.anchors.baby_bed, _stage, mat_prop)
+		_props["baby_spot"] = spot(campus.anchors.baby_bed + Vector2(0, -1), 18, 6, 0.30)
+		_props.baby.visible = false
+		_props.baby_spot.visible = false
+
+
+func _show_fair(w: World, seen: Rect2, first := false) -> void:
+	## Cars, burnt stalls, red boxes and the car in the wall. What it was like before only matters for balloons.
+	var near := seen.grow(REACH)
+	for id: String in cars:
+		var q: Car = cars[id]
+		if not first and not near.has_point(q.at):
+			continue
+		var on := StageLight.blinks(w, id)
+		if on != q.on or first:
+			q.on = on
+			art.dress(q.node, q.lit if on else q.plain)
+			_shine(q.node, 0.10 if on else 0.0)
+			if q.mirror != null:
+				art.dress(q.mirror, q.lit if on else q.plain)
+	if not _wreck.is_empty():
+		var there := w.flags.has("crash")
+		if there != _wreck[0].visible:
+			for s in _wreck:
+				s.visible = there
+		if there:
+			_wreck[0].position = Vector2(w.flags.crash[0], w.flags.crash[1])
+			var on := w.day <= 1 and w.phase in ["siren", "night"]       # the battery lasts for that one night
+			var skin := "car_crash_on" if on and fposmod(_t * StageLight.HORN, 1.0) < 0.5 else "car_crash"
+			art.dress(_wreck[0], skin)
+			art.dress(_wreck[1], skin)
+	if _tick % 4 != 0 and not first:
+		return
+	for id: String in stands:
+		var q: Stand = stands[id]
+		if (first or near.has_point(q.at)) and (first or w.is_set("burnt_" + id) != q.burnt):
+			_burn_down(q, w.is_set("burnt_" + id))
+	var open: Dictionary = w.flags.get("ext_open", {})
+	for id: String in _boxes:
+		if first or near.has_point(_boxes[id][0].position):
+			for s: Sprite2D in _boxes[id]:
+				if s != null:
+					art.dress(s, "ext_box_open" if open.has(id) and art.has("ext_box_open") else "ext_box")
+	var after := w.phase == "night" or w.day > 1 or w.phase == "dawn"
+	if first:
+		let_go.clear()
+	var rush: Array[Vector2] = []        # who is running past, in or near the picture
+	if w.phase == "siren" and not first:
+		for q in w.crowd:
+			if q.mode in ["flee", "trip"] and not q.gone and near.has_point(q.pos):
+				rush.append(q.pos)
+	for q in balloons:
+		if first:
+			q.gone = after and hash(Vector2i(q.at)) % 6 != 0
+		elif not q.gone and near.has_point(q.at):
+			if after and hash(Vector2i(q.at)) % 6 != 0:
+				q.gone = true
+				let_go.append(q)
+			elif w.phase == "siren" and _rushed(rush, q.at):
+				q.gone = true
+				let_go.append(q)
+		var show := not q.gone and not q.node in _gone
+		if q.node.visible != show:
+			q.node.visible = show
+			if q.mirror != null:
+				q.mirror.visible = show
+
+
+static func _rushed(who: Array[Vector2], at: Vector2) -> bool:
+	## Did somebody running just tear at the string?
+	for q in who:
+		if absf(q.x - at.x) < 26.0 and absf(q.y - at.y) < 20.0:
+			return true
+	return false
+
+
+func _burn_down(q: Stand, on: bool) -> void:
+	q.burnt = on
+	var n := ("stall_burnt" if q.id.begins_with("stall") else "tent_burnt") if on else q.plain
+	if art.has(n):
+		art.dress(q.node, n)
+		if q.mirror != null:
+			art.dress(q.mirror, n)
+	q.scorch.visible = on
+	for s in q.near:
+		if on and not s in _gone:
+			_gone.append(s)
+		elif not on:
+			_gone.erase(s)
+		if on:
+			s.visible = false
+	for r in q.roofs:
+		r.node.visible = not on
 
 
 func wire(at: Vector2) -> String:
@@ -530,6 +712,7 @@ func reset(w: World) -> void:
 		q.node.visible = false
 	_facing = "d"
 	_cast_key = ""
+	_show_fair(w, Rect2(), true)
 
 
 func frame(w: World, alpha: float, dt: float, seen: Rect2, here: int) -> void:
@@ -542,6 +725,7 @@ func frame(w: World, alpha: float, dt: float, seen: Rect2, here: int) -> void:
 	_show_things(w, alpha, dt, seen)
 	_show_hints(w, dt)
 	_show_roofs(w, dt)
+	_show_fair(w, seen)
 	if _tick % 4 == 0 or dt <= 0.0:
 		_show_states(w, seen)
 		if seen.intersects(QUAD):
@@ -787,6 +971,8 @@ func _skin(w: World, th: Thing, held: bool) -> String:
 			return "speaker_" + ("r" if _facing == "l" else _facing)
 		"crate":
 			return "bread_crate"
+		"pram":
+			return "pram_empty" if th.used else "pram"
 	return th.kind
 
 
@@ -861,7 +1047,9 @@ func throw_shadows(casts: Array[Sprite2D], from: Sprite2D, foot: Vector2, tall: 
 		_lay(casts[0], from, Transform2D(Vector2(1, 0), -(light.env.sun_dir as Vector2), foot), Color(1, 0, 0, strength), tall)
 	elif light.speaker_power > 0.02 and not skip_speaker:
 		_from_lamp(casts[0], from, foot, speaker_at, 236.0, Color(1, 0, 0, strength), tall)
-	if light.room_power > 0.02:
+	if light.fire_power > 0.10 and foot.distance_to(light.fire_at) < 210.0:
+		_from_lamp(casts[1], from, foot, light.fire_at, 210.0, Color(0, 0, 1, strength), tall)
+	elif light.room_power > 0.02:
 		_from_lamp(casts[1], from, foot, light.room_at, 230.0, Color(0, 1, 0, strength), tall)
 
 
@@ -897,7 +1085,8 @@ func _prop_shadows(w: World) -> void:
 	speaker_at = w.speaker().pos + Vector2(0, 5)
 	var by_speaker := light.night > 0.5 and light.speaker_power > 0.02
 	var by_room := light.night > 0.5 and light.room_power > 0.02
-	var key := "%s %s %s" % [speaker_at.round() if by_speaker else Vector2.INF, light.room_at if by_room else Vector2.INF, light.env.sun_dir if light.night < 0.5 else Vector2.INF]
+	var by_fire := light.fire_power > 0.10
+	var key := "%s %s %s %s" % [light.fire_at if by_fire else Vector2.INF, speaker_at.round() if by_speaker else Vector2.INF, light.room_at if by_room else Vector2.INF, light.env.sun_dir if light.night < 0.5 else Vector2.INF]
 	if key == _cast_key:
 		return
 	_cast_key = key
@@ -909,13 +1098,13 @@ func _prop_shadows(w: World) -> void:
 	for c in _in_view:
 		standing.append_array(_tall.get(c, []))
 	for p: Array in standing:
-		for k in 2:
-			var at: Vector2 = speaker_at if k == 0 else light.room_at
-			if not (by_speaker if k == 0 else by_room) or (p[1] as Vector2).distance_to(at) > 190.0:
+		for k in 3:
+			var at: Vector2 = [speaker_at, light.room_at, light.fire_at][k]
+			if not [by_speaker, by_room, by_fire][k] or (p[1] as Vector2).distance_to(at) > 190.0:
 				continue
 			if i >= _prop_casts.size():
 				_prop_casts.append(shadow_sprite())
-			_from_lamp(_prop_casts[i], p[0], p[1], at, 230.0, Color(1, 0, 0, 1) if k == 0 else Color(0, 1, 0, 1), 40.0)
+			_from_lamp(_prop_casts[i], p[0], p[1], at, 230.0, [Color(1, 0, 0, 1), Color(0, 1, 0, 1), Color(0, 0, 1, 1)][k], 40.0)
 			i += 1
 
 
@@ -941,7 +1130,7 @@ func _show_roofs(w: World, dt: float) -> void:
 	for q: Sprite2D in _late:
 		q.visible = w.phase != "day"
 	for i in _bulbs.size():
-		_bulbs[i].visible = _awnings[i / 6].clear > 0.8
+		_bulbs[i].visible = _awnings[i / 6].clear > 0.8 and _awnings[i / 6].node.visible
 	for k: String in leaves:
 		var l: Leaf = leaves[k]
 		var top := l.lintel
@@ -955,6 +1144,13 @@ func _show_roofs(w: World, dt: float) -> void:
 
 func _show_room(w: World) -> void:
 	var dawn := w.phase == "dawn"
+	if _props.has("baby"):
+		var b: Dictionary = w.flags.get("baby", {})
+		_props.baby.visible = b.get("state", "") == "home"
+		_props.baby_spot.visible = _props.baby.visible
+		if _props.baby.visible:       # breathes while it sleeps, kicks when it does not
+			var upset := float(b.get("hush", 1.0)) < 0.3
+			_props.baby.position = (campus.anchors.baby_bed as Vector2) + (Vector2(roundf(sin(_t * 13.0)), 0) if upset else Vector2(0, -1 if fposmod(_t, 3.4) < 1.5 else 0))
 	if _props.has("stash"):
 		art.dress(_props.stash, "stash_box_open" if w.player._focus == "stash" or w.is_set("stash_open") else "stash_box")
 	art.dress(_props.base_lamp, "lamp1" if w.is_set("base_lamp") else "lamp0")
@@ -1070,8 +1266,10 @@ func outline(id: String, person: Sprite2D) -> void:
 		if not l.door.broken:
 			_trace(art.bit(l.full).tex, art.bit(l.full).rect, Vector2(-l.size.x * 0.5, l.drop - l.size.y), l.parts[0].position, false)
 		return
+	if from == null and id.begins_with("ext_"):
+		from = _props.get(id.substr(4))
 	if from == null:
-		var other := {"duty": "duty_board", "clinic_plug": "socket_clinic", "strip": "socket_base", "lamp": "base_lamp", "bed": "bedroll"}
+		var other := {"duty": "duty_board", "clinic_plug": "socket_clinic", "strip": "socket_base", "lamp": "base_lamp", "bed": "bedroll", "baby_bed": "baby"}
 		from = _seats[id.substr(5)] if id.begins_with("seat_") else _props.get(other.get(id, id))
 	if from == null or not from.visible:
 		return

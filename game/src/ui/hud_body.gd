@@ -6,6 +6,8 @@ extends Node2D
 var _hands := Hands.new()
 var _state := State.new()
 var _need := Need.new()
+var _cradle := Cradle.new()
+var _beat := 0.0
 var _hp := 3
 var _hp_t := 99.0
 var _top := 100.0
@@ -29,12 +31,38 @@ class Hands extends UiBit:
 			if q.n != "":
 				pen.rimmed(q.n, x + 29 - UiLook.width(q.n), 17, UiLook.PAPER if q.tone == "" else UiLook.YELLOW, UiLook.INK)
 			if q.bar >= 0.0:
-				pen.box(x + 3, 24, 26, 4, UiLook.INK1)
-				pen.box(x + 4, 25, int(ceil(24.0 * q.bar)), 2, UiLook.MINT if q.bar > 0.5 else (UiLook.YELLOW if q.bar > 0.22 else UiLook.RED))
+				if q.get("gauge", false):
+					pen.gauge(x + 3, 24, 26, q.bar)
+				else:
+					pen.box(x + 3, 24, 26, 4, UiLook.INK1)
+					pen.box(x + 4, 25, int(ceil(24.0 * q.bar)), 2, UiLook.MINT if q.bar > 0.5 else (UiLook.YELLOW if q.bar > 0.22 else UiLook.RED))
 			if q.key != "":
 				var label := UiLook.key(q.key)
 				pen.cap(label, x + (32 - UiLook.cap_width(label)) / 2, -13)
 			x += 36
+
+
+class Cradle extends UiBit:
+	## The baby in the player's arms: a line that lies flat while it sleeps, and does not when it cries.
+	const W := 116
+	var mood := "calm"
+	var wild := 0.0            ## 0 flat .. 1 as far as the line goes
+	var beat := 0
+
+	func _draw() -> void:
+		var pen := UiPen.new(self)
+		var tone: Color = {"calm": UiLook.MINT, "restless": UiLook.YELLOW, "cry": UiLook.RED}[mood]
+		pen.box(1, 0, W - 2, 30, UiLook.INK)
+		pen.box(0, 1, W, 28, UiLook.INK)
+		pen.box(1, 1, W - 2, 28, Color(UiLook.INK2, 1.0))
+		pen.box(1, 1, 30, 28, UiLook.PAPER1)
+		pen.icon_mid("item_baby", 16, 15 + (beat % 2 if mood == "cry" else 0))
+		pen.text(Words.CRADLE[mood], 37, 4, tone if mood != "cry" else Color("f08a78"))
+		var pts := PackedVector2Array()
+		for i in 25:
+			var high := sin(i * (0.9 if mood == "calm" else 1.7) + beat * 0.8) * (0.8 if i % 2 == 0 else 1.0)
+			pts.append(Vector2(37 + i * 3, 22 + high * lerpf(0.6, 5.0, wild)) * pen.u)
+		draw_polyline(pts, tone, 1.5 * pen.u)
 
 
 class State extends UiBit:
@@ -111,12 +139,14 @@ func _ready() -> void:
 	add_child(_hands)
 	add_child(_state)
 	add_child(_need)
+	add_child(_cradle)
 
 
 func clear() -> void:
 	_hands.snap(0.0)
 	_state.snap(0.0)
 	_need.snap(0.0)
+	_cradle.snap(0.0)
 	_need.plus = 0
 	_hp = 3
 	_hp_t = 99.0
@@ -137,12 +167,14 @@ func box_of(list: Array[Rect2]) -> void:
 		list.append(Rect2(_state.position, Vector2(150, 10) * UiLook.u))
 	if _need.shown > 0.3:
 		list.append(Rect2(_need.position, Vector2(160, 10) * UiLook.u))
+	if _cradle.shown > 0.3:
+		list.append(Rect2(_cradle.position, Vector2(Cradle.W, 30) * UiLook.u))
 
 
 func corner() -> Vector2i:
 	## How far right and how high the two bars reach (design px); subtitles keep clear of them.
 	var out := Vector2i(0, UiLook.size.y)
-	for bit: UiBit in [_state, _need]:
+	for bit: UiBit in [_state, _need, _cradle]:
 		if bit.want > 0.0 or bit.shown > 0.3:
 			var wide := 122 + _state.guard * 11
 			if bit == _need:
@@ -202,6 +234,23 @@ func frame(w: World, dt: float) -> void:
 		_state.show_air = air_on
 	_state.fade(dt)
 	_state.put(12, y)
+	if _state.shown > 0.02 or _state.want > 0.0:
+		y -= 8
+	_lull(w, dt)
+	_cradle.put(12, y - 30)
+
+
+func _lull(w: World, dt: float) -> void:
+	var b: Dictionary = w.flags.get("baby", {})
+	_cradle.want = 1.0 if w.player.cradle and w.player.hp > 0 and not b.is_empty() else 0.0
+	if _cradle.want > 0.0:
+		var hush := clampf(float(b.get("hush", 1.0)), 0.0, 1.0)
+		_cradle.mood = "cry" if hush < 0.3 else ("restless" if hush < 0.55 else "calm")
+		_cradle.wild = snappedf(clampf(1.05 - hush, 0.0, 1.0), 0.1)
+		_beat += dt * lerpf(2.0, 11.0, _cradle.wild)
+		_cradle.beat = int(_beat)
+		_cradle.says("%s %.1f %d" % [_cradle.mood, _cradle.wild, _cradle.beat])
+	_cradle.fade(dt)
 
 
 func _carried(w: World) -> void:
@@ -210,10 +259,11 @@ func _carried(w: World) -> void:
 	var p := w.player
 	var list: Array = []
 	var arm := Items.worn(w, "weapon")
-	if arm != null:
-		list.append({"icon": "item_" + arm.kind, "key": "strike", "n": "", "bar": arm.hp / Items.full(arm.kind), "tone": ""})
+	if arm != null and not p.cradle:
+		var full: bool = arm.kind == "ext" and arm.charge > 0.0
+		list.append({"icon": "item_" + arm.kind, "key": "strike", "n": "", "bar": arm.charge if full else arm.hp / Items.full(arm.kind), "tone": "", "gauge": full})
 	var fly := Act.to_throw(w)
-	if fly != null:
+	if fly != null and not p.cradle:
 		list.append({"icon": "item_" + fly.kind, "key": "throw", "n": str(Items.have(w, "can") + Items.have(w, "ring")), "bar": -1.0, "tone": ""})
 	var heal := w.held("bandage")
 	if heal == null:

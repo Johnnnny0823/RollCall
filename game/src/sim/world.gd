@@ -25,6 +25,8 @@ var sick: Array[Sick] = []
 var fallen: Array[Sick] = []    ## infected that will not get up again
 var born := 0                   ## numbers things that come into being along the way
 var crowd: Array[Passer] = []
+var lying: Array[Passer] = []   ## people who did not get up
+var fires: Array[Fire] = []
 var things := {}
 var doors := {}
 var rng := RandomNumberGenerator.new()
@@ -47,6 +49,8 @@ var _seen_spots: Array[Vector2] = []    ## infected the companions know about
 var _still := Orders.new()
 var _landed := 0.0                      ## seconds before the stairs work again
 var _off := true                        ## and only after stepping away from them, or with the use key
+var _fear_at := {}                      ## scratch of Visitors: where people are running, on a coarse grid
+var _flows: Array[Flow] = [null, null]  ## the way out, and the way to the east gate
 var _near := {}                         ## scratch of _separate(): cell -> bodies in it
 
 
@@ -73,7 +77,7 @@ func _after_load() -> void:
 	settle()
 	Gear.show_tables(self)
 	settle()
-	for b in bodies():
+	for b: Body in bodies() + lying + fallen:
 		b._prev = b.pos
 	for th: Thing in things.values():
 		th._prev = th.pos
@@ -100,6 +104,9 @@ func tick(o: Orders) -> void:
 		th._prev_head = th.head
 	if _dirty:
 		settle()
+	for f in _flows:
+		if f != null and not f.done:
+			f.fill(900)
 	if flags.has("cut"):          # everybody goes on living, but the player only watches
 		Cuts.step(self)
 		_still.toggle_grab = o.toggle_grab
@@ -107,7 +114,11 @@ func tick(o: Orders) -> void:
 	Story.step(self, o)
 	Act.step(self, o)
 	_climb(o)
+	Spray.step(self, player, o)
 	Gear.step(self)
+	Cars.step(self)
+	Fires.step(self)
+	Baby.step(self)
 	Mates.step(self)
 	if not crowd.is_empty():
 		Visitors.step(self)
@@ -136,12 +147,30 @@ func settle() -> void:
 	for th: Thing in things.values():
 		if th.kind == "table" and th.at == "" and th.id != player.grab:
 			_dyn_low.append(th.rect())
+	if flags.has("crash"):          # the car in the wall of the east street
+		_dyn_low.append(wreck())
 	for q in _dyn + _dyn_low:
 		var g := q.grow(16.0)
 		for y in range(maxi(0, int(g.position.y) / 16), mini(campus.h, int(g.end.y) / 16 + 1)):
 			for x in range(maxi(0, int(g.position.x) / 16), mini(campus.w, int(g.end.x) / 16 + 1)):
 				_solid[y * campus.w + x] = 1
 	nav.refresh(self)
+
+
+func wreck() -> Rect2:
+	var at := Vector2(flags.crash[0], flags.crash[1])
+	return Rect2(at.x - 28.0, at.y - 14.0, 56.0, 14.0)
+
+
+func way_out(east := false) -> Flow:
+	## Shared by everybody who runs. east = to the gate the loudspeaker is talking about.
+	var i := 1 if east else 0
+	if _flows[i] == null:
+		var goals: Array = [anchor("gate_man")] if east else Visitors.OUT.map(func(q: Array) -> Vector2: return Vector2(q[0], q[1]) * 16.0)
+		_flows[i] = Flow.new(self, goals)
+	if not _flows[i].done and phase != "day":
+		_flows[i].fill(1 << 20)
+	return _flows[i]
 
 
 func _look_around() -> void:
@@ -311,8 +340,9 @@ func _separate() -> void:
 	for s in sick:
 		if s.delay <= 0.0:
 			list.append(s)
-	for q in crowd:
-		if not q.gone:
+	var at_eye := Visitors.eye(self)
+	for q in crowd:             # nobody can tell whether people far away stand on each other's feet
+		if not q.gone and q.mode != "down" and absf(q.pos.x - at_eye.x) < 420.0 and absf(q.pos.y - at_eye.y) < 300.0:
 			list.append(q)
 	# Only bodies in the same or a neighbouring 16 px cell can touch.
 	_near.clear()
@@ -353,7 +383,7 @@ func _separate() -> void:
 	for th: Thing in things.values():
 		if th.at != "":
 			continue
-		if th.kind == "speaker":
+		if th.kind == "speaker" or th.kind == "pram":
 			_bump(th.pos, 8.5, th, list)
 		elif th.kind == "cart":
 			var h := Vector2.from_angle(th.head)
@@ -609,8 +639,8 @@ func to_dict() -> Dictionary:
 	var d := {
 		"version": VERSION, "day": day, "seed": seed_value, "rng": str(rng.state), "tick": tick_n, "time": time, "phase": phase, "phase_t": phase_t,
 		"clock": clock, "rain": rain, "mains": mains, "flags": Pack.enc(flags), "log": Pack.enc(log_book), "pending": Pack.enc(pending),
-		"player": Pack.save(player), "mates": {}, "sick": [], "fallen": [], "crowd": [], "things": {}, "doors": {}, "born": born,
-		"slow_t": _slow_t, "spots": Pack.enc(_seen_spots), "waves": _waves.map(func(v: Wave) -> Dictionary: return v.save()),
+		"player": Pack.save(player), "mates": {}, "sick": [], "fallen": [], "crowd": [], "lying": [], "fires": [], "things": {}, "doors": {}, "born": born,
+		"slow_t": _slow_t, "spots": Pack.enc(_seen_spots), "fear": Pack.enc(_fear_at.values()), "waves": _waves.map(func(v: Wave) -> Dictionary: return v.save()),
 	}
 	for k: String in mates:
 		d.mates[k] = Pack.save(mates[k])
@@ -620,6 +650,10 @@ func to_dict() -> Dictionary:
 		d.fallen.append(Pack.save(s))
 	for q in crowd:
 		d.crowd.append(Pack.save(q))
+	for q in lying:
+		d.lying.append(Pack.save(q))
+	for f in fires:
+		d.fires.append(Pack.save(f))
 	for k: String in things:
 		d.things[k] = Pack.save(things[k])
 	for k: String in doors:
@@ -670,6 +704,14 @@ static func from_dict(d: Dictionary) -> World:
 		var q := Passer.new()
 		Pack.load_into(q, e)
 		w.crowd.append(q)
+	for e: Dictionary in d.get("lying", []):
+		var q := Passer.new()
+		Pack.load_into(q, e)
+		w.lying.append(q)
+	for e: Dictionary in d.get("fires", []):
+		var f := Fire.new()
+		Pack.load_into(f, e)
+		w.fires.append(f)
 	for k: String in d.things:
 		var th := Thing.new()
 		Pack.load_into(th, d.things[k])
@@ -688,10 +730,14 @@ static func from_dict(d: Dictionary) -> World:
 		Setup.extras(w)
 	if int(d.version) < 4:
 		Setup.grown(w)
+	if not d.has("lying") and w.phase == "day" and not w.is_set("closing"):       # from before the fair had visitors
+		Fair.fill(w)
 	w._after_load()
 	w._slow_t = float(d.get("slow_t", 0.0))
 	w._seen_spots.assign(Array(Pack.points(d.get("spots", []))))
 	w.nav.avoid(w._seen_spots)
+	for p in Pack.points(d.get("fear", [])):
+		w._fear_at[Vector2i(p / Visitors.CELL)] = p
 	w.nav.clutter(w)
 	w._rain_step = int(round(w.rain * 5.6))
 	Sound.rebuild_cost(w)

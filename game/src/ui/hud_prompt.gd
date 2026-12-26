@@ -126,12 +126,12 @@ func _read(w: World) -> void:
 func _offer(w: World, f: Dictionary) -> Array:
 	var rows: Array = []
 	if f.text == "sleep_no":
-		rows.append(_strip(Words.TAP % Lines.act(f.text)))
+		rows.append(_strip(Words.TAP % Words.act(f.text)))
 		rows.append(_strip(Lines.WHY.get(f.arg, ""), "black", NOTE))
 	elif f.tap != "":
-		rows.append(_strip(Words.TAP % Lines.act(f.text, f.arg)))
+		rows.append(_strip(Words.TAP % Words.act(f.text, f.arg)))
 	if f.hold != "":
-		rows.append(_strip(Words.HOLD % Lines.act(f.text2, f.arg)))
+		rows.append(_strip(Words.HOLD % Words.act(f.text2, f.arg)))
 	var more: String = f.text if f.tap != "" else f.text2
 	if more == "clinic_plug" and w.mains:
 		more = "clinic_charge"
@@ -162,7 +162,7 @@ func _aim(at: Vector2, kind: String) -> void:
 static func _sort(w: World, id: String) -> String:
 	if w.things.has(id):
 		var k: String = (w.things[id] as Thing).kind
-		return k if k in ["speaker", "cart", "table"] else "small"
+		return k if k in ["speaker", "cart", "table"] else ("table" if k == "pram" else "small")
 	if w.mates.has(id) or id == "self":
 		return "mate"
 	return "door" if w.doors.has(id) else "spot"

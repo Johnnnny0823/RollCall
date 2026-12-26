@@ -18,6 +18,7 @@ const Rest := preload("res://src/ui/hud_rest.gd")
 const Down := preload("res://src/ui/hud_down.gd")
 const Mutter := preload("res://src/ui/hud_mutter.gd")
 const Scene := preload("res://src/ui/hud_scene.gd")
+const Pa := preload("res://src/ui/hud_pa.gd")
 const Lock := preload("res://src/ui/hud_lock.gd")
 const TalkPage := preload("res://src/ui/panel_talk.gd")
 const STAY := ["wear", "unwear", "drop", "learn", "stash", "unstash"]     ## bag choices that leave the sheet open
@@ -53,6 +54,7 @@ var fallen := Down.new()
 var mutter := Mutter.new()
 var scene := Scene.new()
 var lock := Lock.new()
+var pa := Pa.new()
 
 var _play := Node2D.new()    ## everything that steps aside for a panel
 var _calm := Node2D.new()    ## the part of it that a scene has no use for
@@ -67,7 +69,7 @@ var _hear := {}
 func _init() -> void:
 	layer = 10
 	add_child(_play)
-	for n: Node2D in [ears, body, remote, rest, fallen, top, hint, prompt, lock, roll]:
+	for n: Node2D in [ears, body, remote, rest, fallen, pa, top, hint, prompt, lock, roll]:
 		_calm.add_child(n)
 	for n: Node2D in [_calm, scene, mutter, talk]:
 		_play.add_child(n)
@@ -83,10 +85,11 @@ func _init() -> void:
 		"wear": _wear, "gear_broken": _broke, "make_no": _why, "heal_no": _why, "made": _made, "found": _found, "xp": _xp, "level": _level, "learned": _learned,
 		"hurt": _hurt, "plank_broken": _simple, "pried": _simple, "hungry": _hungry, "settled": _settled,
 		"mate_down": _mate, "mate_silent": _mate, "mate_up": _mate, "mate_dead": _mate,
-		"dialog": _dialog, "mutter": _mutter, "caption": _caption, "scream": _scream, "far_scream": _far, "slap": _far, "knocking": _far, "phone_ring": _far, "bell": _bell, "odd": _odd, "panic": _panic,
+		"dialog": _dialog, "mutter": _mutter, "caption": _caption, "scream": _scream, "far_scream": _far, "crash": _car, "car_alarm": _car, "slap": _far, "knocking": _far, "phone_ring": _far, "bell": _bell, "odd": _odd, "panic": _panic,
 		"lock_start": _lock, "lock_set": _lock, "lock_miss": _lock, "lock_open": _lock, "lock_stop": _lock, "locked": _locked,
 		"stash": _stash, "stash_no": _simple, "stairs_no": _why,
 		"day_start": _day, "dusk": _dusk, "nightfall": _nightfall, "wave": _wave, "wave_over": _wave_over, "plan_done": _plan_done,
+		"fair_pa": _fair_pa, "spray_empty": _near_word, "car_dead": _near_word, "baby_wakes": _baby_wakes,
 	}
 
 
@@ -112,7 +115,7 @@ func bind(w: World) -> void:
 	body.modulate.a = 1.0
 	remote.modulate.a = 1.0
 	UiFacts.fresh()
-	for n in [ears, prompt, body, remote, rest, fallen, top, hint, talk, roll, mutter, scene, lock]:
+	for n in [ears, prompt, body, remote, rest, fallen, top, hint, talk, roll, mutter, scene, lock, pa]:
 		n.clear()
 	if w.phase == "day" and w.phase_t < 1.0:
 		top.title("day")
@@ -170,6 +173,10 @@ func frame(w: World, view: Node, dt: float) -> void:
 	if body.modulate.a != near:          # hands and pockets are on this side of the window
 		body.modulate.a = move_toward(body.modulate.a, near, dt * 6.0)
 		remote.modulate.a = body.modulate.a
+	pa.wait = top.titled()
+	pa.frame(w, dt, top.low())
+	ears.keep.clear()
+	pa.box_of(ears.keep, 1)
 	ears.frame(w, view, dt)
 	body.frame(w, dt)
 	fallen.frame(w, view, dt)
@@ -193,6 +200,7 @@ func frame(w: World, view: Node, dt: float) -> void:
 	fallen.box_of(_busy)
 	remote.box_of(_busy)
 	top.box_of(_busy)
+	pa.box_of(_busy)
 	hint.box_of(_busy)
 	roll.box_of(_busy)
 	lock.box_of(_busy)
@@ -357,6 +365,12 @@ func _far(e: Dictionary, w: World, view: Node) -> void:
 		ears.hear(w, view, {"far_scream": "scream", "slap": "slap", "knocking": "knock", "phone_ring": "phone"}[e.e], e.pos, 5.0, "dread")
 
 
+func _car(e: Dictionary, w: World, view: Node) -> void:
+	## In the panic nobody could miss it: the whole campus hears that crash, however many walls are between.
+	if w.phase == "siren" and e.get("on", true) and not scene.running(w):
+		ears.hear(w, view, "alarm", e.pos, 12.0, "car")
+
+
 func _odd(e: Dictionary, w: World, view: Node) -> void:
 	ears.hear(w, view, "odd", e.pos, 6.0, "gate")
 
@@ -409,6 +423,20 @@ func _plan_done(e: Dictionary, _w: World, _v: Node) -> void:
 	var s := Words.plan_name(String(e.get("what", "")))
 	if s != "":
 		top.news(Words.fill(Words.PLAN_DONE, s), "yellow")
+
+
+func _fair_pa(e: Dictionary, _w: World, _v: Node) -> void:
+	pa.hear(String(e.get("key", "")))
+
+
+func _near_word(e: Dictionary, w: World, _v: Node) -> void:
+	if w.player.pos.distance_to(e.pos) < 90.0:
+		top.near(Words.NOTICE[e.e])
+
+
+func _baby_wakes(e: Dictionary, w: World, _v: Node) -> void:
+	if w.campus.in_zone(w.player.pos, "base"):
+		top.news(Words.NOTICE[e.e], "red")
 
 
 func _say(e: Dictionary, w: World, _v: Node) -> void:

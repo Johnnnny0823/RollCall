@@ -44,7 +44,7 @@ static func outbreak(w: World) -> void:
 	## Everything the scene at the gate leaves behind, up to the moment the lights go out.
 	Cuts.start(w, "gate")
 	Cuts.stop(w)
-	for i in 60 * 14:
+	for i in 60 * 30:
 		if w.phase == "night":
 			return
 		w.tick(Orders.new())

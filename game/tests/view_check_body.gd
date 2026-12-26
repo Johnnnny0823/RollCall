@@ -27,7 +27,7 @@ func _all() -> void:
 	view = poses.view
 	await get_tree().process_frame
 	var want := OS.get_cmdline_user_args()
-	for n: String in ["rebind", "events", "things", "people", "roles", "regions", "scenes", "windows", "leaves", "jump", "perf", "pixels", "scroll"]:
+	for n: String in ["rebind", "events", "things", "people", "roles", "regions", "scenes", "windows", "leaves", "jump", "ground", "rises", "alarms", "burnt", "pools", "bystanders", "panic", "perf", "pixels", "scroll"]:
 		if want.is_empty() or n in want:
 			ears.heard.clear()
 			view.camera_lock = Vector2.INF
@@ -115,7 +115,7 @@ func events() -> void:
 		var base := {"pos": at, "n": 3, "dir": Vector2.RIGHT, "who": "you", "kind": "speaker", "id": "base_e", "loud": 9.0, "level": 4.0, "src": "player", "g": "t", "run": true, "sneak": false,
 			"hp": 0.4, "angry": true, "quiet": false, "open": true, "left": 1, "sec": 2, "vol": 2, "at": 1.0, "why": "remote", "where": "clinic", "socket": "socket_a", "wedge": "base_e", "to": at,
 			"radio": false, "weak": false, "empty": true, "soaked": false, "day": 2, "of": 3, "from": at, "items": {"cloth": 1}, "points": 1, "key": "x", "task": "clear", "home": 1, "what": "follow", "here": true, "place": "yard", "name": "duty", "delay": 0.0, "slot": "auto", "door": "base_e", "hot": true}
-		var names: Array = "heard say announce step shove shove_hit shove_miss thud throw can_land empty_hand hurt down grab release plug wedge turn no_room wheel scrape bump song_start song_stop song_end song_no section volume battery_in lamp_on lamp_off lamp_out cook meal_ready ate door door_shut door_blocked locked knock unlatch unlock bang door_crack door_broken table_moved work work_stop take put load full nothing pick_next brace call obey arrive turned spotted windup lunge mate_hurt hidden arrived on_cart off_cart stumble mate_shove tired rest rest_stop saved slot_used gate_first siren flicker blackout rain_up storm dawn roll_start roll_name roll_end plan_set horn bandaged supplies sleep_no panel save wear unwear gear_broken make_no made found xp level learned swing swing_miss swing_hit sick_hit sick_down heal_no ring ring_out plank_broken mate_down mate_silent mate_up mate_dead settled hungry munch rummage odd panic bell knocking bitten stairs stairs_no cut_start cut_end look_on look_off gate_down odd_far wave wave_over dusk nightfall day_start".split(" ")
+		var names: Array = "heard say announce step shove shove_hit shove_miss thud throw can_land empty_hand hurt down grab release plug wedge turn no_room wheel scrape bump song_start song_stop song_end song_no section volume battery_in lamp_on lamp_off lamp_out cook meal_ready ate door door_shut door_blocked locked knock unlatch unlock bang door_crack door_broken table_moved work work_stop take put load full nothing pick_next brace call obey arrive turned spotted windup lunge mate_hurt hidden arrived on_cart off_cart stumble mate_shove tired rest rest_stop saved slot_used gate_first siren flicker blackout rain_up storm dawn roll_start roll_name roll_end plan_set horn bandaged supplies sleep_no panel save wear unwear gear_broken make_no made found xp level learned swing swing_miss swing_hit sick_hit sick_down heal_no ring ring_out plank_broken mate_down mate_silent mate_up mate_dead settled hungry munch rummage odd panic bell knocking bitten stairs stairs_no cut_start cut_end look_on look_off gate_down odd_far wave wave_over dusk nightfall day_start fire_start fire_spread fire_out sick_fire sick_blind burn crash car_hit car_alarm trip slam sprint ext_take spray_empty turned_one baby_take baby_lay baby_soothe wail".split(" ")
 		for n: String in names:
 			var e := base.duplicate()
 			e.e = n
@@ -128,7 +128,7 @@ func events() -> void:
 			e.e = more[0]
 			view.consume([e] as Array[Dictionary], w)
 			view.frame(w, 0.5, 1.0 / 60.0)
-		for n: String in "step run cart roll table shove put voice can door bang scratch crash bump song horn knock cook growl hit fall ring".split(" "):
+		for n: String in "step run cart roll table shove put voice can door bang scratch crash bump song horn knock cook growl hit fall ring alarm wail baby spray".split(" "):
 			var e := base.duplicate()
 			e.e = "noise"
 			e.kind = n
@@ -167,7 +167,7 @@ func things() -> void:
 		if not Art.extras.has(n):
 			bare.append(n)
 	for k: String in Items.WEAPON:
-		if not Art.extras.has("held_" + k) or not StageCast.SLOPE.has(k):
+		if not (_has(k) if k == "ext" else Art.extras.has("held_" + k)) or not StageCast.SLOPE.has(k):
 			bare.append("held_" + k)
 	poses.bind(world("night"))
 	var w := poses.w
@@ -849,3 +849,265 @@ func jump() -> void:
 					bright += later.get_pixel(x, y).get_luminance()
 			say(float(d.max) <= 2.0, "jump: to %s %s, first picture against the settled one: largest difference %s, mean brightness %.2f" % [to, "at night" if night else "at dusk", d.max, bright / (later.get_height() / 40.0) / (later.get_width() / 40.0)])
 	view.camera_lock = Vector2.INF
+
+
+# --------------------------------------------------------------------------
+# The evening of the fair
+# --------------------------------------------------------------------------
+func ground() -> void:
+	## Whoever lies there is drawn, once, exactly where the simulation has them, and the sheet on top.
+	for sheets: bool in [false, true]:
+		poses.lying(sheets)
+		var w := poses.w
+		for i in 24:
+			var q: Passer = poses.body(100 + i, i % 18, w.player.pos + Vector2(-400 + 37 * i, 46 + (i % 5) * 16))
+			q.mode = "down"
+			q.covered = sheets
+			w.lying.append(q)
+		poses.play(0.5)
+		var inside := 0
+		var there := 0
+		var under := 0
+		var off := 0.0
+		for q in w.lying:
+			if not view._light.picture.has_point(q.pos):
+				continue
+			inside += 1
+			var a: StageCast.Actor = view._cast.actors.get(q.id)
+			if a != null and a.node.visible and a.anim == "down":
+				there += 1
+				off = maxf(off, (a.node.position + Vector2(0, a.low)).distance_to(q.pos))        # LOW only sorts them further back
+				under += 1 if a.cover != null and a.cover.visible else 0
+		say(inside > 12 and there == inside and off < 1.5 and under == (inside if sheets else 0), "ground: %d of %d lying in the picture are drawn (%d in the world), at most %.1f px off, %d covered" % [there, inside, w.lying.size(), off, under])
+	var hidden := 0
+	for a: StageCast.Actor in view._cast.actors.values():
+		hidden += 1 if a.id.begins_with("body_") else 0
+	poses.w.lying.clear()
+	poses.play(0.2)
+	var left := view._cast.actors.keys().filter(func(id: String) -> bool: return id.begins_with("body_")).size()
+	say(hidden > 0 and left == 0, "ground: %d actors before, %d after they are carried away" % [hidden, left])
+
+
+func rises() -> void:
+	## The bitten one gets up: same place, same look, same picture in the frame it happens.
+	for turn_n in 18:
+		poses.rise(0.0)
+		var w := poses.w
+		var q: Passer = null
+		for v in w.crowd:
+			if v.id == "body_0":
+				q = v
+		q.look = turn_n
+		if turn_n in [10, 11]:       # children never turn
+			continue
+		poses.play(0.02)
+		var a: StageCast.Actor = view._cast.actors.body_0
+		var before := {}
+		var o := Orders.new()
+		var next: StageCast.Actor = null
+		for i in 90:
+			before = {"at": a.node.position + a.node.offset, "row": a.node.frame_coords, "tex": a.node.texture, "flip": a.node.flip_h, "node": a.node}
+			w.tick(o)
+			var ev := w.events.duplicate()
+			w.events.clear()
+			view.consume(ev, w)
+			view.frame(w, 1.0, Tune.DT)
+			for e: Dictionary in ev:
+				if e.e == "turned_one":
+					next = view._cast.actors.get("sick_%d" % e.n)
+			if next != null:
+				break
+		if next == null:
+			say(false, "rises: look %d never got up" % turn_n)
+			continue
+		var jump_px: float = (next.node.position + next.node.offset).distance_to(before.at)
+		var same: bool = next.node == before.node and next.node.visible and next.node.texture == before.tex and next.node.frame_coords == before.row and next.node.flip_h == before.flip
+		poses.play(0.6)
+		var turned: bool = next.kind == "sick" and next.anim == "rise" and next.node.texture != before.tex
+		if jump_px >= 1.0 or not same or not turned or turn_n == 0:
+			say(jump_px < 1.0 and same and turned and not view._cast.actors.has("body_0"), "rises: look %d moved %.2f px, same picture %s, one of them afterwards %s" % [turn_n, jump_px, same, turned])
+
+
+func alarms() -> void:
+	poses.alarm()
+	var w := poses.w
+	var id: String = w.flags.alarms.keys()[0]
+	var q: StageSet.Car = view._set.cars[id]
+	var lit := 0
+	var apart := 0
+	var flashes := 0
+	var was := false
+	for i in 120:
+		poses.play(1.0 / 60.0)
+		var lamp := false
+		for k in StageLight.BLINKERS:
+			var l: StageLight.Lamp = view._light._lamps.get("horn%d" % k)
+			lamp = lamp or horn_lit(l, q.at)
+		var sprite: bool = q.node.region_rect == view._art.bit(q.lit).rect
+		apart += 1 if lamp != sprite else 0
+		lit += 1 if sprite else 0
+		flashes += 1 if sprite and not was else 0
+		was = sprite
+	say(apart == 0 and lit > 40 and lit < 80 and flashes in [2, 3], "alarms: %d of 120 frames lit, %d flashes in 2 s, lamp and sprite apart in %d" % [lit, flashes, apart])
+	w.flags.alarms.erase(id)
+	poses.play(1.0 / 60.0)
+	var on := 0
+	for k in StageLight.BLINKERS:
+		on += 1 if horn_lit(view._light._lamps.get("horn%d" % k), q.at) else 0
+	say(on == 0 and q.node.region_rect == view._art.bit(q.plain).rect, "alarms: dark one frame after it has stopped")
+
+
+func burnt() -> void:
+	## Everything that burned is still black after saving and loading, the wreck still in the wall.
+	poses.burnt()
+	var w := poses.w
+	Outbreak.crash(w)
+	var again := World.from_dict(w.to_dict())
+	poses.bind(again)
+	poses.play(0.2)
+	var wrong := []
+	for id: String in view._set.stands:
+		var q: StageSet.Stand = view._set.stands[id]
+		var black: bool = q.node.region_rect == view._art.bit("stall_burnt").rect or q.node.region_rect == view._art.bit("tent_burnt").rect
+		if black != again.is_set("burnt_" + id) or q.scorch.visible != black:
+			wrong.append(id)
+	say(wrong.is_empty() and view._set.stands.size() > 40, "burnt: %d stalls and tents as the save says %s" % [view._set.stands.size(), wrong])
+	say(view._set._wreck.size() == 4 and view._set._wreck[0].visible, "burnt: the car stands in the wall")
+	poses.bind(world("day"))
+	poses.play(0.1)
+	var black := 0
+	for q: StageSet.Stand in view._set.stands.values():
+		black += 1 if q.burnt else 0
+	say(black == 0 and not view._set._wreck[0].visible, "burnt: nothing of it in another game")
+
+
+func pools() -> void:
+	## Two hundred fires, bursts of powder and crashes leave no node behind.
+	poses.spray()
+	var w := poses.w
+	poses.play(0.5)
+	var n := drawn()
+	var at := w.player.pos
+	for i in 200:
+		for k: String in ["fire_start", "fire_out", "sick_blind", "crash", "spray_empty"]:
+			view.consume([{"e": k, "pos": at + Vector2(i % 40 - 20, 0), "by": "you", "n": 1, "id": "x"}] as Array[Dictionary], w)
+		view.frame(w, 1.0, Tune.DT)
+	poses.play(8.0)
+	var on := 0
+	for p in view._blaze._puffs + view._blaze._smokes:
+		on += 1 if p.on else 0
+	say(drawn() <= n + 12 and on < 40, "pools: %d nodes before 200 bursts, %d after, %d clouds still in the air" % [n, drawn(), on])
+
+
+func bystanders() -> void:
+	## Every look and kind has its own sheet and every state is drawn with something.
+	var lost := []
+	for i in 18:
+		if not ResourceLoader.exists("res://assets/art/crowd_c%d.png" % i):
+			lost.append("crowd_c%d" % i)
+		if not i in [10, 11] and not ResourceLoader.exists("res://assets/art/sick_c%d.png" % i):
+			lost.append("sick_c%d" % i)
+	say(lost.is_empty(), "bystanders: sheets missing %s" % [lost])
+	poses._alone(Vector2(640, 620), false)
+	var w := poses.w
+	w.crowd.clear()
+	var shown := {}
+	for look_n in 18:
+		var q: Passer = poses.body(look_n, look_n, w.player.pos + Vector2(20, 0))
+		w.crowd = [q] as Array[Passer]
+		for m: String in ["idle", "stand", "gape", "flee", "trip", "hide", "hit", "down"]:
+			q.mode = m
+			q.t = 0.3
+			view.frame(w, 1.0, Tune.DT)
+			var a: StageCast.Actor = view._cast.actors.get(q.id)
+			shown[m] = a.anim if a != null else "nothing"
+	say(shown.trip == "fall" and shown.hide == "cower" and shown.down == "down" and not "nothing" in shown.values(), "bystanders: %s" % [shown])
+	w.crowd.clear()
+	var s := w.sick[0]
+	s.delay = 0.0
+	poses.place(s, w.player.pos + Vector2(30, 0), Vector2.LEFT)
+	var how := {}
+	for kind: String in ["", "runner", "wailer", "breaker"]:
+		s.kind = kind
+		for m: String in ["idle", "chase", "wail", "pant", "ablaze", "dazed", "bang", "lunge", "down"]:
+			s.mode = m
+			s.burn = 2.0 if m == "ablaze" else 0.0
+			s.blind = 2.0 if m == "dazed" else 0.0
+			s.t = 0.3
+			view.frame(w, 1.0, Tune.DT)
+			how[m] = view._cast.actors[s.id].anim
+		var tex: Texture2D = view._cast.actors[s.id].node.texture
+		if kind != "" and not kind in tex.resource_path:
+			say(false, "bystanders: %s is drawn with %s" % [kind, tex.resource_path])
+	say(how.wail == "wail" and how.pant == "pant", "bystanders: infected %s" % [how])
+
+
+func panic() -> void:
+	## Frame times while everybody runs, stalls burn and cars howl.
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	for where: Array in [["courtyard", Vector2(560, 640)], ["avenue", Vector2(620, 1450)]]:
+		poses.stampede(where[1], 3.0)
+		var w := poses.w
+		for id: String in view._set.stands:
+			if view._light.picture.has_point(view._set.stands[id].at) and w.fires.size() < 6:
+				poses.blaze(id, 0.8)
+		for q: Dictionary in w.campus.data.cars.slice(0, 6):
+			Cars.set_off(w, q)
+		var rid := get_viewport().get_viewport_rid()
+		var world_rid := view._world.get_viewport_rid()
+		RenderingServer.viewport_set_measure_render_time(world_rid, true)
+		RenderingServer.viewport_set_measure_render_time(rid, true)
+		var o := Orders.new()
+		var mine: Array[float] = []
+		var sim: Array[float] = []
+		var gpu: Array[float] = []
+		var whole: Array[float] = []
+		var acc := 0.0
+		var last := Time.get_ticks_usec()
+		var most := 0
+		while whole.size() < 700:
+			await get_tree().process_frame
+			var now := Time.get_ticks_usec()
+			var dt := (now - last) / 1e6
+			last = now
+			if mine.size() > 60:
+				whole.append(dt * 1000.0)
+				gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(world_rid) + RenderingServer.viewport_get_measured_render_time_gpu(rid))
+			acc += minf(dt, 0.05)
+			var t0 := Time.get_ticks_usec()
+			while acc >= Tune.DT:
+				acc -= Tune.DT
+				w.player.iframe = 1.0
+				w.player.hp = Tune.HP_MAX
+				w.tick(o)
+			sim.append((Time.get_ticks_usec() - t0) / 1000.0)
+			var ev := w.events.duplicate()
+			w.events.clear()
+			var t := Time.get_ticks_usec()
+			view.consume(ev, w)
+			view.frame(w, acc / Tune.DT, dt)
+			mine.append((Time.get_ticks_usec() - t) / 1000.0)
+			if mine.size() % 50 == 0:
+				var seen := 0
+				for a: StageCast.Actor in view._cast.actors.values():
+					seen += 1 if a.node.visible else 0
+				most = maxi(most, seen)
+		var v := stats(mine.slice(60))
+		var g := stats(gpu)
+		print("panic at %s, %s: %d people in the world, up to %d drawn, %d fires, %d alarms" % [get_window().size, where[0], w.crowd.size(), most, w.fires.size(), w.flags.get("alarms", {}).size()])
+		print("     consume+frame  avg %.2f ms  p99 %.2f ms  worst %.2f ms" % v)
+		print("     simulation     avg %.2f ms  p99 %.2f ms  worst %.2f ms" % stats(sim))
+		print("     gpu            avg %.2f ms  p99 %.2f ms  worst %.2f ms" % g)
+		var all := stats(whole)
+		print("     whole frame    avg %.2f ms  p99 %.2f ms  worst %.2f ms" % all)
+		say(v[1] < 8.3 and all[0] < 16.7, "panic %s: the view takes at most half a frame (p99 %.2f ms), a whole frame is under 16.7 ms on average%s" % [where[0], v[1], "" if all[1] < 16.7 else "; but p99 of the whole frame is %.1f ms" % all[1]])
+
+
+func horn_lit(l: StageLight.Lamp, at: Vector2) -> bool:
+	return l != null and l.quads[0].visible and l.at.distance_to(at) < 12.0
+
+
+func _has(k: String) -> bool:
+	## An extinguisher looks the same in the hand as on the floor.
+	return Art.extras.has("thing_" + k) or Art.place.has("thing_" + k) or Art.props.has("thing_" + k)

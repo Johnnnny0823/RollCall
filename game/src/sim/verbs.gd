@@ -27,6 +27,14 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 		"stash":
 			if Items.stow(w) == 0:
 				w.cue("stash_no", w.anchor("stash"))
+		"ext":
+			Spray.open(w, String(f.arg))
+		"baby_take":
+			Act.start_work(w, "baby_take", 0.9)
+		"baby_lay":
+			Baby.lay_down(w)
+		"baby_soothe":
+			Act.start_work(w, "baby_soothe", 1.8)
 		"stairs":
 			w.climb()
 		"look_out":
@@ -195,6 +203,10 @@ static func _plug(w: World, b: Thing, where: String) -> void:
 static func finish(w: World, kind: String, on: String) -> void:
 	var p := w.player
 	match kind:
+		"baby_take":
+			Baby.take(w)
+		"baby_soothe":
+			Baby.soothe(w)
 		"unlatch":
 			var d: Door = w.doors[on]
 			d.latched = false

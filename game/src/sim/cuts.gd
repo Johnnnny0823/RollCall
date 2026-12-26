@@ -11,6 +11,7 @@ extends RefCounted
 ##   sick TAG PLACE         sgo TAG PLACE SPEED   sat TAG S          sanim TAG NAME
 ##   knock DOOR person|sick swing DOOR 0|1        break DOOR         latch DOOR 0|1
 ##   bite TAG WHO           take WHO TAG (the person becomes that infected)    free TAG
+##   pack S (the picture runs along with the front of the pack for S seconds)
 ##   scream WHO how         cue NAME              flag KEY 0|1       leave WHO
 
 const SCENES := {
@@ -44,6 +45,12 @@ const SCENES := {
 		wait 1.5
 		cue gate_down
 		wait 0.9
+	""",
+	"pack": """
+		cam cut_gate cut
+		caption pack
+		wait 3.4
+		pack 2.6
 	""",
 	"t102": """
 		put stu_a stu_a t102_a
@@ -352,6 +359,22 @@ static func _do(w: World, c: Dictionary, a: PackedStringArray) -> bool:
 			w.cue("cut_move", at, {"id": c.id, "how": a[2]})
 		"caption":
 			w.cue("caption", w.eye(), {"key": a[1]})
+		"pack":
+			if not c.has("run"):
+				c.run = float(c.t)
+			var front := Vector2.ZERO
+			var n := 0
+			for s in w.sick:
+				if s.group == "wave" and s.delay <= 0.0 and s.mode == "enter":
+					front += s.pos
+					n += 1
+			if n > 0:
+				front /= n
+				c.cam = [front.x, front.y]
+				if not c.has("pan"):
+					c.pan = true
+					w.cue("cut_move", front, {"id": c.id, "how": "pan"})
+			return n == 0 or float(c.t) - float(c.run) > a[1].to_float()
 		"wait":
 			c.wait = a[1].to_float()
 		"talk":

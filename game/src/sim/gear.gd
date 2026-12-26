@@ -153,6 +153,7 @@ static func drive(w: World, b: Body, th: Thing, want: Vector2, top: float) -> vo
 	if lost > 0.5 and absf(b._push_v) > 34.0:
 		w.cue("bump", th.pos + h * 12.0)
 		w.noise(th.pos, 5.0, "bump", b.id)
+		Cars.bump(w, th.pos + h * 14.0, 9.0)
 		b._push_v *= 0.2
 	elif lost > 0.12:
 		b._push_v *= 0.9
@@ -431,6 +432,8 @@ static func step(w: World) -> void:
 				th._fly_t = -1.0
 				w.cue("can_land", th.pos, {"g": w.campus.ground(th.pos)})
 				w.noise(th.pos, Tune.L_CAN, "can", "player")
+				if Cars.bump(w, th.pos, 14.0):
+					th.pos = w.campus.open_near(th.pos + Vector2(0, 14))
 				th._ring = 8.0 if th.kind == "ring" else 0.0
 		elif th._ring > 0.0:       # the alarm clock on the can goes on and on
 			var was := th._ring
@@ -506,7 +509,7 @@ static func _door(w: World, d: Door, dt: float) -> void:
 			if Campus.circle_rect(b.pos, b.r, q) != Vector2.ZERO:
 				if d.slide <= 0.62:
 					d.open = true
-					w.cue("door_blocked", d._mid, {"id": d.id})
+					w.cue("door_blocked", d._mid, {"id": d.id, "by": b.id})
 					var p := w.player
 					if p._shut_t > 0.0 and p._came == d.id and b is Mate:       # it is pulled to again once they are out of the way
 						p._behind = d.id
@@ -525,7 +528,7 @@ static func _door(w: World, d: Door, dt: float) -> void:
 				hit = Campus.circle_rect(th.pos, 8.0, d._rect) != Vector2.ZERO
 			if hit:
 				d.open = true
-				w.cue("door_blocked", d._mid, {"id": d.id})
+				w.cue("door_blocked", d._mid, {"id": d.id, "by": th.id})
 				return
 	var was := d.blocks()
 	d.slide = move_toward(d.slide, goal, dt / (0.75 if d._slow else 0.3))

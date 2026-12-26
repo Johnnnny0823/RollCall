@@ -116,8 +116,20 @@ const T := {
 	"stu_again": [
 		["stu_a", "calm", "簾子幫我拉好。明天你還會來嗎？"],
 	],
+	"suit_door": [
+		["suit", "tense", "有人嗎？我看到燈了。拜託，外面只有我一個。"],
+		["suit", "calm", "我姓許。校慶那天來看表演的。我不會吵，我坐角落就好。"],
+	],
+	"suit_known": [
+		["suit", "tense", "有人嗎？拜託開門，外面只有我一個。"],
+		["player", "tense", "嬰兒車是你推出去的。"],
+		["suit", "tense", "……那不是我的小孩。他媽媽已經……我抱不動，我也跑不快。"],
+		["suit", "tense", "你如果是我，你會怎麼做？"],
+	],
 }
 const ASK := {
+	"suit_door": [["開門讓他進來。", "suit:open"], ["不開。", "suit:no"]],
+	"suit_known": [["開門讓他進來。", "suit:open"], ["不開。", "suit:no"]],
 	"zhe_first": [["把燈關掉。他們會跟著光走。", "zhe:dark"], ["燈開著吧。有光，他們就不會只往教室來。", "zhe:light"], ["我晚點再回來。", "zhe:later"]],
 	"zhe_ask": [["把燈關掉。他們會跟著光走。", "zhe:dark"], ["燈開著吧。有光，他們就不會只往教室來。", "zhe:light"], ["我再想一下。", "zhe:later"]],
 	"stu_found": [["這個麵包給妳。", "stu:bread"], ["我先去找吃的。", "stu:later"]],

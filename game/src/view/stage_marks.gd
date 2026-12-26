@@ -6,7 +6,7 @@ extends RefCounted
 
 const MOST := 90                  ## the oldest go first
 const NEAR := 11.0                ## the same kind closer than this is the same mark
-const LOOKS := {"blood": ["blood_a", "blood_b", "blood_c"], "drag": ["drag_mark"], "papers": ["papers_a", "papers_b"], "glass": ["glass_bits"], "bag": ["bag_lost"], "shoe": ["shoe_lost"], "phone": ["phone_lost"], "hand": ["hand_print"]}
+const LOOKS := {"blood": ["blood_a", "blood_b", "blood_c"], "drag": ["drag_mark"], "papers": ["papers_a", "papers_b"], "glass": ["shards_a", "shards_b"], "bag": ["bag_lost", "lost_cane", "lost_sash"], "shoe": ["shoe_lost", "lost_hat"], "powder": ["powder_a", "powder_b"], "phone": ["phone_lost"], "hand": ["hand_print"]}
 const STAINS := ["blood", "drag"]
 
 var _art: StageArt
@@ -44,6 +44,14 @@ func event(e: Dictionary, _w: World) -> void:
 		_:
 			return
 	if _own.size() > MOST:
+		_own.pop_front()
+	_known = -1
+
+
+func leave(kind: String, at: Vector2) -> void:
+	## Something only the picture cares about.
+	_own.append([kind, at])
+	if _own.size() > MOST / 2:
 		_own.pop_front()
 	_known = -1
 

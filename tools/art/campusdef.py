@@ -233,7 +233,7 @@ door("t302", "302 教室門", "h", 80, 142, 2)
 door("terrace", "頂樓門", "v", 103, 145, 3, latch="lock", kind="metal", hp=140)
 for _x in (65, 74, 83, 92):
     window("h", _x, 149, 7)
-look("terrace_e", 118.6, 141, 100, 90, "看向椰林大道")
+look("terrace_e", 118.6, 141, 100, 90, "看向向陽大道")
 look("terrace_s", 111, 148, 60, 90, "看向正門")
 look("teach2_look", 26, 148, 34, 88, "往窗外看")
 look("teach2_look2", 46, 148, 54, 88, "往窗外看")
@@ -370,13 +370,13 @@ zone("stadium", "大操場", 147, 3, 58, 42)
 # --------------------------------------------------------------------------
 fill(142, 104, 8, 12, LOW, "q", 0)
 fill(141, 106, 10, 8, LOW, "q", 0)
-zone("pond", "映月池", 139, 98, 13, 23)
+zone("pond", "鴨母池", 139, 98, 13, 23)
 fill(205, 0, 7, GROUND + 4, VOID, "x")
 fill(0, 126, W, 5, VOID, "x")
 door("main_gate", "正門", "v", 6, 88, 3, latch="chain", kind="gate", hp=260)
 
 for _z in (("teach_yard", "教學大樓前", 7, 56, 66, 27), ("union_yard", "活動中心前", 73, 56, 60, 27), ("north_road", "環校北路", 7, 47, 198, 9),
-           ("avenue", "椰林大道", 7, 83, 137, 14), ("lib_square", "圖書館前廣場", 134, 56, 71, 48), ("sport_yard", "體育中心前", 94, 0, 53, 50),
+           ("avenue", "向陽大道", 7, 83, 137, 14), ("lib_square", "圖書館前廣場", 134, 56, 71, 48), ("sport_yard", "體育中心前", 94, 0, 53, 50),
            ("biz_yard", "商學院外", 7, 97, 66, 25), ("ee_yard", "電學大樓外", 73, 97, 66, 25), ("south_road", "環校南路", 7, 104, 198, 23),
            ("city_w", "校外", 0, 79, 7, 22), ("city_e", "東校門外的街", 82, 0, 10, 28)):
     zone(*_z)
@@ -436,6 +436,12 @@ anchor("gate_in", 80.1, 19.5)
 anchor("bell", 60.6, 14.0)                  # the fire bell somebody hits
 anchor("gate_girl", 83.4, 19.5)
 anchor("cut_gate", 78.5, 20.0)
+anchor("crash", 83.9, 13.6)                 # 0.4: foot of the car that ran into the wall of the east street
+anchor("pram", 25.4, 40.4)                  # the pram, in the open, near the south gate
+anchor("suit_hide", 20.6, 43.4)             # and the man who let go of it
+anchor("suit_door", 10.5, 17.2)             # where he stands on the second night
+anchor("suit_seat", 3.6, 8.8)
+anchor("baby_bed", 14.6, 12.2)
 anchor("cut_t102", 31.5, 69.0)              # the room where they thought it was a teacher knocking
 anchor("t102_door_in", 35, 68.6)
 anchor("t102_door_out", 35, 74.4)
@@ -476,7 +482,7 @@ anchor("stash", 18.2, 12.4)                 # the box in the base classroom
 
 PLACES = [dict(id=b["id"], name=b["name"], x=b["x"], y=b["y"], w=b["w"], h=b["h"]) for b in BUILDINGS]
 PLACES += [dict(id="old", name="舊教學區（基地）", x=1, y=0, w=81, h=47), dict(id="stadium", name="大操場", x=147, y=4, w=58, h=40),
-           dict(id="avenue", name="椰林大道", x=7, y=83, w=144, h=14), dict(id="pond", name="映月池", x=139, y=102, w=13, h=16),
+           dict(id="avenue", name="向陽大道", x=7, y=83, w=144, h=14), dict(id="pond", name="鴨母池", x=139, y=102, w=13, h=16),
            dict(id="main_gate", name="正門", x=1, y=84, w=8, h=11)]
 
 # Where infected stand from the second day on. More than any day needs; the game picks from them.
@@ -574,7 +580,7 @@ def problems() -> list[str]:
     def near(x, y, r=1):
         return any(seen[yy][xx] for yy in range(max(0, y - r), min(H, y + r + 1)) for xx in range(max(0, x - r), min(W, x + r + 1)))
     for k, (x, y) in ANCHORS.items():
-        if k not in ("gate_out", "gate_girl") and not k.startswith("cut_") and not near(x // T, y // T):
+        if k not in ("gate_out", "gate_girl", "crash") and not k.startswith("cut_") and not near(x // T, y // T):
             out.append(f"anchor {k} cannot be reached ({x / T:.1f}, {y / T:.1f})")
     for k, s in SPOTS.items():
         if not near(s["x"] // T, s["y"] // T + 1):
@@ -640,5 +646,4 @@ if __name__ == "__main__":
     bad = problems()
     print("\n".join("PROBLEM " + b for b in bad) if bad else "no problems")
     if "--write" in sys.argv:
-        from px import write_json
-        write_json("map.json", export())
+        sys.exit("map.json is written by campuspaint.py: it adds the fair")

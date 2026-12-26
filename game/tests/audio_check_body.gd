@@ -49,14 +49,15 @@ func _all() -> void:
 		args.remove_at(i + 1)
 		args.remove_at(i)
 	var more: RefCounted = (load("res://tests/audio_check_story.gd") as GDScript).new(self)
-	for n: String in ["events", "follow", "scenes", "menus", "assets", "story", "places", "box"]:
+	var fair: RefCounted = (load("res://tests/audio_check_fair.gd") as GDScript).new(self)
+	for n: String in ["events", "follow", "scenes", "menus", "assets", "story", "places", "box", "fair", "crowd"]:
 		if _real and n != "follow":
 			continue           # the others rebuild the buses, and with them the silence
 		if args.is_empty() or n in args:
 			if has_method(n):
 				await call(n)
 			else:
-				await more.call(n)
+				await (more if more.has_method(n) else fair).call(n)
 	if _real:
 		print("loudest sample let out: %.6f of 1" % _loudest)
 	var gone := AudioBank.shared().missing.keys()
@@ -200,7 +201,7 @@ func cases() -> Dictionary:
 		"door_blocked": [{"id": "base_e"}], "locked": [{}], "knock": [{}], "unlatch": [{"id": "clinic_s"}], "unlock": [{"id": "coop_n"}],
 		"bang": [{"id": "base_e", "angry": true, "hp": 0.5, "kind": "slide"}], "door_crack": [{"id": "base_e", "left": 0.5}, {"id": "base_e", "left": 0.2}], "door_broken": [{"id": "base_e", "kind": "slide"}, {"id": "gate", "kind": "gate"}], "table_moved": [{"id": "table_1"}],
 		"work": _works(), "work_stop": [{"kind": "eat"}],
-		"take": _kinds(things()), "put": _kinds(things()), "load": [{"kind": "battery"}, {"kind": "crate"}], "full": [{"why": "bag"}, {"why": "crate"}], "nothing": [{}], "pick_next": [{}], "brace": [{}],
+		"take": _kinds(things()), "put": _kinds(things()), "load": [{"kind": "battery"}, {"kind": "crate"}], "full": [{"why": "bag"}, {"why": "crate"}, {"why": "baby"}], "nothing": [{}], "pick_next": [{}], "brace": [{}],
 		"call": [{"home": false, "n": 1}, {"home": true, "n": 0}], "obey": [{"who": "cen", "what": "follow"}, {"who": "you", "what": "wait"}, {"who": "man", "what": "follow"}],
 		"arrive": [{"n": 1}], "turned": [{"n": 1, "to": Vector2.ZERO}], "spotted": [{"n": 1, "who": "player"}], "windup": [{"n": 1}], "lunge": [{"n": 1}], "tired": [{"n": 1}],
 		"mate_hurt": [{"who": "cen"}, {"who": "you"}, {"who": "man"}], "hidden": [{"who": "cen"}], "arrived": [{"who": "cen"}], "on_cart": [{"who": "man"}], "off_cart": [{"who": "man"}], "stumble": [{"who": "man"}],
@@ -221,6 +222,13 @@ func cases() -> Dictionary:
 		"lock_start": [{"id": "x"}], "lock_set": [{"id": "x", "n": 1}, {"id": "x", "n": 3}], "lock_miss": [{"id": "x", "broke": false, "left": 2}, {"id": "x", "broke": true, "left": 1}], "lock_open": [{"id": "x"}], "lock_stop": [{"id": "x"}],
 		"stash": [{"n": 2}], "stash_no": [{}], "plan_done": [{"id": "lab"}],
 		"day_start": [{"day": 2}], "dusk": [{}], "nightfall": [{"day": 2}], "wave": [{"n": 1, "of": 2}], "wave_over": [{"n": 1}],
+		# contract 9.4 and 9.6
+		"crash": [{}], "car_alarm": [{"id": "car_0", "on": true}, {"id": "car_0", "on": false}], "car_dead": [{"id": "car_0"}], "car_hit": [{}], "trip": [{"who": "f1"}],
+		"fire_start": [{"id": "x"}], "fire_spread": [{"id": "x"}], "fire_out": [{"id": "x", "by": ""}, {"id": "x", "by": "ext"}, {"id": "x", "by": "rain"}], "sick_fire": [{"n": 1}],
+		"burn": [{"who": "player"}, {"who": "cen"}, {"who": "you"}, {"who": "man"}], "ext_take": [{"id": "x"}], "spray_on": [{}], "spray_off": [{}], "spray_empty": [{}], "sick_blind": [{"n": 1}],
+		"wail": [{"n": 1}], "sprint": [{"n": 1}], "pant": [{"n": 1}], "slam": [{"id": "base_e", "n": 1}, {"id": "clinic_s", "n": 1}],
+		"baby_cry": [{}], "baby_hush": [{}], "baby_wakes": [{}], "baby_take": [{}], "baby_home": [{}], "baby_gone": [{}], "cover": [{"who": "f1"}],
+		"fair_pa": ["calm_0", "calm_1", "calm_2", "calm_3", "calm_4", "calm_5", "calm_6", "wrong_0", "wrong_1"].map(func(k: String) -> Dictionary: return {"key": k}),
 		"panel": [{"name": "duty"}], "save": [{"slot": "crisis"}], "loaded": [{"slot": "quick", "why": ""}], "visitor_left": [{}],
 	}
 
@@ -247,7 +255,7 @@ func _heards() -> Array:
 	var all := []
 	for q: Array in [["step", "cen"], ["cart", "you"], ["shove", "cen"], ["put", "cen"], ["voice", "cen"], ["door", "you"], ["bang", "sick"], ["scratch", "sick"],
 			["crash", "base_e"], ["bump", "you"], ["song", "speaker"], ["horn", "horn"], ["knock", "you"], ["cook", "base"], ["growl", "sick"], ["fall", "sick"], ["crash", "gate"], ["hit", "player"], ["ring", "player"],
-			["crash", "main_gate"], ["lock", "player"], ["step", "player"], ["run", "player"], ["roll", "player"], ["table", "player"], ["can", "player"]]:
+			["alarm", "car"], ["spray", "player"], ["wail", "sick"], ["baby", "baby"], ["phone", "phone"], ["crash", "main_gate"], ["lock", "player"], ["step", "player"], ["run", "player"], ["roll", "player"], ["table", "player"], ["can", "player"]]:
 		all.append({"kind": q[0], "src": q[1], "loud": 10.0, "level": 6.0})
 	return all
 
@@ -310,6 +318,10 @@ func _pairs() -> Dictionary:
 			if sheet[id].kind == kind:
 				pairs["a %s of the big campus" % kind] = [0.0, [{"e": "rummage", "pos": Vector2(sheet[id].x, sheet[id].y)}], kind]
 				break
+	pairs["the extinguisher lands"] = [0.0, [{"e": "swing_hit", "dir": Vector2.RIGHT, "kind": "ext", "n": 1, "weak": false}], "club_ext"]
+	pairs["the big one at an iron door"] = [0.0, [{"e": "slam", "id": "clinic_s", "n": 1}], "slam_metal"]
+	pairs["the big one at a wooden door"] = [0.0, [{"e": "slam", "id": "base_e", "n": 1}], "slam"]
+	pairs["the loudspeaker of the panic"] = [0.0, [{"e": "fair_pa", "key": "wrong_1"}], "pa_squeal"]
 	pairs["another door"] = [0.0, [{"e": "door_broken", "id": "base_e", "kind": "slide"}, {"e": "heard", "kind": "crash", "loud": 15.0, "level": 4.0, "src": "base_e"}], "break_down"]
 	pairs["padding takes a bite"] = [0.0, [{"e": "hurt", "hp": 3, "dir": Vector2.RIGHT, "soaked": true}], "wear"]
 	pairs["one of ours"] = [0.0, [{"e": "mate_down", "who": "you"}], "mate_down"]
@@ -358,7 +370,7 @@ func events() -> void:
 				world.flags[k] = more._flags[k]
 			var batch: Array[Dictionary] = [e]
 			audio.consume(batch, world)
-			_ahead(world, 170 if kind in ["say", "announce"] else 45)
+			_ahead(world, 170 if kind in ["say", "announce", "baby_gone"] else 45)
 			var after := _sounding()
 			for k: String in more.get("_flags", {}):
 				world.flags.erase(k)
@@ -495,7 +507,7 @@ func _elsewhere(kind: String, more: Dictionary) -> bool:
 	## Handled, but by something this quick pass cannot see: a wave of the player's own sound,
 	## a loop that follows the thing, or a cue that waits for its wave.
 	if kind == "heard":
-		return more.src in ["player", "gate", "main_gate"] or more.kind in ["song", "horn", "cook", "cart"]
+		return more.src in ["player", "gate", "main_gate"] or more.kind in ["song", "horn", "cook", "cart", "alarm", "wail", "baby", "phone"]
 	if kind == "noise":
 		return more.kind == "step"
 	match kind:
@@ -509,7 +521,7 @@ func _elsewhere(kind: String, more: Dictionary) -> bool:
 			return more.id == "coop_s"         # the shutter's own sound ends in the thump
 		"release":
 			return more.wedge != ""
-	return kind in ["cut_end", "door", "bang", "bump", "spotted", "wheel", "dawn", "roll_end", "work_stop"]
+	return kind in ["car_alarm", "cut_end", "door", "bang", "bump", "spotted", "wheel", "dawn", "roll_end", "work_stop"]
 
 
 func _sounding() -> String:
@@ -520,7 +532,7 @@ func _sounding() -> String:
 			on.append(n.stream.resource_path.get_file())
 	if audio.places.guitar.p.playing:
 		on.append("guitar")
-	for id: String in ["horn", "bell", "lab", "jam", "horde"]:
+	for id: String in ["horn", "bell", "lab", "jam", "horde"]:           # the band plays all afternoon, whatever happens
 		if (audio.places.get(id) as AudioSpot).p.playing:
 			on.append(id)
 	on.sort()
@@ -680,19 +692,24 @@ func scenes() -> void:
 	var rung := [99.0, 0.0]            # first and last moment at which the bell was on
 	var fell := [0.0]
 	var most := [0.0]
-	await run(16.0, null, func(t: float) -> void:
+	var hush := [99.0]                 # when the last of the many is out of hearing
+	await run(Outbreak.DARK + 11.0, null, func(t: float) -> void:
 		if audio.places.bell.p.playing:
 			rung[0] = minf(rung[0], t)
 			rung[1] = t
 		if w.phase == "night" and fell[0] == 0.0:
 			fell[0] = t
-		most[0] = maxf(most[0], audio.places.beds.panic.now))
+		most[0] = maxf(most[0], audio.places.beds.panic.now)
+		if fell[0] > 0.0 and _many() > 0.03:
+			hush[0] = t)
 	report("panic", -50.0)
 	say(absf(rung[0] - Outbreak.BELL) < 0.3 and absf(fell[0] - Outbreak.DARK) < 0.3 and rung[1] > fell[0] and rung[1] < fell[0] + 1.2,
 		"the bell rings from %.1f s to %.1f s, the lights go at %.1f s; people in panic up to %.2f" % [rung[0], rung[1], fell[0], most[0]])
 	var before := rms(_tape, int((fell[0] - 4.0) * SR), int((fell[0] - 0.5) * SR))
 	var after := rms(_tape, int((fell[0] + 2.6) * SR), int((fell[0] + 4.0) * SR))
 	say(after < before - 5.0, "after the blackout the mix falls from %.1f to %.1f dB" % [before, after])
+	var last := rms(_tape, _tape.size() - int(1.5 * SR))
+	say(hush[0] - fell[0] < 9.0 and _many() < 0.03, "the many are out of hearing %.1f s after the lights; at the end the mix is at %.1f dB, with %d fires and %d alarms left" % [hush[0] - fell[0], last, w.fires.size(), (w.flags.get("alarms", {}) as Dictionary).size()])
 	# night near a crowd at the clinic, then the storm
 	bind(Scenes.night(3, "b", false, 25.0))
 	w.player.pos = w.anchor("man_stall")
@@ -722,6 +739,13 @@ func scenes() -> void:
 	for home: Array in [["cen", "you", "man"], ["man"]]:
 		await _morning(home)
 	say(audio.unknown.is_empty(), "no unmapped event in %d kinds that came up %s" % [audio.counts.size(), audio.unknown if audio.unknown else ""])
+
+
+func _many() -> float:
+	var v := 0.0
+	for id: String in ["crowd", "uneasy", "panic", "fair", "stampede"]:
+		v += audio.places.beds[id].now
+	return v
 
 
 func _morning(home: Array) -> void:

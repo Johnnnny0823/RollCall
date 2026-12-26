@@ -8,13 +8,14 @@ const BAG := 6               ## slots of the shoulder bag everybody has
 const PACK := 6              ## and what a hiking pack adds
 const MATS := ["cloth", "tape", "wood", "scrap", "plate", "pick"]
 const PINS := 3             ## most pins a lock can have
-const WEAR := {"mop": "weapon", "bat": "weapon", "spike": "weapon", "spear": "weapon", "sleeve": "body", "pad": "body", "pack": "back"}
+const WEAR := {"mop": "weapon", "bat": "weapon", "spike": "weapon", "spear": "weapon", "ext": "weapon", "sleeve": "body", "pad": "body", "pack": "back"}
 ## dmg out of Tune.SICK_HP, reach and arc of the swing, seconds, breath, push, noise, hits it lasts
 const WEAPON := {
 	"mop": {"dmg": 2.0, "reach": 31.0, "arc": 0.15, "time": 0.50, "land": 0.18, "cost": 13.0, "knock": 0.62, "loud": 5.0, "hp": 18.0},
 	"bat": {"dmg": 3.4, "reach": 27.0, "arc": 0.25, "time": 0.52, "land": 0.18, "cost": 16.0, "knock": 0.80, "loud": 7.0, "hp": 30.0},
 	"spike": {"dmg": 5.0, "reach": 27.0, "arc": 0.25, "time": 0.56, "land": 0.20, "cost": 17.0, "knock": 0.55, "loud": 6.0, "hp": 24.0},
 	"spear": {"dmg": 4.0, "reach": 38.0, "arc": 0.70, "time": 0.46, "land": 0.14, "cost": 13.0, "knock": 0.45, "loud": 3.5, "hp": 22.0},
+	"ext": {"dmg": 3.0, "reach": 25.0, "arc": 0.25, "time": 0.66, "land": 0.26, "cost": 21.0, "knock": 1.05, "loud": 10.0, "hp": 12.0},      ## once it is empty
 }
 const ARMOUR := {"sleeve": 1.0, "pad": 2.0}      ## bites it takes instead of you
 const FOOD := {"bread": Tune.BREAD}

@@ -661,7 +661,7 @@ func test_mutter() -> void:
 	for i in near.size():
 		w.events.append({"e": "mutter", "who": near[i].id, "key": "scream0" if i % 3 == 2 else "wail1", "tone": tones[i % 3], "pos": near[i].pos})
 	await wait(0.25)
-	check(hud.mutter.bits.size() <= 5 and hud.mutter.bits.size() > 0, "at most five at once (%d)" % hud.mutter.bits.size())
+	check(hud.mutter.bits.size() <= 6 and hud.mutter.bits.size() > 0, "at most six at once (%d)" % hud.mutter.bits.size())
 	var seen := {}
 	for i in hud.mutter.bits.size():
 		seen[hud.mutter.bits[i].tone] = true
@@ -677,6 +677,270 @@ func test_mutter() -> void:
 	w.events.append({"e": "mutter", "who": "nobody", "key": "wail0", "tone": "wail", "pos": Vector2.ZERO})
 	await wait(0.1)
 	check(hud.mutter.bits.all(func(b: UiBit) -> bool: return b.who != "nobody"), "nobody mutters without a body")
+
+
+func test_mutter_crowd() -> void:
+	## A square full of people who all have something to say: screams first, then the nearest.
+	await use(Scenes.day(3, "a", 1.0))
+	view.look(w, w.player.pos)
+	var list: Array[Passer] = []
+	for q in w.crowd:
+		if list.size() < 40:
+			list.append(q)
+	check(list.size() == 40, "forty people (%d)" % list.size())
+	for i in 40:                 # the farthest speak first and would fill every place
+		list[i].pos = w.player.pos + Vector2.from_angle(i * 1.7) * (240.0 - i * 5.0)
+		hud.mutter.hear(w, list[i].id, "scream0" if i in [3, 4] else "chat4", "scream" if i in [3, 4] else "mutter", list[i].pos)
+	var who := hud.mutter.bits.map(func(b: UiBit) -> String: return b.who)
+	check(who.size() == 6, "six at most (%d)" % who.size())
+	check(list[3].id in who and list[4].id in who, "both screams stay, far as they are")
+	for i in [36, 37, 38, 39]:
+		check(list[i].id in who, "the nearest are heard: %d" % i)
+	hud.mutter.hear(w, list[0].id, "chat4", "mutter", list[0].pos)
+	check(not list[0].id in hud.mutter.bits.map(func(b: UiBit) -> String: return b.who), "somebody far away does not push in")
+	hud.mutter.hear(w, list[0].id, "no_such_line", "scream", list[0].pos)
+	check(hud.mutter.bits.all(func(b: UiBit) -> bool: return b.text != "no_such_line"), "a key is never shown")
+
+
+func _night(seed_number := 3) -> void:
+	await use(Scenes.night(seed_number, "a", false, 3.0))
+	w.sick.clear()
+	hud.hint.learned.clear()
+	for k: String in Words.HINT:
+		hud.hint.learned[k] = true
+	hud.top._card_t = 99.0
+
+
+func _hands() -> Array:
+	return hud.body._hands.items.map(func(q: Dictionary) -> String: return q.icon)
+
+
+func test_ext() -> void:
+	await _night()
+	hud.hint.learned.erase("ext")
+	w.fires.clear()
+	var th := Items.spawn(w, "ext", w.player.pos)
+	th.charge = 1.0
+	Act.take(w, th)
+	await wait(1.6)
+	check(Items.worn(w, "weapon") == th and "item_ext" in _hands(), "the extinguisher is in the hand slot")
+	var q: Dictionary = hud.body._hands.items[0]
+	check(q.gauge and is_equal_approx(q.bar, 1.0), "with a full gauge")
+	check(hud.hint._now == "ext" and hud.hint._parts.any(func(p: Array) -> bool: return p[0] == "k" and p[1] == "strike"), "the first time a hint says which key (%s)" % hud.hint._now)
+	th.charge = 0.4
+	await wait(0.1)
+	check(is_equal_approx(hud.body._hands.items[0].bar, 0.4), "the gauge follows the charge, not the metal")
+	th.charge = 0.0
+	w.events.append({"e": "spray_empty", "pos": w.player.pos})
+	await wait(0.15)
+	check(hud.top._near.text == "空了，還能拿來砸" and hud.top._near.want == 1.0, "empty: it says what it is still good for")
+	q = hud.body._hands.items[0]
+	check(not q.gauge and is_equal_approx(q.bar, th.hp / Items.full("ext")), "and shows how long the metal lasts")
+	check(hud.hint.learned.has("ext") and hud.hint._now != "ext", "the hint does not come back")
+	check(Words.act("ext") == "拿滅火器" and Words.act("no_such_prompt") == Words.USE_ANY, "the red box has a prompt, and an unknown one no key")
+
+
+func test_pa() -> void:
+	await use(Scenes.day(3, "a", 1.0))
+	hud.top._card_t = 99.0
+	await wait(0.3)
+	w.events.append({"e": "fair_pa", "key": "calm_1", "pos": w.player.pos})
+	await wait(0.4)
+	check(hud.pa.shown > 0.9 and not hud.pa._loud and hud.pa._box.x < 215 and hud.pa._box.y < 40, "in the afternoon a small slip")
+	check(hud.pa.position.x > UiLook.size.x * UiLook.u * 0.6, "at the side of the picture")
+	check(not hud.blocks_game(), "that nobody has to read")
+	await wait(5.5)
+	check(hud.pa.shown == 0.0, "gone by itself")
+	w.events.append({"e": "fair_pa", "key": "nothing", "pos": w.player.pos})
+	await wait(0.2)
+	check(hud.pa.shown == 0.0, "an unknown key says nothing")
+	hud.talk.hear("cen", "cen_hungry", "near")
+	hud.top.title("siren")
+	w.events.append({"e": "fair_pa", "key": "wrong_0", "pos": w.player.pos})
+	await wait(0.5)
+	check(hud.pa.shown == 0.0, "the wrong one waits for the title to go")
+	await wait(3.0)
+	check(hud.pa.shown > 0.9 and hud.pa._loud, "then it is there, large")
+	var r := Rect2(hud.pa.position, Vector2(hud.pa._box) * UiLook.u)
+	for s in hud.talk.rows:
+		check(not r.intersects(Rect2(s.position, Vector2(s.box) * UiLook.u)), "clear of the subtitles")
+	check(hud.prompt.rect.size == Vector2.ZERO or not r.intersects(hud.prompt.rect), "and of the prompt")
+	check(hud._busy.any(func(o: Rect2) -> bool: return o.encloses(r)), "prompts and bubbles are told where it is")
+	w.events.append({"e": "dialog", "id": "start", "pos": Vector2.ZERO})
+	await wait(0.5)
+	check(hud.panel_name == "talk" and not hud._play.visible, "a conversation has the screen to itself")
+
+
+func test_cradle() -> void:
+	await _night()
+	hud.hint.learned.erase("baby")
+	w.flags.baby = {"state": "held", "hush": 0.9, "t": 0.0, "beat": 0.0, "near": 0.0}
+	w.player.cradle = true
+	await wait(1.0)
+	var c: UiBit = hud.body._cradle
+	check(c.shown > 0.9 and c.mood == "calm", "it sleeps")
+	check(hud.hint._now == "baby", "how to hold it is said once (%s)" % hud.hint._now)
+	check(not "item_can" in _hands(), "nothing to throw while both arms are full")
+	w.flags.baby.hush = 0.45
+	await wait(0.1)
+	check(c.mood == "restless", "it stirs before it cries")
+	w.flags.baby.hush = 0.1
+	await wait(0.1)
+	check(c.mood == "cry", "it cries")
+	for q in Words.CRADLE.values():
+		check(not String(q).contains("0"), "no numbers")
+	w.events.append({"e": "full", "why": "baby", "pos": w.player.pos})
+	await wait(0.1)
+	check(hud.top._near.text == Lines.WHY.baby, "why the hands are full")
+	w.events.append({"e": "heard", "kind": "baby", "pos": w.player.pos, "level": 20.0, "src": "baby"})
+	await wait(0.1)
+	check(hud.ears.marks.is_empty(), "no mark for the child in one's own arms")
+	for k: String in ["baby_take", "baby_lay", "baby_soothe"]:
+		check(Lines.ACT.has(k), "prompt " + k)
+	for k: String in ["baby_take", "baby_soothe"]:
+		check(Words.BUSY.has(k), "what the hands are doing: " + k)
+	await wait(9.0)
+	check(hud.hint.learned.has("baby"), "the hint has been read")
+	w.player.cradle = false
+	w.flags.baby.state = "home"
+	await wait(0.4)
+	check(c.shown == 0.0, "put down, the meter goes")
+	w.events.append({"e": "heard", "kind": "baby", "pos": w.player.pos + Vector2(900, 0), "level": 9.0, "src": "baby"})
+	await wait(0.1)
+	check(hud.ears.marks.any(func(m: UiBit) -> bool: return m.kind == "baby" and m.word == "嬰兒哭聲"), "crying somewhere else is on the edge")
+
+
+func test_firsts() -> void:
+	## What nobody can know: once each, and never with the hints switched off.
+	await _night()
+	for k: String in ["alarm", "blind", "fire"]:
+		hud.hint.learned.erase(k)
+	w.fires.clear()
+	w.events.append({"e": "car_alarm", "id": "x", "on": true, "pos": w.player.pos + Vector2(300, 0)})
+	await wait(1.4)
+	check(hud.hint._now == "alarm", "the car (%s)" % hud.hint._now)
+	await wait(5.6)
+	check(hud.hint.learned.has("alarm") and hud.hint._now == "", "said once")
+	w.events.append({"e": "car_alarm", "id": "x", "on": true, "pos": w.player.pos})
+	await wait(1.4)
+	check(hud.hint._now == "", "and not again")
+	w.events.append({"e": "sick_blind", "n": 1, "pos": w.player.pos})
+	await wait(1.0)
+	check(hud.hint._now == "blind", "the powder (%s)" % hud.hint._now)
+	hud.hint.done("blind")
+	var f := Fire.new()
+	f.id = "t"
+	for i in 16:                 # on a side where nothing stands in between
+		f.pos = w.player.pos + Vector2.from_angle(i * TAU / 16.0) * 80.0
+		if hud.hint._lit(w, f):
+			break
+	f.size = 0.6
+	w.fires.append(f)
+	await wait(1.4)
+	check(hud.hint._now == "fire", "the fire (%s)" % hud.hint._now)
+	var th := Items.spawn(w, "ext", w.player.pos)
+	th.charge = 1.0
+	Act.take(w, th)
+	await wait(1.6)
+	check(hud.hint._now == "fire_hold", "with the bottle in hand it says what to do (%s)" % hud.hint._now)
+	w.events.append({"e": "fire_out", "by": "ext", "id": "t", "pos": f.pos})
+	await wait(0.1)
+	check(hud.hint.learned.has("fire"), "putting one out is proof enough")
+	hud.hint.learned.erase("fire")
+	Settings.data["hints"] = false
+	await wait(2.0)
+	check(hud.hint._now == "", "silent when hints are off")
+	Settings.data.erase("hints")
+	w.fires.clear()
+
+
+func test_fair() -> void:
+	await use(Scenes.dawn(3, ["you", "man"], "a"))
+	w.flags.fair = {"all": 240, "out": 80, "seen_out": 41, "turned": 30, "down": 22}
+	var s := UiFacts.fair(w)
+	check(s.contains("240 人") and s.contains("你看見 41 人離開") and s.contains("不知道"), "what was seen, and that the rest is unknown: " + s)
+	check(not s.contains("80") and not s.contains("30") and not s.contains("22") and not s.contains("死"), "nothing the player did not see")
+	w.flags.fair.seen_out = 0
+	check(not UiFacts.fair(w).contains(" 0 "), "nobody seen is said in words")
+	w.flags.erase("fair")
+	check(UiFacts.fair(w) == "", "an old save has no count")
+	w.flags.fair = {"all": 240, "seen_out": 41}
+	await sheet("recap")
+	check(hud.panel._fair != "", "it is on the sheet")
+	await key(KEY_ESCAPE)
+	await shut("the summary")
+	for k: String in ["suit_met", "suit_in", "suit_no"]:
+		w.flags.erase(k)
+	check(UiFacts.called(w, "suit") == Words.WHO.suit, "a stranger at first")
+	w.flags.suit_in = true
+	check(UiFacts.called(w, "suit") == Lines.NAMES.suit, "he told his name at the door")
+	w.flags.suit_met = true
+	check(UiFacts.called(w, "suit") == Words.WHO.suit, "but not to somebody who saw him")
+	check(UiFacts.line(w, {"key": "suit_left", "n": 0}) != UiFacts.line(w, {"key": "suit_left", "n": 4}), "with or without what he took")
+
+
+func test_keys_known() -> void:
+	## Reads the simulation's own source: whatever it can send has words here.
+	var src := ""
+	for f in DirAccess.get_files_at("res://src/sim"):
+		if f.ends_with(".gd"):
+			src += FileAccess.get_file_as_string("res://src/sim/" + f)
+	check(src.length() > 100000, "the source is there")
+	await use(Scenes.dawn(3, ["you"], "a"))
+	var re := RegEx.new()
+	re.compile("w\\.note\\(\"([a-z0-9_]+)\"(?=[,)])")
+	for m in re.search_all(src):
+		var k := m.get_string(1)
+		if k in ["done", "placed"]:            # by what it came to, checked with the sheets
+			continue
+		check(UiFacts.line(w, {"key": k, "clock": 700.0, "place": "clinic", "from": "man", "what": "cen", "n": 2, "left": 3.0, "with": 2}) != "", "the notebook knows " + k)
+	for k: String in ["met_runner", "met_wailer", "met_breaker", "turned", "burnt"]:
+		check(UiFacts.line(w, {"key": k, "clock": 700.0}) != "", "the notebook knows " + k)
+	re.compile("start_work\\(w, \"([a-z_]+)\"")
+	for m in re.search_all(src):
+		check(Words.BUSY.has(m.get_string(1)), "busy with " + m.get_string(1))
+	re.compile("noise\\((?:[^\"\\n]*), \"([a-z]+)\"")
+	for m in re.search_all(src):
+		check(Words.HEARD.has(m.get_string(1)), "a word for the sound " + m.get_string(1))
+	for k: String in ["alarm", "wail", "baby"]:
+		check(hud.ears.KIND.has(k), "a mark for the sound " + k)
+	re.compile("\"why\": \"([a-z_]+)\"")
+	for m in re.search_all(src):
+		var k := m.get_string(1)
+		check(Lines.WHY.has(k) or Words.NOTICE.has("song_" + k) or k in ["remote", "battery"], "a reason for " + k)      # those two are the player stopping the song
+	re.compile("w\\.mutter\\([^,\\n]+, \"([a-z0-9_]+)\"[,)]")
+	for m in re.search_all(src):
+		check(Lines.MUTTER.has(m.get_string(1)), "muttering " + m.get_string(1))
+	re.compile("w\\.say\\(\"?[a-z._]+\"?, \"([a-z0-9_]+)\"[,)]")
+	for m in re.search_all(src):
+		check(Lines.SAY.has(m.get_string(1)), "saying " + m.get_string(1))
+	var reach := FileAccess.get_file_as_string("res://src/sim/reach.gd")
+	re.compile("_add\\(w, out, [^\\n]*?, \"([a-z_]+)\", \"([a-z_]+)\"(?=[,)])")
+	for m in re.search_all(reach):
+		check(Lines.ACT.has(m.get_string(2)), "a prompt for " + m.get_string(2))
+	for k: String in Items.WEAPON.keys() + Items.WEAR.keys():
+		check(Words.item(k)[0] != Words.SOMETHING, "a name for " + k)
+	check(Words.name_of("nobody_known") == Words.SOMEBODY and Words.item("odd_thing")[0] == Words.SOMETHING, "unknown people and things keep their keys to themselves")
+
+
+func test_map_bed() -> void:
+	await _night()
+	w.player.cradle = true
+	await key(KEY_M)
+	await wait(0.4)
+	UiPen.watch = true
+	UiPen.seen.clear()
+	hud.panel.queue_redraw()
+	await wait(0.1)
+	check(UiPen.seen.any(func(q: Array) -> bool: return q[1] == Words.MAP.bed), "the map says where to put him down")
+	w.player.cradle = false
+	UiPen.seen.clear()
+	hud.panel.queue_redraw()
+	await wait(0.1)
+	check(not UiPen.seen.any(func(q: Array) -> bool: return q[1] == Words.MAP.bed), "only while he is in one's arms")
+	UiPen.watch = false
+	await key(KEY_ESCAPE)
+	await wait(0.3)
 
 
 func test_scene() -> void:

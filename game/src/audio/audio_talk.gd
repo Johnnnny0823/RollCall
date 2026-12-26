@@ -4,7 +4,7 @@ extends Node
 
 const REST := {"，": 0.13, "、": 0.10, "。": 0.21, "？": 0.21, "！": 0.19, "…": 0.24}
 const PACE := {"cen": 0.057, "you": 0.062, "man": 0.053, "player": 0.058, "pa": 0.088,
-	"guard": 0.075, "girl": 0.066, "zhe": 0.050, "stu_a": 0.052, "stu_b": 0.055, "stu_c": 0.060, "voice": 0.066}      ## seconds per character
+	"guard": 0.075, "girl": 0.066, "zhe": 0.050, "stu_a": 0.052, "stu_b": 0.055, "stu_c": 0.060, "voice": 0.066, "suit": 0.056, "pa_t": 0.066}      ## seconds per character
 const LONGEST := 2.7
 
 var busy := 0.0                ## seconds of speech left, for ducking the song
@@ -12,6 +12,7 @@ var busy := 0.0                ## seconds of speech left, for ducking the song
 var _voices: AudioVoices
 var _queue: Array[Dictionary] = []
 var _chime := AudioStreamPlayer.new()
+var _choke := -1.0             ## seconds until the chime is cut off, -1 = it may finish
 
 
 func _init(room: AudioVoices) -> void:
@@ -25,6 +26,7 @@ func _init(room: AudioVoices) -> void:
 func reset() -> void:
 	_queue.clear()
 	_chime.stop()
+	_choke = -1.0
 	busy = 0.0
 
 
@@ -51,10 +53,38 @@ func murmur(who: String, voice: String, text: String, pitch := 1.0) -> void:
 func announce(key: String) -> void:
 	## Four notes, a breath, then the loudspeakers of the whole campus.
 	_drop("pa")
-	_chime.pitch_scale = 0.62 if key.begins_with("pa_ghost") else 1.0
-	_chime.play()
+	_ring(0.62 if key.begins_with("pa_ghost") else 1.0)
 	busy = maxf(busy, 2.6)
 	_line("pa", Lines.say(key), 2.7, false)
+
+
+func fair_pa(key: String, text: String) -> void:
+	## The loudspeakers of the fair. `calm_`: somebody who smiles while speaking. `wrong_`: the same person
+	## an hour later; the microphone is picked up too fast, and put down before the sentence is over.
+	_drop("pa")
+	if not key.begins_with("wrong"):
+		_ring(1.06)
+		_line("pa", text, 2.5, false, 4.2, 1.07)
+		return
+	var t := 0.1
+	if key.ends_with("0"):         # the chime is started, and stopped after its second note
+		_ring(1.0)
+		_choke = 0.78
+		t = 0.85
+	else:
+		_chime.stop()
+	_add(t, "pa", "pa_squeal", 1.0, 0.0, false)
+	t = _line("pa", text.left(maxi(4, text.length() * 3 / 4)), t + 0.75, false, 3.4, 1.0, "pa_t")
+	_add(t + 0.03, "pa", "pa_drop", 1.0, 0.0, false)
+	busy = maxf(busy, t + 0.5)
+
+
+func _ring(pitch: float) -> void:
+	_choke = -1.0
+	_chime.volume_db = -9.0
+	_chime.pitch_scale = pitch
+	_chime.play()
+	busy = maxf(busy, 2.6)
 
 
 func says(who: String) -> bool:
@@ -64,9 +94,11 @@ func says(who: String) -> bool:
 	return false
 
 
-func _line(who: String, text: String, t: float, radio: bool) -> float:
-	var pace: float = PACE.get(who, 0.058)
-	var end := t + LONGEST
+func _line(who: String, text: String, t: float, radio: bool, longest := LONGEST, high := 1.0, voice := "") -> float:
+	if voice == "":
+		voice = who
+	var pace: float = PACE.get(voice, 0.058)
+	var end := t + longest
 	var n := 0                 # characters since the last pause
 	var last := {}
 	for ch in text:
@@ -79,7 +111,7 @@ func _line(who: String, text: String, t: float, radio: bool) -> float:
 			n = 0
 			continue
 		if n % 2 == 0:         # one syllable for two characters reads as speech; one each rattles
-			last = _add(t, who, "talk_" + who, 1.06 - 0.016 * n, 0.0, radio)
+			last = _add(t, who, "talk_" + voice, high * (1.06 - 0.016 * n), 0.0, radio)
 		n += 1
 		t += pace
 		if t > end:
@@ -100,6 +132,13 @@ func _drop(who: String) -> void:
 
 func step(w: World, dt: float) -> void:
 	busy = maxf(0.0, busy - dt)
+	if _choke > 0.0:
+		_choke -= dt
+	elif _choke > -1.0:            # not a cut: a hand on the button, and a cut would click
+		_chime.volume_db -= 900.0 * dt
+		if _chime.volume_db < -60.0:
+			_chime.stop()
+			_choke = -1.0
 	var i := 0
 	while i < _queue.size():
 		var q := _queue[i]

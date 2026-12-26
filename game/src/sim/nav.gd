@@ -94,6 +94,15 @@ func refresh(w: World) -> void:
 				else:
 					claw.set_point_solid(p, true)
 				_touched.append(p)
+	if w.flags.has("crash"):
+		var q := w.wreck().grow(5.0)
+		for y in range(int(q.position.y) / 16, int(q.end.y) / 16 + 1):
+			for x in range(int(q.position.x) / 16, int(q.end.x) / 16 + 1):
+				var p := Vector2i(x, y)
+				if walk.is_in_boundsv(p) and q.has_point(Vector2(x * 16 + 8, y * 16 + 8)):
+					for g: AStarGrid2D in [walk, roll, claw]:
+						g.set_point_solid(p, true)
+					_touched.append(p)
 	version += 1
 
 
@@ -130,11 +139,22 @@ func clutter(w: World) -> void:
 	var sp := w.speaker()
 	if sp.at == "" and w.player.grab != sp.id:
 		spots.append(sp.pos)
+	if w.things.has("pram") and (w.things.pram as Thing).at == "":
+		spots.append((w.things.pram as Thing).pos)
 	var ct := w.cart()
 	if w.player.grab != ct.id:
 		var h := Vector2.from_angle(ct.head)
 		spots.append(ct.pos + h * 6.0)
 		spots.append(ct.pos - h * 5.0)
+	for f in w.fires:                    # nobody walks through that on purpose, not even they do
+		var q := f.rect().grow(10.0 + 12.0 * f.size)
+		for y in range(int(q.position.y) / 16, int(q.end.y) / 16 + 1):
+			for x in range(int(q.position.x) / 16, int(q.end.x) / 16 + 1):
+				var p := Vector2i(x, y)
+				if walk.is_in_boundsv(p):
+					_mess[y * c.w + x] = 14.0
+					_weigh(p)
+					_messy.append(p)
 	for s in spots:
 		var m := c.cell_of(s)
 		for y in range(m.y - 1, m.y + 2):

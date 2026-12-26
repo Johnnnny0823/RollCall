@@ -50,4 +50,7 @@ func _night(home: int, prep: String, seed_number: int) -> void:
 				kinds[q.left(12)] = int(kinds.get(q.left(12), 0)) + 1
 	print("home %d %-5s seed %d: %s  hp %d  e %.0f+%.0f s %.0f+%.0f  %s  t %.0f %s" % [home, prep, seed_number, "through" if w.day > first else ("alive" if w.player.hp > 0 else "DOWN"), w.player.hp,
 		w.doors.base_e.hp, w.doors.base_e.plank, w.doors.base_s.hp, w.doors.base_s.plank, kinds, w.phase_t, done.failed.left(60)])
+	var still := w.sick.filter(func(s: Sick) -> bool: return s.group == "leaving")
+	var near := still.filter(func(s: Sick) -> bool: return minf(s.pos.distance_to(w.doors.base_e._mid), s.pos.distance_to(w.doors.base_s._mid)) < 130.0)
+	print("home %d leaving: %d still on the way, %d of them at the classroom doors, wave %d on %s" % [home, still.size(), near.size(), int(w.flags.get("wave_n", 0)), w.is_set("wave_on")])
 	Drive.write(done, "siege_%d_%s_%d" % [home, prep, seed_number])

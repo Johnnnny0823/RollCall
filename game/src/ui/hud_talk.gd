@@ -109,6 +109,8 @@ func clear() -> void:
 
 
 func hear(who: String, key: String, how: String, called := "") -> void:
+	if not Lines.SAY.has(key):          # a key is nothing to read
+		return
 	for r in rows:
 		if r.key == key and r.who == who:
 			r.t = minf(r.t, 0.6)

@@ -3,7 +3,7 @@ extends Node2D
 ## itself, follows whoever said it and hides when the player could not see their face.
 ## Muttering is small and pale, wailing trembles, a scream is large, red and short.
 
-const MOST := 5
+const MOST := 6               ## with hundreds of people about; screams first, then whoever is nearest
 const HEAD := 43.0            ## world px from the feet to just over the hair
 const LOOK_EVERY := 0.12
 
@@ -105,7 +105,7 @@ func hear(w: World, who: String, key: String, tone: String, at := Vector2.INF, t
 		if body == null and at.is_finite():       # behind a door, and nobody there
 			body = Body.new()
 			body.pos = at + Vector2(0, HEAD + 6.0)      # the words belong on the door, not over a head
-	var words := Lines.mutter(key)
+	var words := Lines.mutter(key) if Lines.MUTTER.has(key) else ""
 	if body == null or words == "":
 		return
 	for b in bits:
@@ -113,11 +113,12 @@ func hear(w: World, who: String, key: String, tone: String, at := Vector2.INF, t
 			_drop(b)
 			break
 	if bits.size() >= MOST:
+		var from := w.eye() if w.eye().is_finite() else w.player.pos
 		var weak: Say = null
 		for b in bits:
-			if weak == null or _rank(b) < _rank(weak):
+			if weak == null or _rank(b.tone, b.body, b.t, from) < _rank(weak.tone, weak.body, weak.t, from):
 				weak = b
-		if _weight(tone) < _weight(weak.tone):
+		if _rank(tone, body, 0.0, from) <= _rank(weak.tone, weak.body, weak.t, from):
 			return
 		_drop(weak)
 	var n: Say
@@ -137,8 +138,9 @@ static func _weight(tone: String) -> int:
 	return {"scream": 2, "wail": 1}.get(tone, 0)
 
 
-static func _rank(b: Say) -> float:
-	return _weight(b.tone) * 10.0 - b.t
+static func _rank(tone: String, body: Body, t: float, from: Vector2) -> float:
+	## A line that has been up for a while counts as further away.
+	return _weight(tone) * 1e5 - body.pos.distance_to(from) - t * 30.0
 
 
 func _drop(b: Say) -> void:

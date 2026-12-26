@@ -11,11 +11,14 @@ const HASTE := 1.4             ## seconds during which everything follows quickl
 const BELL_REACH := 130.0      ## tiles; and it is never quite out of hearing
 const BELL_LEAST := 0.36
 const LAB_REACH := 15.0
+const BAND_REACH := 75.0       ## tiles: they practise at the far end, and one hears it everywhere, a little
+const BAND_LEAST := 0.16
 const HORDE_REACH := 110.0     ## tiles; from the classroom one hears them as soon as they are through the gate
 const HORDE_LEAST := 0.14
 
 ## Long loops: [name, bus, seconds up, seconds down].
-const BEDS := [["day", "Outdoor", 1.2, 1.2], ["crowd", "Outdoor", 1.2, 1.2], ["uneasy", "Outdoor", 1.6, 1.8], ["panic", "Outdoor", 0.5, 1.4],
+const BEDS := [["day", "Outdoor", 1.2, 1.2], ["crowd", "Mob", 1.2, 1.2], ["uneasy", "Mob", 1.6, 1.8], ["panic", "Mob", 0.5, 1.2],
+	["fair", "Mob", 1.4, 1.4], ["stampede", "Mob", 0.9, 1.2],
 	["wind", "Outdoor", 1.2, 1.2], ["rain_light", "Outdoor", 1.2, 1.2], ["rain_heavy", "Outdoor", 1.2, 1.2],
 	["birds", "Outdoor", 1.2, 2.5], ["afternoon", "Outdoor", 2.5, 2.5], ["evening", "Outdoor", 2.5, 2.5],
 	["traffic", "Outdoor", 1.6, 2.2], ["palms", "Outdoor", 1.6, 1.6], ["terrace", "Outdoor", 1.0, 1.0], ["pond", "Outdoor", 1.6, 1.6],
@@ -23,7 +26,7 @@ const BEDS := [["day", "Outdoor", 1.2, 1.2], ["crowd", "Outdoor", 1.2, 1.2], ["u
 	["library", "Indoor", 1.0, 1.0], ["canteen", "Indoor", 0.9, 0.6],
 	["drone", "Score", 1.2, 1.2], ["tension", "Score", 0.9, 2.6], ["title", "Music", 0.5, 0.5]]
 const PLACES := ["palms", "terrace", "pond", "hall", "showers", "library", "canteen"]
-const ELECTRIC := ["day", "crowd", "uneasy", "wind", "room", "canteen", "traffic"]     ## gone within a breath of the blackout
+const ELECTRIC := ["day", "crowd", "uneasy", "fair", "wind", "room", "canteen", "traffic"]     ## gone within a breath of the blackout
 
 ## Zone -> [kind of room (AudioBuses.ROOMS), its own beds {name: how much}, how much plain room tone].
 const ZONES := {
@@ -58,6 +61,8 @@ var bell: AudioSpot            ## the fire bell, struck by hand
 var lab: AudioSpot             ## the one room that still has current
 var jam: AudioSpot             ## too many people at one door
 var horde: AudioSpot           ## the group that is on its way to the classroom, wherever it is
+var parade: AudioSpot          ## the marching band, practising
+var still := 0.0               ## 1 = everything out there holds its breath, for a few seconds
 var sky := 1.0                 ## how much of the outside reaches the ear
 var danger := 0.0
 var title := false
@@ -65,6 +70,7 @@ var push := 0.0                ## 0..1, a menu or a fall pushes the world back
 var zone := ""
 var room := "none"             ## kind of room, see AudioBuses.ROOMS
 var runners: Array[Passer] = []        ## people in panic near the ear, for the director
+var strollers: Array[Passer] = []      ## people near the ear who have noticed nothing yet, for AudioFair
 var close: Array[Sick] = []            ## infected near the ear, on its storey or audible from another
 
 var _voices: AudioVoices
@@ -79,6 +85,9 @@ var _open := 1.0
 var _threat := 0.0
 var _crowd := 0.0
 var _flight := 0.0
+var _thick := 0.0              ## how dense the fair is round the ear
+var _rush := 0.0               ## and how many run, within a few hundred steps
+var _band := Vector2.INF       ## where the band stands
 var _worry := 0.0              ## the crowd has begun to look round
 var _tone := 1.0
 var _own := {}
@@ -109,6 +118,8 @@ func _ready() -> void:
 		beds[row[0]] = b
 		add_child(b.p)
 	beds.title.anywhere = false
+	beds.stampede.trim = -2.0          # never above the loudest scream; nobody has judged it by ear yet
+	beds.panic.trim = 1.5
 	for i in 6:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -127,6 +138,9 @@ func _ready() -> void:
 	jam = AudioSpot.new(_voices)
 	horde = AudioSpot.new(_voices)
 	horde.least = HORDE_LEAST
+	parade = AudioSpot.new(_voices)
+	parade.bus = "Outdoor"
+	parade.least = BAND_LEAST
 
 
 # --------------------------------------------------------------------------
@@ -138,8 +152,10 @@ func reset(w: World) -> void:
 	_cue = null
 	_going = null
 	_siren.stop()
-	for s: AudioSpot in [guitar, horn, bell, lab, jam, horde]:
+	for s: AudioSpot in [guitar, horn, bell, lab, jam, horde, parade]:
 		s.cut()
+	still = 0.0
+	_band = _where_they_play(w)
 	_last = ""
 	_bar_at = -1.0
 	_late = -1.0
@@ -221,8 +237,30 @@ func moved() -> void:
 	## in about a third of a second; nothing jumps, so nothing clicks.
 	_look = 0.0
 	_haste = HASTE
-	for s: AudioSpot in [guitar, horn, bell, lab, jam, horde]:
+	for s: AudioSpot in [guitar, horn, bell, lab, jam, horde, parade]:
 		s.moved()
+
+
+func worried() -> float:
+	return _worry
+
+
+static func _where_they_play(w: World) -> Vector2:
+	## The largest group of people in band uniform.
+	var best := Vector2.INF
+	var most := 1
+	var all: Array = w.campus.data.get("fair_stand", []).filter(func(e: Array) -> bool: return e[3] == "band")
+	for a: Array in all:
+		var mid := Vector2.ZERO
+		var n := 0
+		for b: Array in all:
+			if absf(a[0] - b[0]) + absf(a[1] - b[1]) < 8.0:
+				mid += Vector2(b[0], b[1]) * 16.0
+				n += 1
+		if n > most:
+			most = n
+			best = mid / n
+	return best
 
 
 func roll_end(w: World) -> void:
@@ -271,6 +309,7 @@ func step(w: World, dt: float) -> void:
 		_measure(w)
 	_haste = maxf(0.0, _haste - dt)
 	var quick := _haste > 0.0
+	still = maxf(0.0, still - dt / (5.0 if still > 0.3 else 2.5))
 	sky = lerpf(sky, _open, 1.0 - exp(-dt / (0.12 if quick else 0.3)))
 	danger = lerpf(danger, _threat, 1.0 - exp(-dt / (0.5 if _threat > danger else (0.4 if quick else 2.5))))
 	_beds(w, dt, quick)
@@ -313,9 +352,10 @@ func _beds(w: World, dt: float, quick: bool) -> void:
 		"day":
 			beds.wind.want = 0.0
 		"siren":
-			beds.wind.want = 0.10 + 0.04 * t
+			beds.wind.want = 0.10 + 0.04 * minf(t, 11.0)
 		"night":
-			beds.wind.want = quiet * (0.75 + 0.35 * smoothstep(0.1, 0.35, r) - 0.65 * smoothstep(0.45, 0.95, r)) * (1.0 if w.day <= 1 else 0.35 + 0.65 * smoothstep(0.0, 25.0, t))
+			var bare := smoothstep(5.0, 17.0, t) if w.day <= 1 else 1.0      # after all that not even the wind, for a while
+			beds.wind.want = bare * (0.75 + 0.35 * smoothstep(0.1, 0.35, r) - 0.65 * smoothstep(0.45, 0.95, r)) * (1.0 if w.day <= 1 else 0.35 + 0.65 * smoothstep(0.0, 25.0, t))
 		_:
 			beds.wind.want = 0.12 + 0.20 * smoothstep(960.0, 1070.0, w.clock)
 	# the festival, and how it turns
@@ -327,14 +367,20 @@ func _beds(w: World, dt: float, quick: bool) -> void:
 	elif w.phase == "siren":
 		fear = 1.0
 	beds.day.want = hot
-	beds.crowd.want = _crowd * hot * (1.0 - 0.75 * fear)
+	beds.fair.want = _thick * hot * (1.0 - 0.8 * fear)
+	beds.crowd.want = _crowd * hot * (1.0 - 0.75 * fear) * (1.0 - 0.4 * _thick)
 	beds.uneasy.want = _crowd * fear * (1.0 if w.phase == "day" else maxf(0.0, 1.0 - t / 6.0) if w.phase == "siren" else 0.0)
 	match w.phase:
 		"siren":
-			beds.panic.want = maxf(_flight, 0.30) * smoothstep(-0.6, 1.2, t)
-		"night":
-			beds.panic.want = 0.4 * _flight * maxf(0.0, 1.0 - t / 9.0) if w.day <= 1 else 0.0
+			# close by single throats, further off one great noise; it thins as they get away or fall
+			beds.stampede.want = _rush * smoothstep(0.0, 5.0, t)
+			beds.panic.want = maxf(_flight, 0.30) * smoothstep(-0.6, 1.2, t) * (1.0 - 0.45 * beds.stampede.want)
+		"night":           # in the dark nobody shouts who does not have to
+			var last := maxf(0.0, 1.0 - t / 5.5) if w.day <= 1 else 0.0
+			beds.stampede.want = 0.55 * _rush * last * last
+			beds.panic.want = 0.4 * _flight * last
 		_:
+			beds.stampede.want = 0.0
 			beds.panic.want = 0.0
 	beds.traffic.want = _city * (hot if w.phase == "siren" else (1.0 if w.phase == "day" else 0.0))
 	# the days after it: an empty campus belongs to the birds, then to the insects
@@ -411,12 +457,23 @@ func _measure(w: World) -> void:
 func _people(w: World, p: Vector2) -> void:
 	var n := 0.0
 	var m := 0.0
+	var thick := 0.0
+	var rush := 0.0
 	runners.clear()
+	strollers.clear()
 	var all: Array[Passer] = []
 	for q in w.crowd:
 		if q.gone:
 			continue
 		var far := q.pos.distance_to(p)
+		if far > 900.0 or q.mode in ["hide", "hit", "down"]:
+			continue
+		if q.mode == "flee" or q.mode == "trip":
+			rush += 1.0 - far / 900.0
+		elif q.mode != "gape" and q.role == "":
+			thick += maxf(0.0, 1.0 - far / 520.0)
+			if far < 230.0 and strollers.size() < 60:
+				strollers.append(q)
 		if q.mode == "flee" or q.mode == "gape":
 			m += maxf(0.0, 1.0 - far / 480.0)
 			if q.mode == "flee":
@@ -428,6 +485,8 @@ func _people(w: World, p: Vector2) -> void:
 			n += maxf(0.0, 1.0 - far / 330.0)
 	_crowd = minf(1.0, sqrt(n / 5.0)) if n > 0.0 else 0.0
 	_flight = minf(1.0, sqrt(m / 6.0)) if m > 0.0 else 0.0
+	_thick = minf(1.0, sqrt(thick / 42.0))
+	_rush = minf(1.0, sqrt(rush / 28.0))
 	_jam = 0
 	if all.size() < 4:
 		return
@@ -449,6 +508,13 @@ func _alarm(w: World, dt: float) -> void:
 	elif bell.id != "":
 		bell.stop(0.7)
 	bell.step(w, dt)
+	if w.phase == "day" and _worry < 0.5 and not w.is_set("closing") and _band.is_finite():
+		if parade.id == "" and not parade.p.playing and AudioBed.turn:
+			AudioBed.turn = false
+			parade.start("parade", _band, BAND_REACH, 0.0, _bank.rng.randf() * 30.0, 2.5)
+	elif parade.id != "":      # they put their instruments down one after the other
+		parade.stop(2.5 if w.phase == "day" else 0.5)
+	parade.step(w, dt)
 	if w.is_set("lit_ee2"):
 		if lab.id == "":
 			lab.start("lab", w.anchor("zhe"), LAB_REACH, 0.0, _bank.rng.randf() * 15.0, 0.6)

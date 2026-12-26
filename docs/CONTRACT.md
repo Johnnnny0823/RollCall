@@ -450,3 +450,38 @@ are already solid (balloons, bunting, posters, signs), because the first night i
 - Prompts: `ext` (take the extinguisher), `pick_ext`, `baby_take`, `baby_lay`, `baby_soothe`, `stairs_up`, `stairs_down` (0.3.1: only right after coming out of the stairs).
 - Timeline of the panic, seconds of phase `siren`: `fair_pa wrong_0` 3, bell 5, crash 8, first fire 12, `wrong_1` 16, flicker 21, blackout 24.
 - Loudspeaker text `Lines.pa(key)`: `calm_0…6` in the afternoon, `wrong_0…1`.
+
+## 10. Version 0.5: the evening before
+
+What the player goes through: `docs/M3.md`. Work on it starts from the commit of 0.4. The user's words behind it: it should begin in an enormous dormitory with rooms large enough for several people,
+everybody busy with something of their own (a shower, a guitar, basketball, exercise, a couple, video games); basements; signs before the disaster; clubs, a sports day; people one remembers.
+Taste, on top of 9: everybody is an adult; showers show heads, shoulders and shins above and below the partitions, nobody is drawn undressed; no real school, singer, brand or religion is named or shown.
+
+### 10.1 The map grows
+
+- `campusdef.W, H` become 328 x 213. The open ground keeps rows 0..126, new columns 205..327 belong to the dormitory grounds; the north and the south road run on to column 324. Every old coordinate stays valid.
+- Building `dorm` 洛克齋: 108 x 36 tiles, ground floor on the open ground, three more regions below row 176: `dorm_b` (basement, `level` 0), `dorm2`, `dorm3`. A region of level 0 is new: everything that assumed "upper" has to accept it (no windows, always dark outside its lamps).
+- One floor: a row of bays, a wall, a corridor of 4 rows over the whole width, a wall, a second row of bays. A bay is 17 x 10 tiles inside (10 x 10 at both ends). In the middle a hall of 12 columns with the stairs, at the east end the fire escape: two ways from every storey, always, and a bolted door between the balconies of neighbours on the south side.
+- Rooms: `d201`..`d208`, `d301`..`d308`; `d101`..`d104` on the ground floor. West wing men, east wing women, corridor and hall shared. Six beds along the walls of each room, at least 7 x 5 tiles free in the middle.
+
+### 10.2 One bed, one person, one thing
+
+`map.json` gets `lives`: `{id, room, x, y, dir, act, thing, talk}`, one for everybody who lives here. `act` is one of `sleep study phone guitar listen game cards eat cook wash_clothes hang_clothes brush shower towel lift pushup shoot dance chess magic couple tarot tv walk`.
+`thing` is a sprite that belongs to this person and stays when they are gone.
+
+- Far from the player (more than one screen and a half, or another storey) a person is only that record: no thinking, no path, no collision. `Lives.wake(w, id)` turns the record into a `Passer`, `Lives.rest` turns it back. Never more than 360 bodies at once.
+- All of it is state: a save in the middle of a song goes on in the middle of the song.
+
+**As built (2026-12-27):** the records did not become a class of their own. `Eve` turns every entry of `lives` into a `Passer` in mode `act` once, when the evening is filled (199 bodies; those far away cost nothing because mode `act` neither thinks nor looks for a path). `Passer.job, room, who, raised` hold what the record held, so a save needs nothing new. `Lives.wake/rest` do not exist.
+
+### 10.3 The evening
+
+- New phase `eve`, before `day`. `w.day` is 0. Clock from 1320 (22:00). No hunger, no stamina loss, no weapons, nobody can be hurt. `w.flags.eve = {signs: {id: seen|noted}, step}`.
+- `World.fresh(seed)` still starts with the fair (all plans and cases rely on it); `World.eve(seed)` starts here. The title menu offers both.
+- Signs are `s1`..`s10`; events `sign_seen` `{id}` when the player is close enough to notice and `sign_noted` `{id}` when they asked somebody about it.
+
+### 10.5 The fourth companion and the friends (as built)
+
+- `w.mates.yang` 揚塵家 is there from the start, mode `follow`. A save from before 0.5 has no `yang`: everything that lists companions asks `Story.friends(w)`. Hears nothing, misses nothing: `Mates._watch` sends `tap` `{who, dir}` and a mutter `tap_n|s|w|e` when somebody chases the player from outside their view (every 11 s at most). Caught once on the first night: gets away. Answers the roll call by knocking.
+- `Friends` (`friends.gd`): passers `f_<who>` at the festival; the five from the dormitory and the three from other schools are `safe`. On the second morning `f_liao f_ke f_niao` stand at the classroom door until 25 s after the player has spoken to them (`flags.three_told`), leave wood, cloth and bread, and go.
+- `flags.signs` with four or more entries: the spare battery is charged further and a cloth lies ready (`start_eve`).

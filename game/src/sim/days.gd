@@ -19,10 +19,10 @@ static func morning(w: World) -> void:
 	w.day += 1
 	for k: String in DAILY:
 		w.flags.erase(k)
-	for i in range(w.crowd.size() - 1, -1, -1):        # whoever was bitten is no longer lying there
+	for i in range(w.crowd.size() - 1, -1, -1):        # whoever was bitten has made up their mind by now
 		var q := w.crowd[i]
 		if q.mode in ["hit", "down"]:
-			Outbreak.rise(w, q)
+			Visitors._settled(w, q)
 		if q.gone or not q.role in ["zhe", "stu_a", "stu_c"]:
 			w.crowd.remove_at(i)
 	if w.day == 2:               # whatever happened in 102, this one ran and did not look back
@@ -36,8 +36,19 @@ static func morning(w: World) -> void:
 	if zhe != null:
 		zhe.anim = "work"
 	Setup.overnight(w)
+	Kinds.roam(w)
+	Baby.morning(w)
+	w.fires.clear()
+	w.flags.erase("alarms")
+	w.player.spraying = false
+	if w.day == 3 and not w.home_mates().is_empty():          # somebody went out before it got light
+		for q in w.lying:
+			if Visitors.in_quad(q.pos):
+				q.covered = true
+				w.note("covered")
+	w.sick = w.sick.filter(func(s: Sick) -> bool: return s.group != "leaving" or s.tgt != "" or w.shows(s))
 	for s in w.sick:
-		if s.group == "wave":
+		if s.group in ["wave", "leaving"]:
 			s.group = "lane"
 	w.cue("day_start", w.player.pos, {"day": w.day})
 
@@ -52,6 +63,13 @@ static func step(w: World) -> void:
 		return
 	w.clock += Tune.DT * PACE * (DOZE if w.is_set("resting") else 1.0)
 	w.rain = 0.0
+	if w.phase_t > 3.0 and w.tick_n % 60 == 0 and not w.is_set("worn_%d" % w.day):
+		w.flags["worn_%d" % w.day] = true
+		for id: String in ["base_e", "base_s"]:
+			var d: Door = w.doors[id]
+			if d.hp < 0.85 * float(w.campus.doors.filter(func(q: Dictionary) -> bool: return q.id == id)[0].hp) or d.broken:
+				w.say("player", "door_worn", 5.0)
+				break
 	if w.is_set("resting"):
 		var why := can_wait(w)
 		if why != "":
@@ -109,11 +127,11 @@ static func waves(w: World) -> Array:
 	## [seconds after dark, how many]. They come for the voices, so fewer people in the classroom
 	## bring fewer of them, and a lamp left burning elsewhere draws part of them away.
 	var more := mini(w.day - 2, 4) - maxi(0, 2 - w.home_mates().size())
-	var out := [[40.0, 5 + more], [130.0, 7 + more]]
+	var out := [[40.0, 14 + 3 * more], [130.0, 20 + 3 * more]]
 	if w.day > 2:
-		out.append([215.0, 8 + more])
+		out.append([215.0, 24 + 3 * more])
 	if w.is_set("lit_ee2"):
-		out[1][1] = maxi(3, int(out[1][1]) - 4)
+		out[1][1] = maxi(8, int(out[1][1]) - 9)
 	return out
 
 
@@ -135,8 +153,11 @@ static func step_night(w: World) -> void:
 		w.flags.wave_t = t
 		w.flags.wave_on = true
 		w.cue("wave", (w.doors.gate as Door)._mid, {"n": n + 1, "of": list.size()})
+		_peek(w, n, list.size())
 	if w.is_set("wave_on") and w.tick_n % 30 == 0:
 		_wave_over(w, t - float(w.flags.get("wave_t", 0.0)), n)
+	if w.tick_n % 30 == 0:
+		_home_they_go(w)
 	if w.tick_n % 60 == 0 and w.is_set("base_lamp"):       # light under the door keeps them interested
 		for s in w.sick:
 			if s.group == "wave" and s.mode == "bang":
@@ -150,13 +171,51 @@ static func step_night(w: World) -> void:
 			Story.sleep(w)
 
 
+## Of each pack this many stay on the grounds afterwards. The others go back out into the street.
+const STAY := 6
+
+
+static func _peek(w: World, n: int, of: int) -> void:
+	## The first and the last pack of a night are seen coming through the gate, if the player is waiting for them.
+	var p := w.player
+	if (n > 0 and n < of - 1) or not w.campus.in_zone(p.pos, "base") or not Story.sealed(w) or p.busy != "" or p.grab != "" or p.brace != "" or w.flags.has("cut") or w.flags.has("lock") or w.flags.has("look") or Cuts.pressed(w):
+		return
+	Cuts.start(w, "pack")
+
+
+static func _home_they_go(w: World) -> void:
+	## Out through the gate and up the street, until the dark has them again.
+	for i in range(w.sick.size() - 1, -1, -1):
+		var s := w.sick[i]
+		if s.group == "leaving" and s.tgt == "" and s.pos.x > 82.0 * 16.0 and s.pos.y < 6.0 * 16.0 and s.pos.distance_to(w.player.pos) > 420.0 and s.pos.distance_to(Visitors.eye(w)) > 420.0:
+			w.sick.remove_at(i)
+		elif s.group == "leaving" and s.tgt == "" and s.mode in ["idle", "drift", "bang"]:       # held up on the way: go on
+			s.home = Setup.town(w, s.n)
+			s.door = ""
+			s.enter("shelter")
+			s.drop_path()
+
+
 static func _send(w: World, n: int, many: int) -> void:
 	## Through the old school gate, like everybody before them, and straight for the voices.
+	var lead := Kinds.wave(w.day, n)
+	many -= lead.count("breaker")
+	var spread: Array[int] = [0, 0]
 	for i in many:
 		var s := Setup._sick(w, "wave", Setup.town(w, i))
 		s.calm_post = "base_e" if i % 3 != 2 else "base_s"
-		s.home = (w.doors[s.calm_post] as Door)._mid + (Vector2(20, 0) if s.calm_post == "base_e" else Vector2(0, 20)) + Setup._jit(w, 9.0)
-		s.delay = 0.1 + i * 0.9 + n * 0.1
+		var side := 0 if s.calm_post == "base_e" else 1
+		var back := 20.0 + 13.0 * float(int(spread[side]) / 3)       # three at the door, the others press from behind
+		spread[side] += 1
+		s.home = (w.doors[s.calm_post] as Door)._mid + (Vector2(back, 0) if side == 0 else Vector2(0, back)) + Setup._jit(w, 11.0)
+		s.delay = 0.1 + 0.42 * (i / 6) + w.rng.randf_range(0.0, 0.3)       # one pack, not one after the other
+		s.wait = 0.0
+		s.extra = i >= STAY
+		s.via = Vector2(w.rng.randf_range(57.0, 75.0), w.rng.randf_range(16.6, 20.4)) * 16.0
+		if i < lead.size():
+			Kinds.make(s, lead[i])
+			if s.kind == "breaker":
+				s.delay += 6.0
 
 
 static func arrive(w: World, s: Sick) -> void:
@@ -181,6 +240,12 @@ static func _wave_over(w: World, since: float, n: int) -> void:
 			s.group = "lane"          # nothing answered; they drift off into the grounds
 			s.calm_post = ""
 			s.door = ""
+			if s.extra and s.kind == "":
+				s.group = "leaving"
+				s.home = Setup.town(w, s.n)
+				s.enter("shelter")
+				s.drop_path()
+				continue
 			var post: Array = Story.DAYLIGHT[w.rng.randi() % Story.DAYLIGHT.size()]
 			s.home = Vector2(post[0], post[1]) * 16.0
 			s.enter("shelter")

@@ -15,7 +15,12 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 import chars_acts as acts  # noqa: E402
 from heads import HEADS, bowed  # noqa: E402
+import px  # noqa: E402
 from px import INK, Img, lerp_c, preview, ramp, rgb, shade, write_json  # noqa: E402
+
+if os.environ.get("ROLLCALL_ART_OUT"):                     # write somewhere else than into game/
+    px.ART = os.path.join(os.environ["ROLLCALL_ART_OUT"], "art")
+    px.DATA = os.path.join(os.environ["ROLLCALL_ART_OUT"], "data")
 
 FW, FH, BASE = 32, 42, 38
 DIRS = ["d", "u", "r"]
@@ -30,6 +35,7 @@ CROWD_ANIMS = {"idle": 4, "walk": 8, "run": 8, "sit": 2, "work": 4, **acts.CROWD
 SICK_ANIMS = {
     "idle": 6, "walk": 8, "run": 8, "alert": 3, "windup": 3, "lunge": 3,
     "stagger": 3, "bang": 4, "down": 2, **acts.SICK_ACTS,
+    "wail": 4, "pant": 4,           # 0.4: only the wailer and the runner have their own, the others hold still
 }
 
 # --------------------------------------------------------------------------
@@ -639,6 +645,8 @@ def struck(c: Char, anim: str) -> bool:
 
 
 def draw(c: Char, anim: str, d: str, i: int, n: int) -> Img:
+    if anim in ("wail", "pant"):
+        anim, n = "idle", 6
     if anim == "rise" and i == n - 1:
         return draw(c, "idle", "r", 0, 6)                 # the head comes up last, and there it stands
     if struck(c, anim):
@@ -841,6 +849,8 @@ def build() -> None:
     for name in ROLES:
         sheet(role_char(name, False), CROWD_ANIMS).save(f"crowd_{name}.png")
         sheet(role_char(name, True), SICK_ANIMS).save(f"sick_{name}.png")
+    import people_sheets
+    people_sheets.build()
     write_json("anims.json", {"fw": FW, "fh": FH, "base": BASE, "human": layout(HUMAN_ANIMS),
                               "crowd": layout(CROWD_ANIMS), "sick": layout(SICK_ANIMS)})
 

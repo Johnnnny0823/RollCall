@@ -68,6 +68,7 @@ func _load() -> void:
 		anchors[k] = Vector2(data.anchors[k][0], data.anchors[k][1])
 	lanes = (data.crowd_paths as Array).duplicate()
 	lanes.append_array(data.get("far_paths", []))
+	lanes.append_array(data.get("fair_paths", []))
 	zones = data.zones
 	doors = data.doors
 	_name_cells()

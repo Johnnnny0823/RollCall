@@ -770,11 +770,11 @@ def stage_set():
     for k in range(3):
         im.rect(PAD + 24, y - 24 + k * 5, 33, 2, b1)
     im.poly([(PAD + 24, y - 12), (PAD + 36, y - 24), (PAD + 44, y - 17), (PAD + 58, y - 12)], TILE[2])
-    text(im, "校慶", PAD + 74, y - 50, PLASTER[4], 36, 2)
-    text(im, "海岬科大", PAD + 156, y - 48, AWN[4], 12, 1)
-    text(im, "第四十二屆", PAD + 156, y - 31, PLASTER[4], 12)
+    text(im, "校慶", PAD + 67, y - 50, PLASTER[4], 36, 2)
+    text(im, "無比強洛克", PAD + 151, y - 48, AWN[4], 12, 1)
+    text(im, "大學42屆", PAD + 151, y - 31, PLASTER[4], 12)
     for i, c in enumerate((RED[3], AWN[3], TILE[4], SKY[4], ORG[3], RED[3], AWN[3])):
-        im.poly([(PAD + 156 + i * 9, y - 16), (PAD + 163 + i * 9, y - 16), (PAD + 159 + i * 9, y - 10)], c)
+        im.poly([(PAD + 156 - 5 + i * 9, y - 16), (PAD + 163 - 5 + i * 9, y - 16), (PAD + 159 - 5 + i * 9, y - 10)], c)
     # par cans
     for i in range(6):
         x = PAD + 28 + i * 35

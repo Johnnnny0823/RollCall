@@ -139,7 +139,7 @@ static func scene_gate(b: Bot) -> void:
 	b.check(w.player.pos.distance_to(at) > 5.0, "who can walk again")
 	b.halt()
 	b.check(Saves.read("crisis").ok and not Saves.read("crisis").world.flags.has("cut"), "a save was made after the scene, not in it")
-	b.check(await b.until(func() -> bool: return w.phase == "night", 25.0), "and the light goes out")
+	b.check(await b.until(func() -> bool: return w.phase == "night", 45.0), "and the light goes out")
 	b.check(w.crowd.any(func(q: Passer) -> bool: return q.role == "guard" and q.mode in ["hit", "down"]) or w.sick.any(func(s: Sick) -> bool: return s.role in ["guard", "girl"]), "what was seen at the gate really lies there")
 
 

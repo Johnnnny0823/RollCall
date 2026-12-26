@@ -7,6 +7,7 @@ var w: World
 var who := ""
 var _pairs := []
 var _rest := PackedStringArray()
+var _fair := ""
 var _days := false            ## three days are over
 
 
@@ -17,6 +18,7 @@ func _init() -> void:
 func layout() -> void:
 	_days = w.flags.get("ending", "") == "days" or w.day >= Days.LAST
 	_pairs = UiFacts.pairs(w)
+	_fair = UiFacts.fair(w)
 	_rest = UiFacts.rest(w, 4) if not _days else UiFacts.later(w, 6)
 	var x := 16
 	for q: Array in (Words.DAYS_GO if _days else Words.RECAP_GO):
@@ -44,6 +46,7 @@ func _draw() -> void:
 		_tag(pen, x + 286, y + 48, r.led, "cen")
 		_one(pen, x, y)
 	_people(pen, x + 24, y + 171)
+	pen.hand(_fair, x + extent.x - 24 - UiLook.hand_width(_fair, 13), y + 246, Color(UiLook.INK1, clampf((t - 1.4) * 2.0, 0.0, 1.0)), 13)
 	pen.box(x + 20, y + 261, extent.x - 40, 1, UiLook.PAPER2)
 	pen.text(Words.DAYS.over if _days else r.over, x + 24, y + 267, UiLook.RED0)
 	for s in spots:
@@ -86,7 +89,7 @@ func _three(pen: UiPen, x: int, y: int) -> void:
 	for i in _rest.size():
 		var k := clampf((t - 0.9 - i * 0.12) * 3.0, 0.0, 1.0)
 		var tx := x + 200 + (i / 3) * 198
-		var ty := y + 191 + (i % 3) * 21
+		var ty := y + 191 + (i % 3) * 18
 		pen.box(tx, ty + 6, 4, 4, Color(UiLook.INK4, k))
 		pen.hand(_rest[i], tx + 10, ty, Color(UiLook.INK2, k), 14)
 	var n := w.home_mates().size() + 1

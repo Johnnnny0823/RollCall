@@ -224,7 +224,7 @@ func _me(pen: UiPen, x: int, y: int, tall: bool) -> void:
 		var th := Items.worn(w, s.slot)
 		pen.text(Words.item(th.kind)[0], tx, r.position.y + 17, UiLook.INK1)
 		if s.slot == "weapon":
-			_wear(pen, tx, r.position.y + 31, 84, th.hp / Items.full(th.kind))
+			_wear(pen, tx, r.position.y + 31, 84, th)
 
 
 func _bar(pen: UiPen, x: int, y: int, label: String, k: float, col: Color, note: String) -> void:
@@ -234,8 +234,12 @@ func _bar(pen: UiPen, x: int, y: int, label: String, k: float, col: Color, note:
 	pen.box(x + 1, y + 14, int(126 * clampf(k, 0.0, 1.0)), 2, col)
 
 
-static func _wear(pen: UiPen, x: int, y: int, wide: int, k: float) -> void:
-	## How much a weapon still has in it.
+static func _wear(pen: UiPen, x: int, y: int, wide: int, th: Thing) -> void:
+	## How much a weapon still has in it: powder for as long as there is some, then what the metal will take.
+	var k := clampf(th.charge if th.kind == "ext" and th.charge > 0.0 else th.hp / Items.full(th.kind), 0.0, 1.0)
+	if th.kind == "ext" and th.charge > 0.0:
+		pen.gauge(x, y, wide, k)
+		return
 	pen.box(x, y, wide, 4, UiLook.INK1)
 	pen.box(x + 1, y + 1, int((wide - 2) * clampf(k, 0.0, 1.0)), 2, UiLook.MINT if k > 0.5 else (UiLook.YELLOW if k > 0.22 else UiLook.RED))
 
@@ -282,7 +286,7 @@ func _bag(pen: UiPen, x: int, y: int) -> void:
 		elif th.kind == "battery":
 			pen.rimmed(str(int(ceil(th.charge))), r.end.x - 4 - UiLook.width(str(int(ceil(th.charge)))), r.end.y - 14, UiLook.YELLOW, UiLook.INK)
 		elif Items.WEAPON.has(th.kind):
-			_wear(pen, r.position.x + 3, r.end.y - 6, 28, th.hp / Items.full(th.kind))
+			_wear(pen, r.position.x + 3, r.end.y - 6, 28, th)
 
 
 static func _cloth(high: int) -> Texture2D:

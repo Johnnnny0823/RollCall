@@ -2,24 +2,40 @@ class_name Visitors
 extends RefCounted
 ## The people of the festival. In the afternoon they stroll between stalls, step aside for a
 ## moving speaker and gather when music plays. When it starts, those near the gate run; the
-## others see somebody run and wonder, until they see why.
+## others see somebody run and wonder, until they see why. Nobody is ever taken off the campus:
+## each of them reaches a way out, hides, or lies where they fell until they get up again.
 
-const OUT := [[40.0, 53.0], [11.0, 90.0], [200.0, 53.0]]     ## ways off the campus, in tiles
+const OUT := [[2.4, 89.5], [203.4, 51.5], [203.4, 114.0]]     ## where the roads leave the campus, in tiles
 const FAR := 620.0           ## people this far from the picture are only moved now and then
+const CELL := 128.0          ## fear spreads through a grid this coarse
+const QUAD_LIE := 6
+const LIE := 34              ## that many stay lying there at the most
+
+
+static func eye(w: World) -> Vector2:
+	var at := w.eye()
+	return at if at.is_finite() else w.player.pos
 
 
 static func step(w: World) -> void:
 	var sp := w.speaker()
 	var panic := w.phase == "siren" or w.phase == "night"
-	var at := w.eye() if w.eye().is_finite() else w.player.pos
+	var at := eye(w)
+	if panic and w.tick_n % 6 == 0:
+		_fear(w)
 	for q in w.crowd:
 		if q.gone:
 			continue
-		if q.mode != "act" and q.mode != "flee" and q.mode != "down" and (w.tick_n + q.id.hash()) % 5 != 0 and at.distance_squared_to(q.pos) > FAR * FAR:
-			continue
-		q.t += Tune.DT
-		if panic and (w.tick_n + q.id.hash()) % 6 == 0 and not q.mode in ["flee", "hit", "down", "act"]:
-			_startle(w, q, at)
+		var turn := w.tick_n + q._n
+		var many := 1.0
+		if q.mode != "act" and at.distance_squared_to(q.pos) > FAR * FAR:
+			var every := 4 if q.mode in ["flee", "trip"] else 6
+			if turn % every != 0:
+				continue
+			many = every
+		q.t += Tune.DT * many
+		if panic and (many > 1.0 or turn % 6 == 0) and not q.mode in ["flee", "trip", "hit", "down", "act", "hide"]:
+			_startle(w, q)
 		match q.mode:
 			"act":
 				_perform(w, q)
@@ -29,25 +45,32 @@ static func step(w: World) -> void:
 					q.enter("down")
 			"down":
 				q.vel = Vector2.ZERO
-				q.wait -= Tune.DT
+				q.wait -= Tune.DT * many
 				if q.wait <= 0.0:
-					Outbreak.rise(w, q)
+					_settled(w, q)
+			"trip":
+				q.vel = q.vel.move_toward(Vector2.ZERO, 6.0)
+				if q.t > 0.9:
+					q.enter("flee")
 			"gape":
 				Walk.brake(q)
-				q.heed -= Tune.DT
+				q.heed -= Tune.DT * many
 				if q.heed <= 0.0:
 					run(w, q)
+			"hide":
+				Walk.brake(q)
+				if q.fate == "hide" and q.t > 8.0 and turn % 30 == 0 and w.danger_near(q.pos, 90.0):
+					q.fate = ""
+					run(w, q)
 			"flee":
-				var out := Vector2(OUT[q.lane][0], OUT[q.lane][1]) * 16.0
-				if Walk.go(w, q, out, q.speed, w.nav.walk, 16.0, 1.6) or q.t > 60.0:
-					q.gone = true
-					w.cue("visitor_left", q.pos)
+				_flee(w, q, many)
 			"leave":
 				if Walk.go(w, q, w.anchor("bus_far"), 74.0, w.nav.walk, 14.0, 2.0) or q.t > 60.0:
-					q.gone = true
-					w.cue("visitor_left", q.pos)
+					_out(w, q)
 			"stand":
-				if q.post.distance_to(q.pos) > 9.0:
+				if q.kin != "":
+					_tag_along(w, q)
+				elif q.post.distance_to(q.pos) > 9.0:
 					Walk.go(w, q, q.post, 52.0, w.nav.walk, 6.0, 2.0)
 				else:
 					Walk.brake(q)
@@ -55,13 +78,16 @@ static func step(w: World) -> void:
 						q.turn_to(sp.pos - q.pos, 0.08)
 			_:
 				_stroll(w, q, sp)
-		_make_way(w, q)
+		if many == 1.0:
+			_make_way(w, q)
 		if q.vel.length_squared() > 0.5:
 			var from := q.pos
-			w.shift(q, q.vel * Tune.DT)
+			w.shift(q, q.vel * Tune.DT * many)
 			q.walked += q.pos.distance_to(from)
 	if panic and w.tick_n % 60 == 0:
-		_sweep(w, at)
+		_sweep(w)
+	if w.phase == "night" and w.tick_n % 120 == 0:
+		_late(w)
 
 
 static func _stroll(w: World, q: Passer, sp: Thing) -> void:
@@ -82,6 +108,26 @@ static func _stroll(w: World, q: Passer, sp: Thing) -> void:
 		q.wait = w.rng.randf_range(0.0, 3.4) if w.rng.randf() < 0.5 else 0.0
 
 
+static func _tag_along(w: World, q: Passer) -> void:
+	## A child in the afternoon: never still for long, never far from the hand it came with.
+	var kin := w.passer(q.kin)
+	if kin == null or kin.gone:
+		Walk.brake(q)
+		return
+	q.wait -= Tune.DT
+	if q.wait <= 0.0:
+		q.wait = w.rng.randf_range(0.9, 4.0)
+		var to := kin.pos + Vector2.from_angle(w.rng.randf() * TAU) * w.rng.randf_range(11.0, 30.0)
+		q.post = to if w.fits(to, 6.0) and w.sees(kin.pos, to, true) else kin.pos + Vector2(12, 3)
+	var d := q.post - q.pos
+	if d.length() < 3.0:
+		Walk.brake(q)
+		q.turn_to(kin.pos - q.pos, 0.06)
+	else:
+		q.vel = q.vel.lerp(d.normalized() * minf(62.0, d.length() * 4.0), 0.2)
+		q.turn_to(q.vel, 0.24)
+
+
 static func _perform(w: World, q: Passer) -> void:
 	if not q.going:
 		Walk.brake(q)
@@ -89,61 +135,207 @@ static func _perform(w: World, q: Passer) -> void:
 		q.going = false
 
 
-static func _sweep(w: World, at: Vector2) -> void:
-	## Once it is dark, whoever is out of sight and on their way has made it off the campus.
+static func _sweep(w: World) -> void:
 	for i in range(w.crowd.size() - 1, -1, -1):
-		var q := w.crowd[i]
-		if w.phase == "night" and not q.gone and not q.mode in ["act", "hit", "down"] and q.pos.distance_squared_to(at) > 460.0 * 460.0:
-			q.gone = true
-		if q.gone:
+		if w.crowd[i].gone:
 			w.crowd.remove_at(i)
 
 
 # --------------------------------------------------------------------------
 # Panic
 # --------------------------------------------------------------------------
-static func _startle(w: World, q: Passer, _at: Vector2) -> void:
+static func fates(w: World) -> void:
+	## Decided the moment it starts, for those whom nobody is watching. What happens in front of the
+	## player is up to the infected and to luck.
+	var all := 0
+	for q in w.crowd:
+		if q.mode == "act" or q.gone:
+			continue
+		all += 1
+		if q.safe:
+			continue
+		var roll := w.rng.randf()
+		var old := in_quad(q.pos)
+		if roll < 0.13 and old:
+			q.fate = "east"
+		elif roll < 0.18:
+			q.fate = "hide"
+		elif roll < (0.27 if old else 0.36):
+			q.fate = "lost"
+	w.flags.fair = {"all": all, "out": 0, "seen_out": 0, "turned": 0, "down": 0}
+
+
+static func count(w: World, what: String) -> void:
+	var d: Dictionary = w.flags.get("fair", {})
+	if d.has(what):
+		d[what] = int(d[what]) + 1
+
+
+static func _fear(w: World) -> void:
+	## Where somebody is running, or worse. One look into this grid instead of a look at everybody.
+	var g := {}
+	for q in w.crowd:
+		if not q.gone and q.mode in ["flee", "trip", "hit"]:
+			g[Vector2i(q.pos / CELL)] = q.pos
+	if w.player.running:
+		g[Vector2i(w.player.pos / CELL)] = w.player.pos
+	for f in w.fires:
+		g[Vector2i(f.pos / CELL)] = f.pos
+	w._fear_at = g
+
+
+static func _startle(w: World, q: Passer) -> void:
 	for s in w.sick:
 		if s.delay <= 0.0 and s.pos.distance_squared_to(q.pos) < 190.0 * 190.0 and w.sees(q.pos, s.pos, false):
 			run(w, q)
 			return
 	if q.mode == "gape" or q.mode == "leave":
 		return
-	var p := w.player
 	var from := Vector2.INF
-	if p.running and p.pos.distance_squared_to(q.pos) < 120.0 * 120.0 and w.sees(q.pos, p.pos, false):
-		from = p.pos
-	else:
-		for k in w.crowd:
-			if k.mode == "flee" and not k.gone and k.pos.distance_squared_to(q.pos) < 130.0 * 130.0 and w.sees(q.pos, k.pos, false):
-				from = k.pos
+	var m := Vector2i(q.pos / CELL)
+	for y in range(m.y - 1, m.y + 2):
+		for x in range(m.x - 1, m.x + 2):
+			var there: Variant = w._fear_at.get(Vector2i(x, y))
+			if there != null and (there as Vector2).distance_squared_to(q.pos) < 150.0 * 150.0 and w.sees(q.pos, there, false):
+				from = there
 				break
-	if from.is_finite() or (w.is_set("bell") and w.rng.randf() < 0.1):
+	if from.is_finite() or (w.is_set("bell") and w.rng.randf() < 0.07):
 		q.enter("gape")
-		q.heed = w.rng.randf_range(2.4, 6.0)
+		q.heed = w.rng.randf_range(1.8, 5.0) if from.is_finite() else w.rng.randf_range(2.5, 9.0)
 		if from.is_finite():
 			q.face = (from - q.pos).normalized()
-		if w.rng.randf() < 0.6:
+		if w.rng.randf() < 0.5:
 			w.mutter(q, "what%d" % (w.rng.randi() % 6))
 
 
 static func run(w: World, q: Passer) -> void:
-	if q.mode in ["hit", "down", "act", "flee"]:
+	if q.mode in ["hit", "down", "act", "flee", "trip"]:
+		return
+	if q.fate == "hide" and not w.danger_near(q.pos, 120.0):
+		q.enter("hide")
+		q.anim = "cower"
+		q.vel = Vector2.ZERO
 		return
 	q.enter("flee")
 	q.drop_path()
-	q.speed = w.rng.randf_range(88.0, 112.0)
-	var best := 0
-	for i in OUT.size():
-		if Vector2(OUT[i][0], OUT[i][1]).distance_squared_to(q.pos / 16.0) < Vector2(OUT[best][0], OUT[best][1]).distance_squared_to(q.pos / 16.0):
-			best = i
-	q.lane = best
+	q._aim = Vector2.ZERO
+	q.speed = w.rng.randf_range(84.0, 112.0) * (0.72 if q.kind == "elder" else 1.0)
+	q.heed = w.rng.randf_range(0.8, 7.0) if not q.safe and w.rng.randf() < 0.17 else 0.0
+	if q.kin != "":
+		var kin := w.passer(q.kin)
+		q.speed = (kin.speed if kin != null else 100.0) + 8.0
+	elif q.safe:             # with a child on the hand, and nothing would make them let go of it
+		q.speed = 100.0
 	var roll := w.rng.randf()
 	if roll < 0.22:
 		w.cue("scream", q.pos, {"who": q.id, "how": "short" if roll < 0.14 else "long"})
 		w.mutter(q, "scream%d" % (w.rng.randi() % 3), "scream")
 	elif roll < 0.6:
-		w.mutter(q, "run%d" % (w.rng.randi() % 5))
+		w.mutter(q, ("east%d" % (w.rng.randi() % 3)) if q.fate == "east" else ("run%d" % (w.rng.randi() % 5)))
+
+
+static func _flee(w: World, q: Passer, many: float) -> void:
+	if q.kin != "":
+		var kin := w.passer(q.kin)
+		if kin == null or kin.gone:
+			_out(w, q)
+			return
+		if kin.mode == "flee" and q.pos.distance_to(kin.pos) < 120.0:
+			var to := kin.pos - kin.face * 10.0 - q.pos
+			q.vel = q.vel.lerp(to.limit_length(1.0) * q.speed if to.length() > 5.0 else kin.vel, 0.3)
+			q.turn_to(q.vel, 0.3)
+			return
+	if (w.tick_n + q._n) % 20 < int(many):
+		if q._was.distance_squared_to(q.pos) < 16.0:       # something is in the way
+			q._held += 1
+			if _doors(w, q):
+				return
+		else:
+			q._held = 0
+		q._was = q.pos
+	var f := w.way_out(q.fate == "east" and w.phase == "siren")
+	if q._aim == Vector2.ZERO or q.pos.distance_squared_to(q._aim) < 120.0 or (w.tick_n + q._n) % 20 == 0 or many > 1.0:
+		q._aim = f.ahead(q.pos, 1 if q._held > 0 else (3 if many == 1.0 else 2))
+	if f.left(q.pos) <= 2 or q.t > 90.0:
+		if q.fate == "east":
+			q.fate = ""        # nobody gets out there
+			q._aim = Vector2.ZERO
+			return
+		_out(w, q)
+		return
+	var dir := (q._aim - q.pos).normalized()
+	if q._held > 0:              # around whoever is crouching there
+		dir = (dir + Vector2(-dir.y, dir.x) * (0.9 if (q._n + q._held) % 2 == 0 else -0.9)).normalized()
+	if many == 1.0:
+		var fire := Fires.near(w, q.pos, 30.0)
+		if fire != null:
+			dir = (dir + (q.pos - fire.pos).normalized() * 1.2).normalized()
+		for s in w.sick:
+			if s.delay <= 0.0 and s.pos.distance_squared_to(q.pos) < 52.0 * 52.0:
+				dir = (dir + (q.pos - s.pos).normalized() * 0.9).normalized()
+				q.fate = ""
+				break
+		if not q.seen and (w.tick_n + q._n) % 15 == 0 and q.pos.distance_squared_to(w.player.pos) < 330.0 * 330.0 and w.sees(w.player.pos, q.pos, false):
+			q.seen = true
+		if q.heed > 0.0 and q.t > q.heed:
+			q.heed = 0.0
+			q.enter("trip")
+			w.cue("trip", q.pos, {"who": q.id})
+			if w.rng.randf() < 0.6:
+				_drop(w, q)
+			return
+	elif q.fate == "lost" and (w.phase == "night" or w.phase_t > 10.0) and w.rng.randf() < 0.012 * many and not _watched(w, q.pos):
+		_unseen(w, q)
+		return
+	q.vel = q.vel.lerp(dir * q.speed, 0.2 if many == 1.0 else 0.8)
+	q.turn_to(q.vel, 0.26 if many == 1.0 else 3.0)
+	Walk.unstick(q, q.speed)
+
+
+static func _out(w: World, q: Passer) -> void:
+	q.gone = true
+	count(w, "out")
+	if q.seen:
+		count(w, "seen_out")
+	w.cue("visitor_left", q.pos)
+
+
+static func _doors(w: World, q: Passer) -> bool:
+	## Nobody knocks now. A door that will not open is where somebody ends up sitting.
+	for d: Door in w.doors.values():
+		if d.open or d.broken or d.id.begins_with("base") or d._mid.distance_squared_to(q.pos) > 34.0 * 34.0 or (d._mid - q.pos).dot(q._aim - q.pos) < 0.0:
+			continue
+		if d.latched or d.plank > 0.0 or Reach.barred(w, d):
+			if q._held < 3:
+				w.cue("bang", d._mid, {"id": d.id, "angry": false, "hp": d.hp / d._hp_max, "kind": d._kind})
+				return false
+			q.fate = "hide"
+			q.enter("hide")
+			q.anim = "cower"
+			q.vel = Vector2.ZERO
+			return true
+		Gear.swing(w, d, true, false, q.id)
+		q._held = 0
+		return false
+	return false
+
+
+static func _drop(w: World, q: Passer) -> void:
+	w.mark(["bag", "shoe", "phone", "papers"][w.rng.randi() % 4], q.pos + Vector2(w.rng.randf_range(-14, 14), w.rng.randf_range(2, 12)))
+
+
+static func _watched(w: World, at: Vector2) -> bool:
+	return at.distance_squared_to(eye(w)) < 520.0 * 520.0 or at.distance_squared_to(w.player.pos) < 520.0 * 520.0
+
+
+static func _unseen(w: World, q: Passer) -> void:
+	## Far from the player, where nobody is looking. They only find what is left.
+	q.enter("down")
+	q.vel = Vector2.ZERO
+	q.wait = w.rng.randf_range(10.0, 40.0)
+	q.turns = w.rng.randf() < 0.4
+	w.mark("blood", q.pos)
+	_drop(w, q)
 
 
 static func caught(w: World, q: Passer, s: Sick) -> void:
@@ -151,7 +343,8 @@ static func caught(w: World, q: Passer, s: Sick) -> void:
 	q.going = false
 	q.face = (s.pos - q.pos).normalized()
 	q.vel = -q.face * 70.0
-	q.wait = w.rng.randf_range(12.0, 19.0)
+	q.wait = w.rng.randf_range(7.0, 14.0)
+	q.turns = q.role != "" or (w.rng.randf() < 0.82 and not _stays(w, q.pos))
 	s.enter("feed")
 	s.vel = Vector2.ZERO
 	s.face = -q.face
@@ -160,14 +353,60 @@ static func caught(w: World, q: Passer, s: Sick) -> void:
 	w.cue("bitten", q.pos, {"who": q.id})
 	w.mark("blood", q.pos)
 	if w.rng.randf() < 0.5:
-		w.mark(["bag", "shoe", "phone", "papers"][w.rng.randi() % 4], q.pos + Vector2(w.rng.randf_range(-14, 14), w.rng.randf_range(6, 16)))
+		_drop(w, q)
 	w.cue("scream", q.pos, {"who": q.id, "how": "cut"})
 	w.mutter(q, "scream%d" % (w.rng.randi() % 3), "scream")
 
 
+static func _settled(w: World, q: Passer) -> void:
+	## Some time on the ground: they get up, or they do not.
+	if q.turns and Outbreak.rise(w, q):
+		count(w, "turned")
+		return
+	q.gone = true
+	var left := Passer.new()
+	Pack.load_into(left, Pack.save(q))
+	left.gone = false
+	left._prev = left.pos       # not saved, and nothing moves them any more: the picture would look for them at (0, 0)
+	left.turns = q.turns
+	w.lying.append(left)
+	count(w, "down")
+	if w.lying.size() > LIE:
+		for i in w.lying.size():
+			if not _watched(w, w.lying[i].pos) and not in_quad(w.lying[i].pos):
+				w.lying.remove_at(i)
+				break
+
+
+static func in_quad(at: Vector2) -> bool:
+	## The old quad, where the player lives.
+	return at.x < 88.0 * 16.0 and at.y < 47.0 * 16.0
+
+
+static func _stays(w: World, at: Vector2) -> bool:
+	## The first few who fall near the classroom are not all to get up again. Whoever goes out later has to pass them.
+	return in_quad(at) and w.lying.filter(func(q: Passer) -> bool: return in_quad(q.pos)).size() < QUAD_LIE and w.rng.randf() < 0.6
+
+
+static func _late(w: World) -> void:
+	## One of those who have been lying there all the time.
+	if w.flags.has("cut") or int(w.flags.get("late_n", 0)) >= 2 + w.day or w.phase_t < 30.0 or w.rng.randf() > 0.12:
+		return
+	for i in w.lying.size():
+		var q := w.lying[i]
+		var far := q.pos.distance_to(w.player.pos)
+		if q.covered or far < 74.0 or far > 210.0 or q.kind == "child" or not w.sees(w.player.pos, q.pos, false):
+			continue
+		if Outbreak.rise(w, q, true):
+			w.flags.late_n = int(w.flags.get("late_n", 0)) + 1
+			w.lying.remove_at(i)
+			count(w, "turned")
+		return
+
+
 static func _make_way(w: World, q: Passer) -> void:
 	var p := w.player
-	if p.grab == "" or q.mode in ["act", "hit", "down", "flee"]:
+	if p.grab == "" or q.mode in ["act", "hit", "down", "flee", "trip", "hide"]:
 		return
 	var th: Thing = w.things[p.grab]
 	var d := q.pos - th.pos

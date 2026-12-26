@@ -181,6 +181,15 @@ func show_goal() -> void:
 	_goal_t = 0.0
 
 
+func titled() -> bool:
+	return _card.shown > 0.0 or _card.want > 0.0
+
+
+func low() -> int:
+	## Where the right-hand column under the clock is free, design px.
+	return 82 if _goal.shown > 0.0 and _goal.position.x > UiLook.size.x * UiLook.u * 0.5 else 54
+
+
 func box_of(list: Array[Rect2]) -> void:
 	if _near.shown > 0.3:
 		list.append(Rect2(_near.position - Vector2(_near.w / 2.0, 0) * UiLook.u, Vector2(_near.w, 17) * UiLook.u))

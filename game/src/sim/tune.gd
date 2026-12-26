@@ -83,6 +83,8 @@ const DAY_CHASE := 6.5        ## seconds of chase in daylight before it gives up
 const DAY_REST := 11.0        ## and seconds before it bothers again
 const SEARCH := 7.0
 const SICK_HP := 12.0
+const WAVE_HIT := 0.5         ## of the usual power at a door: they strike all at once, not one after the other
+const WAVE_RUN := 94.0        ## the packs of the later nights come running
 const SICK_ENTER := 56.0      ## walking in from the road
 const THUD := 1.0             ## shoved into a wall
 const AMBUSH := 3.0           ## a blow from behind, crouched and unnoticed
@@ -158,6 +160,24 @@ const FOOD_LOW := 30.0         ## below this breath comes back slowly
 const FOOD_EMPTY_AIR := 62.0   ## the most breath an empty stomach allows
 const BREAD := 40.0
 const COLD_FOOD := 35.0
+# --- the day of the fair ---------------------------------------------------------
+const L_ALARM := 42.0          ## a car that somebody knocked against: nearly as far as the chorus
+const L_CAR_CRASH := 48.0
+const ALARM_TIME := 20.0
+const ALARM_USES := 3          ## then the battery of that car is flat
+const FIRE_GROW := 14.0        ## seconds from the first flame until all of it burns
+const FIRE_LAST := 150.0
+const FIRE_SPREAD := 72.0      ## px it can jump
+const BURN_SICK := 4.2         ## seconds one of them runs about in flames
+const SPRAY_LAST := 8.0        ## seconds of powder in one extinguisher
+const SPRAY_REACH := 66.0
+const SPRAY_ARC := 0.72
+const SPRAY_FIRE := 0.55       ## of a full fire, per second
+const BLIND := 3.0
+const L_SPRAY := 9.0
+const L_WAIL := 40.0
+const BURST := 5.0             ## seconds a runner keeps it up
+const L_BABY := 48.0
 const L_GROWL := 8.5          ## one that spots somebody draws in the ones around it
 
 

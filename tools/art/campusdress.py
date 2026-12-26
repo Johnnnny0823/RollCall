@@ -41,6 +41,11 @@ FOOT = {
     "meeting_table": (62, 20, 0), "office_chair": (12, 7, 0), "guitar_stand": (10, 6, 0), "canvas_stack": (26, 8, 0), "magazine_rack": (34, 8, 0),
     "globe": (10, 7, 0), "return_box": (18, 9, 0), "rice_pot": (22, 9, 0), "mop_bucket": (14, 7, 0), "wet_sign": (8, 5, 0), "pingpong": (54, 18, 0),
     "barricade_a": (50, 16, 1), "stack_fallen": (60, 18, 0), "chair_fallen": (14, 7, 0), "beanbag": (16, 8, 0), "bleacher": (64, 22, 0), "cone": (8, 6, 0), "trolley_fallen": (26, 12, 0),
+    # the fair
+    "food_stall": (48, 13, 0), "drink_stall": (48, 13, 0), "game_stall": (48, 13, 0), "craft_stall": (48, 13, 0), "food_truck": (84, 18, 1), "car_c": (32, 42, 0),
+    "car_d": (32, 42, 0), "ring_toss": (52, 18, 0), "dart_wall": (42, 6, 1), "parasol_a": (30, 10, 0), "parasol_b": (30, 10, 0), "stand_deck": (112, 26, 0),
+    "fair_pole": (6, 4, 0), "queue_rope": (32, 4, 0), "fair_sign_a": (20, 7, 0), "fair_sign_b": (14, 6, 0), "gas_bottle": (10, 6, 0), "stage_drum": (20, 9, 0),
+    "flag_stand": (8, 5, 0),
     # from the old quad
     "bench": (30, 7, 0), "bins": (28, 7, 0), "water_cooler": (14, 8, 1), "bookshelf": (30, 10, 1), "cabinet": (26, 10, 1), "shelf_low": (34, 9, 0),
     "shelf_mid": (36, 10, 1), "shelf_tools": (34, 10, 1), "vending": (22, 9, 1), "crates": (30, 16, 1), "crate_stack": (40, 14, 1), "amp": (20, 10, 0),
@@ -91,6 +96,12 @@ for _x, _y, _f in C.CROWD_STAND:
 for _p in C.CROWD_PATHS + [[(40.0, 53.0), (11.0, 90.0), (200.0, 53.0)]]:
     for _x, _y in _p:
         KEEP.append((_x * T - 13, _y * T - 13, _x * T + 13, _y * T + 13, "way of visitors"))
+# 0.4: a hundred people run down here at once, and three places where they leave the campus
+keep(7, 50, 25, 55, "north road, where they run")
+keep(7, 50, 10, 93, "west side, where they run")
+keep(1, 84, 6, 95, "way out: main gate")
+keep(194, 50, 205, 56, "way out: north road")
+keep(196, 111, 205, 117, "way out: south-east")
 BOXES = [(p["x"] - p["bw"] / 2, p["y"] - p["bh"], p["x"] + p["bw"] / 2, p["y"], p["s"]) for p in C.PROPS if p["bw"]]
 
 
@@ -173,6 +184,8 @@ pave(184, 108, 3, 14)         # back door of the library
 pave(171, 41, 5, 3, "i")      # into the stadium
 pave(68 + 71, 98, 2, 21, "i")  # round the pond
 pave(141, 101, 11, 2, "i")
+pave(201, 112, 4, 4, "a")     # the road that leaves in the south-east
+pave(154, 110, 15, 12, "a")   # car park, open to the south road
 pave(141, 117, 11, 2, "i")
 pave(139, 63, 56, 2, "i")     # garden north of the library
 pave(166, 58, 3, 5, "i")
@@ -883,7 +896,7 @@ def street_lamp(x, y):
 
 # the stone with the name stands where the green begins
 put("stone_sign", 18.6, 89.9)
-words("海岬科大", 18.6, 88.65, painted=False)      # cut into the stone: the view writes it on the sprite
+words("洛克大學", 18.6, 88.65, painted=False)      # cut into the stone: the view writes it on the sprite
 # palms: two rows on the green in the middle of the avenue, set off against each other
 for _i in range(16):
     for _x, _y in ((18.5 + _i * 7.5, 89.7), (22.2 + _i * 7.5, 90.9)):
@@ -908,16 +921,16 @@ for _y in (67.6, 86.6, 104.6):
 for _x in (97.5, 109.5, 128.5, 141.5, 153.5, 166.0, 184.0):
     street_lamp(_x, 44.9)
 # main gate
-put("ticket_booth", 8.6, 84.7)
+put("ticket_booth", 12.0, 97.0)
 for _y in (87.0, 92.0):
-    put("bollard", 9.6, _y, True)
+    put("bollard", 10.7, _y, True)
 put("info_map", 12.0, 84.0)
 # festival booths along the front of both halls: groups of three with gaps to run through
-_k = 0
+_row = iter("booth_tent_a food_stall stall1 drink_stall game_stall booth_tent_b craft_stall food_stall stall2 drink_stall craft_stall booth_tent_a game_stall "
+            "food_stall booth_tent_b craft_stall game_stall food_stall drink_stall craft_stall".split())
 for _x0, _n in ((14.8, 3), (28.6, 3), (50.6, 1), (55.0, 3), (77.4, 3), (100.8, 3), (114.4, 3), (128.6, 1)):
     for _i in range(_n):
-        put(("booth_tent_a", "stall1", "booth_tent_b", "stall0", "booth_tent_a", "stall3", "booth_tent_b", "stall2")[_k % 8], _x0 + _i * 4.0, 82.6, True)
-        _k += 1
+        put(next(_row), _x0 + _i * 4.0, 82.6, True)
 for _x in (11.4, 47.2, 73.4):
     put("banner_a", _x, 82.8, True)
 flo("confetti", 12, 80, 118 * T, 5 * T, 900)
@@ -926,7 +939,7 @@ for _x in (13.5, 25, 51, 60, 80, 104, 116, 126):
 for _x in (18.2, 30.2, 51, 61, 80, 104.2, 116.2, 125.4):
     C.lamp("street", _x, 81.6, 60, 1, 74, 26, GOLD, 0.50)
 # south side of the avenue: tables under the trees, bicycles
-for _x in (14.4, 21.0, 27.6, 54.0, 60.6, 81.0, 87.6, 106.4, 119.6):
+for _x in (21.0, 27.6, 54.0, 60.6, 81.0, 87.6, 106.4, 119.6):
     put("picnic_table", _x, 98.6, True)
 for _x in (34.0, 47.6, 100.6, 126.4):
     put("bike_row", _x, 98.5, True)
@@ -949,9 +962,9 @@ for _x, _ys in ((8.4, (62.6, 68.0)), (74.6, (64.4, 72.0, 78.4)), (132.2, (62.6, 
 for _x, _y in ((132.6, 65.6), (75.4, 75.0), (8.0, 105.4)):
     put("bench", _x, _y, True)
 # fronts on the south road
-for _x in (14.0, 23.6, 32.8, 48.6, 58.0, 81.6, 91.8, 108.0, 117.6, 125.6):
+for _x in (14.0, 23.6, 48.6, 58.0, 81.6, 91.8, 117.6, 125.6):
     put("flower_bed", _x, 121.0, True)
-for _x in (19.0, 53.4, 87.0, 113.0):
+for _x in (19.0, 87.0, 113.0):
     put("bike_row", _x, 121.2, True)
 for _x in (39.2,):
     put("bench", _x, 120.9, True)
@@ -972,7 +985,7 @@ put("car_v", 90.6, 18.6)
 put("barricade_a", 84.2, 26.8, True)
 put("bins", 90.9, 24.6, True)
 # south road
-for _x0, _on in ((14, (0, 3)), (108, (1, 2, 4)), (152, (0, 3, 4))):
+for _x0, _on in ((14, (0, 4)), (108, (1, 2, 4)), (152, (4,))):
     for _i in _on:
         put("car_" + next(_cars), _x0 + 2.2 + _i * 4.4, 123.3, True)
 # cross streets
@@ -1026,7 +1039,7 @@ put("bench", 142.0, 96.6, True)
 for _x, _y in ((140.6, 85.0), (143.0, 85.0), (147.6, 98.0), (150.2, 98.0)):
     put("flower_bed", _x, _y, True)
 put("stone_sign", 164.5, 62.4)
-words("海岬科大", 164.5, 61.15, painted=False)
+words("洛克大學", 164.5, 61.15, painted=False)
 put("camphor", 171.6, 61.9)
 put("bench", 162.4, 60.9)
 for _x, _y in ((142.0, 60.6), (150.0, 61.4), (157.4, 60.2), (178.6, 61.2), (186.6, 60.4), (193.0, 61.8), (148.4, 68.4), (156.6, 68.8), (174.4, 68.6), (183.0, 68.8),
@@ -1061,18 +1074,18 @@ put("camphor", 142.0, 120.6, True)
 put("pine", 149.6, 120.4)
 put("info_board", 141.6, 118.6, True)
 # lawn south of the library
-for _x, _y in ((154.6, 115.4), (164.6, 118.8), (172.4, 116.0), (180.6, 119.4), (192.4, 115.2), (159.4, 120.6), (190.4, 120.4)):
+for _x, _y in ((171.6, 118.4), (180.6, 119.4), (192.4, 115.2), (190.4, 120.4)):
     put("camphor", _x, _y, True)
-for _x, _y in ((160.4, 113.2), (168.6, 114.0), (177.0, 113.4)):
+for _x, _y in ((172.6, 113.6), (177.0, 113.4)):
     put("picnic_table", _x, _y, True)
-for _x in (156.4, 164.0, 174.2):
+for _x in (156.4, 160.4, 164.4, 174.2):
     put("flower_bed", _x, 109.2, True)
-for _x in (170.0, 174.6):
+for _x in (172.0, 176.6):
     put("bike_row", _x, 121.2, True)
 for _x, _y in ((182.6, 111.0), (188.6, 116.6)):
     put("bench", _x, _y, True)
-flo("leaves", 152, 108, 43 * T, 14 * T, 260)
-flo("flowers", 158, 116, 90, 40, 0)
+flo("leaves", 170, 108, 25 * T, 14 * T, 170)
+flo("flowers", 174, 116, 90, 40, 0)
 flo("flowers", 188, 113.6, 40, 40, 1)
 # along the eastern wall
 for _i, _y in enumerate((62.6, 71.4, 80.4, 88.4, 97.4, 106.4, 115.4)):
@@ -1089,7 +1102,7 @@ for _y in range(9, 42, 9):
 TRODDEN += [
     ([(24.6, 82.9), (27.5, 81.4), (35, 81.0), (41.8, 81.0)], 6), ([(45.4, 81.2), (56, 81.6), (67.6, 80.6)], 6),
     ([(73.4, 70.0), (74.6, 76), (76.4, 81.6), (91.6, 81.4)], 6), ([(95.4, 81.4), (110, 81.0), (133.6, 79.0)], 6),
-    ([(140, 100.6), (145, 99.8), (150.6, 96.8)], 7), ([(151.4, 103), (151.4, 116)], 6), ([(152, 118), (166, 113.4), (183.6, 109.6)], 8),
+    ([(140, 100.6), (145, 99.8), (150.6, 96.8)], 7), ([(151.4, 103), (151.4, 116)], 6), ([(170, 117), (176, 113.4), (183.6, 109.6)], 8),
     ([(187.4, 112), (195.6, 116)], 7), ([(146.4, 82.6), (150.4, 84.6)], 6), ([(174.4, 63), (184, 59.6), (195.4, 58.2)], 7), ([(146, 66), (153, 69.4), (151, 84)], 7),
     ([(139.4, 60), (150, 62.8)], 7), ([(24, 97.4), (30, 98.2), (36, 97.2)], 6), ([(68, 118), (66.4, 119.4), (45, 120.8)], 6), ([(200.8, 90), (203.6, 97), (201, 104)], 7),
     ([(178.0, 41.6), (190, 40.6), (201.4, 36)], 7), ([(170.8, 41.6), (160, 40.4), (151.4, 34)], 7), ([(148.6, 12), (148.8, 25), (149.4, 38)], 6),
@@ -1099,3 +1112,11 @@ for _x0 in (12, 78):
 flo("leaves", 7, 96, 126 * T, 4 * T, 380)
 flo("leaves", 7, 120, 126 * T, 5 * T, 300)
 flo("leaves", 7, 83, 126 * T, 13 * T, 300)
+
+
+# --------------------------------------------------------------------------
+# 0.4: the anniversary. Stalls, games, the programme on the field, cars, where people stand
+# --------------------------------------------------------------------------
+import fair_dress  # noqa: E402
+
+fair_keys = fair_dress.keys

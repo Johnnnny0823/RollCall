@@ -42,6 +42,7 @@ const TAPES := {
 	"girl": [Color("f3d25c"), Color("fff0a8"), Color("bd8f2c"), INK1],
 	"zhe": [Color("c96f5a"), Color("ea9c80"), Color("8a3f3c"), PAPER],
 	"stu_a": [Color("a44a5c"), Color("cf7480"), Color("6d2b41"), PAPER],
+	"suit": [Color("6c7186"), Color("979db0"), Color("3f4358"), PAPER],
 	"stu_b": [Color("e4e6df"), Color("fbfbf3"), Color("a3aaae"), INK1],
 	"stu_c": [Color("a79fb8"), Color("cdc6d8"), Color("6d6580"), INK1],
 	"voice": [Color("3b3346"), Color("574c64"), Color("17131f"), PAPER],

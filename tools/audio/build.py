@@ -1,6 +1,7 @@
 """Makes every sound of the game from nothing:  python tools/audio/build.py [names...]
 
-Writes game/assets/audio/* and game/data/audio.json. Same code, same bytes: every random stream
+Writes game/assets/audio/* and game/data/audio.json; with names, only those banks and pieces and their
+rows in the table. Same code, same bytes: every random stream
 is seeded by the name of the sound it belongs to. ffmpeg is only the Ogg Vorbis encoder.
 
 Long pieces are one Ogg file each. Short sounds are packed into a few WAV banks. Inside a bank
@@ -28,6 +29,9 @@ import people                                               # registers its soun
 import belongings                                           # so does this one, later: older sounds keep their place in the banks
 import dread                                                # what 0.3.1 added, again in a bank of its own
 import outbreak                                             # and this one, into two banks of its own
+import street                                               # version 0.4: things on the day of the fair
+import wild                                                 # and throats
+import fair
 import places
 import song
 import tunes
@@ -63,9 +67,11 @@ PIECES = {
     "bell": (ambience.bell, 4.0, False),
     "blackout": (ambience.blackout, 5.0, False),
     **places.PIECES,
+    **fair.PIECES,
 }
 MOST = 1.5             # dB; the files peak at -3 dBFS, so nothing is ever mixed above -1.5
-BANKS = ["steps", "gear", "doors", "body", "sick", "voice", "desk", "dread", "scene", "cry"]
+BANKS = ["steps", "gear", "doors", "body", "sick", "voice", "desk", "dread", "scene", "cry", "street", "wild"]
+SLOW = ["wild", "scene", "cry", "street"]
 
 
 def make_piece(name: str) -> dict:
@@ -119,7 +125,7 @@ def job(name: str):
 def main(only: list[str]) -> None:
     os.makedirs(files.OUT, exist_ok=True)
     t0 = time.time()
-    todo = [n for n in ["scene", "cry"] + list(PIECES) + BANKS[:-2] if not only or n in only]     # the slow ones first
+    todo = [n for n in SLOW + list(PIECES) + [b for b in BANKS if b not in SLOW] if not only or n in only]
     done = {}
     with ProcessPoolExecutor(min(WORKERS, len(todo))) as pool:
         for f in as_completed([pool.submit(job, n) for n in todo]):
@@ -127,7 +133,7 @@ def main(only: list[str]) -> None:
             done[name] = out
             print(f"  {name:12s} {took:5.1f} s", flush=True)
     if only:
-        print("partial build: audio.json left alone unless every part is made")
+        patch(done)
         return
     first = done["song"]
     env = first.pop("env")
@@ -150,6 +156,23 @@ def main(only: list[str]) -> None:
     size = sum(os.path.getsize(os.path.join(files.OUT, n)) for n in keep)
     print(f"{len(keep)} files, {size / 1e6:.2f} MB, {len(sounds)} short sounds, {sum(len(s['takes']) for s in sounds.values())} takes, {time.time() - t0:.0f} s")
     print("hash", digest(keep))
+
+
+def patch(done: dict) -> None:
+    """After a partial build: put the new rows into the table that is there, in the order a full build gives them."""
+    if not os.path.exists(DATA):
+        print("partial build: there is no audio.json yet, so none was written")
+        return
+    with open(DATA, encoding="utf-8") as f:
+        table = json.load(f)
+    if "env" in done.get("song", {}):
+        table["song"]["env"] = done["song"].pop("env")
+    rows = {b: done.get(b) or {n: q for n, q in table["sfx"].items() if q["bank"] == b} for b in BANKS}
+    table["sfx"] = {n: q for b in BANKS for n, q in rows[b].items()}
+    table["pieces"] = {n: done.get(n) or table["pieces"][n] for n in PIECES if n in done or n in table["pieces"]}
+    with open(DATA, "w", encoding="utf-8", newline="\n") as f:
+        f.write(pretty(table))
+    print("partial build: new rows for " + ", ".join(sorted(done)))
 
 
 def pretty(table: dict) -> str:

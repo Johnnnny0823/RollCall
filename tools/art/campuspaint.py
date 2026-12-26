@@ -8,7 +8,7 @@
 The old quad is painted by mappaint.py and pasted in; around it the plan of campusdef.py is coloured by campusfloors.py
 (materials) and campuswalls.py (faces, windows, stairs, things on walls), furnished by campusdress.py.
 
-  python tools/art/campuspaint.py                 about a minute
+  python tools/art/campuspaint.py                 about a minute; with RC_OUT=folder it writes there instead (fair_out.py)
   python tools/art/campuspaint.py --mock OUT.png X Y W H [SCALE]     crop in tiles, with the furniture standing in it
 """
 from __future__ import annotations
@@ -22,6 +22,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fair_out  # noqa: E402  before anything that asks px.py where to write
 import campusdef as C  # noqa: E402
 import campusfloors as F  # noqa: E402
 import campuswalls as WL  # noqa: E402
@@ -39,6 +40,7 @@ OW, OH = C.M.W, C.M.H                       # the old quad, tiles
 CODE, FLOOR, ROOF = WL.CODE, WL.FLOOR, WL.ROOF
 GAP = (18, 46, 6, 4)                        # the only tiles of the old block that may change: the south gate
 DARK = rgb("#15121c")
+OUT_EAST = ((50, 56), (112, 116))           # rows where a road goes through the eastern wall
 
 
 def up(m: np.ndarray) -> np.ndarray:
@@ -797,6 +799,30 @@ def surroundings(im: Img) -> None:
         im.vl(x, 126 * T + 4, 8, rgb("#6e4038"))
 
 
+def ways_out(im: Img) -> None:
+    """Two roads leave the campus through the eastern wall and go on until they are lost in the shade of the trees."""
+    X0, X1 = 205 * T, W * T
+    for y0, y1 in OUT_EAST:
+        Y0, Y1 = y0 * T, y1 * T
+        p = Pad(X0, Y0, X1 - X0, Y1 - Y0)
+        im.a[p.cut][..., :3] = np.clip(F.asphalt(p), 0, 255).astype(np.uint8)
+        for y, kerb in ((Y0 - 7, Y0 - 1), (Y1, Y1)):       # a strip of pavement and the kerb on both sides
+            im.rect(X0 + 14, y, X1 - X0 - 14, 7, rgb("#9c9189"))
+            im.hl(X0 + 14, kerb, X1 - X0 - 14, rgb("#cdc3b2"))
+        im.hl(X0 + 14, Y1 + 7, X1 - X0 - 14, rgb("#241d2d"))
+        dashes(im, 205, W, (Y0 + Y1) // 2 - 1, YELLOW)
+        for Y in (Y0 - 20, Y1 - 4):                        # the wall ends in two posts
+            im.rect(X0 - 3, Y, 22, 12, rgb("#a79c97"))
+            im.hl(X0 - 3, Y, 22, rgb("#cdc1b1"))
+            im.rect(X0 - 3, Y + 12, 22, 13, rgb("#8a5648"))
+            im.hl(X0 - 3, Y + 12, 22, rgb("#b98068"))
+            im.hl(X0 - 3, Y + 18, 22, rgb("#6e4038"))
+            im.frame(X0 - 4, Y - 1, 24, 27, rgb("#3b3344"))
+            im.blend(X0 - 3, Y + 26, 24, 5, rgb("#1e1630"), 0.30)
+        for x in range(X0 + 20, X1):
+            im.blend(x, Y0 - 8, 1, Y1 - Y0 + 17, rgb("#0d0b14"), min(0.86, 0.96 * ((x - X0 - 20) / (X1 - X0 - 24)) ** 1.3))
+
+
 # --------------------------------------------------------------------------
 # Indoors: what is painted on floors
 # --------------------------------------------------------------------------
@@ -959,7 +985,7 @@ SPR = {}
 def sprite_size(n: str, v=None):
     if not SPR:
         for f in ("props", "place", "extras"):
-            q = os.path.join(DATA, f + ".json")
+            q = fair_out.find(f + ".json")
             if os.path.exists(q):
                 for k, r in json.load(open(q, encoding="utf-8")).items():
                     if isinstance(r, list) and len(r) >= 6:
@@ -980,6 +1006,8 @@ def sun_mask(dx: float, dy: float, day: bool) -> np.ndarray:
         q = (slice(b["y"], b["y"] + b["h"]), slice(b["x"], b["x"] + b["w"]))
         b_h[q] = TALLS[b["style"]]                         # the storeys above are there, even if we look into the ground floor
     b_h[:, 205:] = np.maximum(b_h[:, 205:], 30)
+    for y0, y1 in OUT_EAST:
+        b_h[y0:y1, 205:] = 0
     b_h[:47, 88:94] = 34
     b_h[(CODE == C.LOW) & (FLOOR != "q")] = 13
     b_h[(CODE == C.TALL)] = 30
@@ -1107,6 +1135,7 @@ def paint() -> Img:
     surroundings(im)
     stands(im)
     boundary(im)
+    ways_out(im)
     for x0, x1, y, s, out in WL.runs():
         a = WL.face_art(x0 * T, y * T, (x1 - x0) * T, s)
         WL.lay(im, x0 * T, y * T, a)
@@ -1178,10 +1207,6 @@ def east_street(im: Img, wet: np.ndarray) -> None:
         im.blend(int(x * T), 0, 7, 24 * T, rgb("#454252"), 0.22)
     for y in range(2, 23 * T, 26):
         im.rect(int(87.1 * T), y, 3, 14, rgb("#c9a24a"))
-    # what the bus left behind when it went sideways
-    for k in range(2):
-        for i in range(120):
-            im.blend(int(86.2 * T + k * 20 + 14 * np.sin(i / 38.0)), 5 * T + i, 4, 1, rgb("#1e1b26"), 0.55)
     for i in range(40):                                            # the town beyond, where nothing burns any more
         im.blend(X0, i, X1 - X0 + 16, 1, rgb("#0d0b14"), 0.92 * (1 - i / 40.0))
     wet[:Y1 + 8, X0:X1] = np.maximum(wet[:Y1 + 8, X0:X1], 0.55)
@@ -1204,7 +1229,7 @@ def build() -> None:
     for k, s in suns.items():
         save(f"sun_{k}.png", (np.clip(s, 0, 1) * 255).astype(np.uint8), "L")
     save("wet.png", (np.clip(wet, 0, 1) * 255).astype(np.uint8), "L")
-    write_json("map.json", C.export())
+    write_json("map.json", {**C.export(), **(D.fair_keys() if D else {})})
 
 
 # --------------------------------------------------------------------------
@@ -1340,6 +1365,19 @@ def grating(im, X, Y, w, h=6):
     drain(im, X, Y, w, h)
 
 
+def bays(im, X, Y, n, step, h):
+    """Lines of a car park, n places side by side."""
+    for i in range(n + 1):
+        mark(im, X + i * step, Y, 2, h, WHITE, 0.30, "a")
+    mark(im, X, Y, n * step + 2, 2, WHITE, 0.30, "a")
+
+
+def chalk(im, X, Y, w, h):
+    """A field for a game, strewn on the lawn or drawn on paving."""
+    for x, y, a, b in ((X, Y, w, 2), (X, Y + h, w + 2, 2), (X, Y, 2, h), (X + w, Y, 2, h)):
+        mark(im, x, y, a, b, WHITE, 0.24)
+
+
 def flowers(im, X, Y, w, h, kind=0):
     """Low flowers in the grass."""
     r = rng(f"flowers{X},{Y}")
@@ -1353,7 +1391,7 @@ def flowers(im, X, Y, w, h, kind=0):
 
 
 FLOOR_ART = dict(papers=papers, confetti=confetti, leaves=leaves, rug=rug, border=border, spill=spill, splats=splats, cable=cable, footprints=footprints,
-                 tape=tape, floor_arrow=floor_arrow, slab_path=slab_path, tactile=tactile, grating=grating, flowers=flowers)
+                 tape=tape, floor_arrow=floor_arrow, slab_path=slab_path, tactile=tactile, grating=grating, flowers=flowers, bays=bays, chalk=chalk)
 
 
 # --------------------------------------------------------------------------

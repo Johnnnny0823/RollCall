@@ -3,9 +3,10 @@ extends RefCounted
 ## Every word the player reads. Keys are stable, text is Traditional Chinese (Taiwan).
 ## {0} is filled in by the caller.
 
-const NAMES := {"cen": "阿岑", "you": "阿佑", "man": "小滿", "player": "你", "pa": "校園廣播", "guard": "林伯", "girl": "黃外套女生", "zhe": "阿哲", "stu_a": "阿妤", "stu_b": "家豪", "stu_c": "小昀", "voice": "門後的聲音"}
+const NAMES := {"cen": "阿岑", "you": "阿佑", "man": "小滿", "player": "你", "pa": "校園廣播", "guard": "林伯", "girl": "黃外套女生", "zhe": "阿哲", "stu_a": "阿妤", "stu_b": "家豪", "stu_c": "小昀", "voice": "門後的聲音", "suit": "許先生"}
 
 const SAY := {
+	"door_worn": "教室的門被撞鬆了。天黑前要釘木板，或用桌子擋住。",
 	# --- afternoon ---
 	"cen_intro": "音箱交給你推。電源有兩個，舞台前一個，中庭一個，你挑。",
 	"cen_wheel": "不急，慢慢推。",
@@ -22,6 +23,10 @@ const SAY := {
 	"cen_closing": "我把麥克風線收完就回去。",
 	"cen_siren": "剛剛那聲尖叫…不是表演吧？",
 	"you_bell": "有人按了火警鈴。哪裡失火了？",
+	"cen_baby": "…你有聽到嗎？那是嬰兒。", "you_baby": "那是…嬰兒在哭？", "man_baby": "有小孩…有小孩在外面…",
+	"baby_quiet": "……哭聲停了。", "baby_hold": "沒事。沒事。…我們慢慢走。", "suit_look": "嬰兒車…是他推出來的。",
+	"man_baby_home": "給我。我會抱。…他好小。", "you_baby_home": "先放這裡。他沒有受傷，只是累了。", "cen_baby_home": "他不哭了耶。…你好厲害。",
+	"man_suit": "就是他。車是他推出去的，我看到了。",
 	"you_talk0": "今天擦傷六個，全部是套圈圈來的。",
 	"you_talk1": "紗布的包裝紙拿來摺紙鶴剛剛好。別笑。",
 	"you_talk2": "第七隻了。摺到一千隻要多少傷患啊。",
@@ -160,6 +165,7 @@ const ACT := {
 	"roll": "開始點名", "clue_cen": "看阿岑的空位", "clue_you": "看阿佑的空位", "clue_man": "看小滿的空位",
 	"breakfast": "吃早餐", "plan": "看今天的黑板", "intercom": "用分區廣播", "supplies": "搬補給箱",
 	"pick_plate": "撿起護片（{0}）", "pick_pick": "撿起開鎖工具（{0}）", "pick_lock": "撬開置物櫃（{0} 道鎖）", "need_pick": "置物櫃鎖著", "pick_door": "撬開門鎖（{0} 道鎖）",
+	"ext": "拿滅火器", "pick_ext": "撿起滅火器", "baby_take": "抱起嬰兒", "baby_lay": "把嬰兒放下", "baby_soothe": "哄嬰兒",
 	"stairs_up": "上樓", "stairs_down": "下樓", "look_out": "往窗外看", "stash": "把材料收進箱子（{0}）", "wait_dark": "休息，等天黑", "chat": "搭話",
 	"meet_guard": "跟林伯說話", "meet_zhe": "跟阿哲說話", "meet_stu_a": "跟阿妤說話", "meet_stu_b": "跟家豪說話", "meet_stu_c": "跟小昀說話",
 }
@@ -181,7 +187,7 @@ const WHY := {
 	"full": "背包滿了", "crate": "雙手抱著箱子，拿不了別的", "bag": "背包滿了", "empty": "背包裡沒有可以丟的東西", "no_room": "轉不過去",
 	"mate": "還有人倒在地上", "well": "沒有受傷", "no_dressing": "沒有繃帶，也沒有護理包",
 	"wave": "他們還在往這邊來", "dusk": "天快黑了", "self": "", "wheels": "推著東西上不了樓梯", "mats": "材料不夠", "no_weapon": "手上沒有武器", "whole": "武器還很好，不用修", "no_door": "要站在關好的教室門邊",
-	"no_points": "還沒有點數，升級才有", "mastered": "已經學到頂了",
+	"baby": "雙手抱著嬰兒", "no_points": "還沒有點數，升級才有", "mastered": "已經學到頂了",
 }
 
 ## Things in the bag: [name, one line about it].
@@ -190,6 +196,7 @@ const ITEM := {
 	"kit": ["護理包", "傷口全部恢復，也能把倒下的人完全救起來。"], "bandage": ["繃帶", "恢復一格血，扶人起來也比較快。"],
 	"battery": ["電池", "音箱、檯燈和電鍋都靠它。"], "crate": ["補給箱", "要用兩隻手抱。"], "bread": ["麵包", "壓扁了，還能吃。"],
 	"mop": ["拖把", "打得到，但打不痛。容易斷。"], "bat": ["鋁棒", "結實。揮起來很吵。"],
+	"ext": ["滅火器", "按住攻擊鍵噴。能滅火，也能噴得他們看不見。"],
 	"spike": ["釘棒", "打得最重，動作慢一點。"], "spear": ["長柄刀", "刺得遠，也最安靜。"],
 	"sleeve": ["護臂", "擋得住一口。"], "pad": ["運動護具", "擋得住兩口。"], "pack": ["登山背包", "多六格空間。"],
 	"cloth": ["布條", "材料。"], "tape": ["膠帶", "材料。"], "wood": ["木條", "材料。"], "scrap": ["零件", "材料。釘子、鐵片、發條。"],
@@ -211,22 +218,32 @@ const SKILL := {
 const MUTTER := {
 	"what0": "他們在跑什麼？", "what1": "在拍片喔？", "what2": "欸，那邊怎麼了？", "what3": "有明星嗎？", "what4": "是不是失火了？", "what5": "大家在跑，要跟嗎？",
 	"run0": "快跑！", "run1": "不要停！", "run2": "他咬人！", "run3": "往側門！", "run4": "不要拍了，走啊！",
+	"east0": "廣播說往東邊！", "east1": "東校門，快！", "east2": "跟著廣播走！",
+	"met_runner": "那個…會跑。", "met_wailer": "他在叫…他在叫其他人。", "met_breaker": "那是…吉祥物？…不要讓他靠近門。",
+	"baby_look": "他們全部往那邊去了…", "suit0": "不要看我…他們追的是聲音…", "suit1": "我也沒有辦法！", "suit_beg0": "拜託…拜託你…", "suit_beg1": "我知道你們在裡面！", "suit_beg2": "他們來了！開門！",
 	"scream0": "啊——！", "scream1": "不要——！", "scream2": "救命——！", "wail0": "不要過來…", "wail1": "為什麼要開門…", "wail2": "媽…",
 	"breath0": "……", "breath1": "…走了嗎？", "phone0": "不要響，不要響…", "dark0": "不要開燈…不要開燈…", "can0": "拿一個就好。拿了就回來。", "can1": "今天禮拜幾…？", "lit0": "是…是你嗎？",
 	"last0": "…幫我…開門…", "last1": "…還有…人嗎…", "last2": "…到…", "last3": "…我媽…在等我…", "last4": "…不要…推…", "last5": "…好冷…",
 	"last6": "…我沒有…被咬…", "last7": "…下一節…哪間…", "last8": "…手機…借我…", "last9": "…等我…一下…", "last10": "…老師…我有來…", "last11": "…好餓…",
 	"last12": "…我的號碼牌…幾號…", "last13": "…學長…社團…怎麼走…", "last14": "…不要…關燈…", "last15": "…剛剛…誰咬我…", "last16": "…沒事…只是擦傷…", "last17": "…媽…我晚點…回去…",
-	"last18": "…排隊…不要插隊…", "last19": "…找零…三十…", "last20": "…我的鞋子呢…", "last21": "…牠還在…後面嗎…", "last22": "…報告…明天交…", "last23": "…打不通…打不通…",
+	"last18": "…排隊…不要插隊…", "last19": "…找零…三十…", "last20": "…我的鞋子呢…", "last21": "…他還在…後面嗎…", "last22": "…報告…明天交…", "last23": "…打不通…打不通…",
 	"last24": "…這裡…哪一棟…", "last25": "…你先走…", "last26": "…不要…丟下我…", "last27": "…幫我拍…一張…", "last28": "…等我…拿外套…", "last29": "…頭…好重…",
 	"last30": "…你不要…看我…", "last31": "…燈…亮了嗎…", "last32": "…我認識你…", "last33": "…電梯…壞了…", "last34": "…一二三…木頭人…", "last35": "…快到了…快到了…",
 	"door0": "…有人在嗎？", "door1": "我是…隔壁班的。", "door2": "讓我進去…好不好？", "door3": "我知道…你在裡面。", "door4": "開一下，外面好多人。", "door5": "他們走了…可以開了。", "door6": "我同學…在裡面嗎？", "door7": "…拜託。",
-	"song_far": "歌傳不到這裡，牠們根本沒聽見。", "street_dark": "公車後面…整條街都是。不能再過去了。", "street_day": "牠們就是從這條街下來的。先不要出去。",
+	"song_far": "歌傳不到這裡，他們根本沒聽見。", "street_dark": "公車後面…整條街都是。不能再過去了。", "street_day": "他們就是從這條街下來的。先不要出去。",
 	"chat0": "炒麵排超久。", "chat1": "等一下抽獎，你要留嗎？", "chat2": "氣球一個五十，搶錢喔。", "chat3": "我手機剩三趴。", "chat4": "體育館那邊有系際盃。", "chat5": "熱死了，有沒有賣冰？",
-	"chat6": "你有看到我的傘嗎？", "chat7": "教學大樓我修過三次課，都在三樓。", "chat8": "圖書館今天居然有開。", "chat9": "晚上會下雨欸。", "chat10": "我阿嬤說要買那個手工皂。", "chat11": "椰林大道上不要站樹下，葉子會掉。",
+	"chat6": "你有看到我的傘嗎？", "chat7": "教學大樓我修過三次課，都在三樓。", "chat8": "圖書館今天居然有開。", "chat9": "晚上會下雨欸。", "chat10": "我阿嬤說要買那個手工皂。", "chat11": "向陽大道上不要站樹下，葉子會掉。",
+}
+## What the loudspeakers say. calm: the afternoon. wrong: they still think that it is a fire.
+const PA := {
+	"calm_0": "撿到一支黑色手機的同學，失主在服務台哭。", "calm_1": "套圈圈攤位提醒您，鵝是道具，不能帶走。", "calm_2": "三點半，大操場，系際拔河決賽。",
+	"calm_3": "停在消防車道的白色轎車，請盡快移車。", "calm_4": "走失的小朋友在服務台，他說他沒有走失，是媽媽走失。", "calm_5": "四十二週年校慶，謝謝各位學長姊回來。",
+	"calm_6": "抽獎券請保留到五點，頭獎是電風扇。",
+	"wrong_0": "各位來賓請勿驚慌，請往東校門方向疏散。", "wrong_1": "東校門…請往東校門…那邊的人，你們在做什麼？",
 }
 ## Place and time at the start of a scene.
 const CAPTION := {
-	"gate": "東校門", "t102": "同一時間，教學大樓 102 教室", "showers": "同一時間，體育中心淋浴間", "canteen": "同一時間，學生餐廳廚房", "e201": "同一時間，電學大樓 2 樓",
+	"gate": "東校門", "pack": "東校門", "t102": "同一時間，教學大樓 102 教室", "showers": "同一時間，體育中心淋浴間", "canteen": "同一時間，學生餐廳廚房", "e201": "同一時間，電學大樓 2 樓",
 }
 ## The blackboard from the second day on.
 const PLAN := {
@@ -243,6 +260,10 @@ static func say(key: String) -> String:
 
 static func mutter(key: String) -> String:
 	return MUTTER.get(key, key)
+
+
+static func pa(key: String) -> String:
+	return PA.get(key, key)
 
 
 static func caption(key: String) -> String:

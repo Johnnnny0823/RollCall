@@ -50,6 +50,7 @@ func reset() -> void:
 		_orders.run = false
 		_orders.sneak = false
 		_orders.use = false
+		_orders.spray = false
 
 
 func _tapped(action: String) -> bool:
@@ -71,6 +72,7 @@ func _held(o: Orders) -> void:
 	o.run = _run_on if Settings.on("toggle_run") else Input.is_action_pressed("run")
 	o.sneak = _sneak_on if Settings.on("toggle_sneak") else Input.is_action_pressed("sneak")
 	o.use = Input.is_action_pressed("use")
+	o.spray = Input.is_action_pressed("strike")
 	o.toggle_grab = Settings.on("toggle_grab")
 
 

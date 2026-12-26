@@ -18,18 +18,19 @@ const FIST := {
 	"any": [[[-7, -9]], [[1, -10]]],
 }
 ## How a weapon is carried: its angle from the front, where up is -PI / 2, and from the side.
-const SLOPE := {"mop": [-1.96, -0.60], "bat": [-2.05, -0.72], "spike": [-2.05, -0.72], "spear": [-1.86, -0.34]}
+const SLOPE := {"mop": [-1.96, -0.60], "bat": [-2.05, -0.72], "spike": [-2.05, -0.72], "spear": [-1.86, -0.34], "ext": [0.0, 0.0]}
 
 
 ## What to show when a sheet has no such movement: the next best one, and so on.
 const INSTEAD := {
-	"knock": "bang", "bang": "work", "cower": "crouch", "crouch": "sneak", "peek": "alert", "alert": "idle", "fall": "lie", "lie": "down", "down": "sit", "sit": "idle",
+	"wail": "alert", "pant": "stagger", "knock": "bang", "bang": "work", "cower": "crouch", "crouch": "sneak", "peek": "alert", "alert": "idle", "fall": "lie", "lie": "down", "down": "sit", "sit": "idle",
 	"rise": "stagger", "stagger": "hurt", "hurt": "idle", "feed": "eat", "eat": "work", "work": "idle", "windup": "alert", "lunge": "run", "run": "walk", "sneak": "sit",
 	"limp": "walk", "push": "walk", "carry": "walk", "shove": "work", "throw": "work", "raise": "idle", "phone": "idle", "walk": "idle",
 }
 const LYING := ["down", "fall", "feed", "rise"]        ## these are drawn from one side only
-const FPS := {"idle": 2.8, "work": 5.0, "knock": 7.0, "peek": 1.6, "cower": 3.0, "feed": 4.0, "phone": 1.6, "sit": 1.4, "bang": 6.0, "alert": 5.0, "windup": 5.0, "lunge": 8.0, "raise": 6.0}
+const FPS := {"idle": 2.8, "work": 5.0, "knock": 7.0, "peek": 1.6, "cower": 3.0, "feed": 4.0, "phone": 1.6, "sit": 1.4, "bang": 6.0, "alert": 5.0, "windup": 5.0, "lunge": 8.0, "raise": 6.0, "wail": 7.0, "pant": 3.4}
 const BITE := 0.17                  ## seconds the leap onto somebody takes in the picture
+const TURNING := 0.34               ## how long they still look alive once they begin to move
 const RISE := 1.6                   ## seconds the simulation gives them to get up
 const FAR := 90.0                   ## px beyond the picture at which nobody is looked after any more
 
@@ -42,6 +43,8 @@ class Actor:
 	var node: Sprite2D
 	var mirror: Sprite2D
 	var spot: Sprite2D
+	var cover: Sprite2D             ## the sheet somebody has laid over them
+	var breed := ""                 ## what kind of infected the sheet was chosen for
 	var hold: Sprite2D              ## what they carry
 	var fist: Sprite2D              ## the weapon in the player's hand
 	var casts: Array[Sprite2D] = []
@@ -136,7 +139,7 @@ func reset() -> void:
 
 
 func _free(a: Actor) -> void:
-	for n: Node in [a.node, a.mirror, a.spot, a.hold, a.fist]:
+	for n: Node in [a.node, a.mirror, a.spot, a.hold, a.fist, a.cover]:
 		if n != null:
 			n.queue_free()
 	for c in a.casts:
@@ -176,8 +179,49 @@ func _actor(b: Body, kind: String, skin: String) -> Actor:
 	return a
 
 
+static func skin_of(b: Body, kind := "") -> String:
+	## Name of the sheet for a visitor or an infected.
+	if b is Sick:
+		return "sick_" + (kind if kind != "" else ((b as Sick).role if (b as Sick).role != "" else "c%d" % (b as Sick).look))
+	var q := b as Passer
+	return "crowd_" + (q.role if q.role != "" else "c%d" % q.look)
+
+
+func _dress(a: Actor, skin: String, sheet: String, m: Material) -> void:
+	## Other clothes for somebody who is already there.
+	a.sheet = sheet
+	var tex := _skin(skin, sheet, a.id.hash())
+	a.rows = int(tex.get_height() / FRAME.y)
+	for s: Sprite2D in [a.node, a.mirror]:
+		s.frame = 0
+		s.texture = tex
+		s.vframes = a.rows
+	a.node.material = m
+	a.asked = ""
+	a.anim = ""
+	a.drawn = []
+
+
+func _became(who: String, n: int) -> void:
+	## The one who was bitten stands up as one of them: the same actor goes on, so nothing can blink.
+	var a: Actor = actors.get(who)
+	var id := "sick_%d" % n
+	if a == null or actors.has(id):
+		return
+	actors.erase(who)
+	a.id = id
+	a.kind = "sick"
+	a.act = "turning"
+	a.clear = 1.0
+	a.want = 1.0
+	actors[id] = a
+
+
 func _skin(want: String, kind: String, salt: int) -> Texture2D:
 	## A named person whose own clothes are not drawn yet borrows some.
+	if not ResourceLoader.exists("res://assets/art/%s.png" % want) and want.get_slice("_", 1).trim_prefix("c").is_valid_int():
+		var look := want.get_slice("_", 1).trim_prefix("c").to_int()
+		return _art.sheet("%s_c%d" % [want.get_slice("_", 0), look % 6])
 	if ResourceLoader.exists("res://assets/art/%s.png" % want):
 		return _art.sheet(want)
 	if not _missing.has(want):
@@ -229,8 +273,18 @@ func frame(w: World, alpha: float, dt: float, seen: Rect2, here: int) -> void:
 		if _wide.has_point(s.pos):
 			_fallen(w, s, alpha)
 	for q in w.crowd:
-		if not q.gone and _wide.has_point(q.pos):
-			_passer(w, q, alpha)
+		if q.gone or not _wide.has_point(q.pos):
+			continue
+		var a: Actor = actors.get(q.id)
+		if a != null and not a.shown and not _seen.has_point(q.pos):      # ready beside the picture; nothing to draw yet
+			a.tick = _tick
+			a.at = q.pos
+			a.walked = q.walked
+			continue
+		_passer(w, q, alpha)
+	for q in w.lying:
+		if _wide.has_point(q.pos):
+			_lies(w, q, alpha)
 	for id: String in actors.keys():
 		var a: Actor = actors[id]
 		if a.tick != _tick:
@@ -298,6 +352,8 @@ func _play(a: Actor, anim: String, frame_n: int, lift := 0.0, sort := 0.0) -> vo
 			a.drawn = []
 			for n: Sprite2D in [a.node, a.spot, a.mirror, a.casts[0], a.casts[1]]:
 				n.visible = false
+			if a.cover != null:
+				a.cover.visible = false
 		return
 	a.shown = true
 	var dir := a.dir if int(def.dirs) > 1 else 0
@@ -346,6 +402,9 @@ func _play(a: Actor, anim: String, frame_n: int, lift := 0.0, sort := 0.0) -> vo
 
 func _lamp_side(foot: Vector2) -> Vector2:
 	## Eight directions, so the lit edge is always exactly one texel wide.
+	if _light.fire_power > 0.08 and foot.distance_squared_to(_light.fire_at) < 190.0 * 190.0:
+		var d := (_light.fire_at - foot).normalized()
+		return Vector2(signf(d.x) if absf(d.x) > 0.38 else 0.0, signf(d.y) if absf(d.y) > 0.38 else 0.0)
 	if _light.night > 0.5:
 		var d := Vector2.ZERO
 		if _light.speaker_power > 0.02:
@@ -396,6 +455,9 @@ func _player(w: World, alpha: float) -> void:
 	elif p.shove_t > 0.0:
 		var e := Tune.SHOVE_TIME - p.shove_t
 		_play(a, "shove", 1 if e < 0.05 else (2 if e < 0.18 else (3 if e < 0.27 else 0)))
+	elif p.spraying:                  # leaning into it with both hands
+		a.jolt = -p.face * (0.6 if fposmod(_t, 0.10) < 0.05 else 0.0)
+		_play(a, "shove", 2)
 	elif p.throw_t > 0.0:
 		var e := 0.36 - p.throw_t
 		_play(a, "throw", 1 if e < 0.04 else (2 if e < 0.18 else 3))
@@ -408,7 +470,7 @@ func _player(w: World, alpha: float) -> void:
 			_play(a, "sit", _loop(a, 3.0))
 		else:
 			_play(a, "work", _loop(a, 7.0))
-	elif load in ["crate", "battery"]:
+	elif load in ["crate", "battery", "baby_held"]:
 		_play(a, "carry", int(a.cycle) if going else 0)
 	elif going:
 		_play(a, "sneak" if p.sneak else ("run" if p.running else "walk"), int(a.cycle))
@@ -423,6 +485,8 @@ func _player(w: World, alpha: float) -> void:
 func _load(w: World) -> String:
 	## The crate takes both arms. Anything else is only in the hands while no weapon is; then
 	## it stays in the bag.
+	if w.player.cradle:
+		return "baby_held"
 	if w.held("crate") != null:
 		return "crate"
 	if Act.armed(w) != null:
@@ -441,8 +505,10 @@ func _carry(a: Actor, what: String, m: Material) -> void:
 	_art.dress(s, {"crate": "bread_crate", "ring": "thing_ring"}.get(what, what))
 	s.material = m
 	var side := -1.0 if a.left else 1.0
-	var big := what in ["crate", "battery"]
+	var big := what in ["crate", "battery", "baby_held"]
 	var at := Vector2(0, -8) if a.dir != 2 else Vector2(9 * side, -9)
+	if what == "baby_held":           # held against the chest
+		at = Vector2(0, -7) if a.dir != 2 else Vector2(6 * side, -7)
 	if not big:       # small things hang from one hand
 		at = Vector2(8, -8) if a.dir == 0 else (Vector2(-8, -8) if a.dir == 1 else Vector2(3 * side, -8))
 	var behind := a.dir == 1
@@ -508,12 +574,32 @@ func _wield(w: World, a: Actor, alpha: float) -> void:
 		angle = lerp_angle(d.angle() + turn * turned(d), angle, home)
 		grip = out.lerp(grip, home)
 	grip = grip.round()
+	if th.kind == "ext":
+		_bottle(p, a, s, angle, grip)
+		return
 	_art.dress(s, "held_" + th.kind)
 	var flip := -1.0 if cos(angle) < 0.0 else 1.0        # its bright side stays up
 	var un := grip.rotated(-angle)
 	s.offset += Vector2(un.x, un.y * flip)
 	s.rotation = angle
 	s.scale = Vector2(1.0, flip)
+	s.position = a.node.position + Vector2(0, -0.05 if a.dir == 1 else 0.05)
+
+
+func _bottle(p: Player, a: Actor, s: Sprite2D, angle: float, grip: Vector2) -> void:
+	## An extinguisher hangs upright from one hand, is held in front while it sprays, and is swung by its neck.
+	_art.dress(s, "thing_ext")
+	s.scale = Vector2(-1.0 if a.left else 1.0, 1.0)
+	s.rotation = 0.0
+	if p.swing_t > 0.0:
+		s.rotation = angle + PI * 0.5
+		s.scale = Vector2.ONE
+		s.offset = grip.rotated(-s.rotation) + Vector2(-7, -13)
+	elif p.spraying:
+		var out := p.face * Vector2(12, 7)
+		s.offset += Vector2(out.x * s.scale.x, out.y + 2.0).round()
+	else:
+		s.offset += Vector2(grip.x * s.scale.x, grip.y + 10.0).round()
 	s.position = a.node.position + Vector2(0, -0.05 if a.dir == 1 else 0.05)
 
 
@@ -621,7 +707,14 @@ func ghosts(w: World, m: ShaderMaterial, corner: Vector2) -> void:
 # --------------------------------------------------------------------------
 func _sick(w: World, s: Sick, alpha: float) -> void:
 	var new := not actors.has(s.id)
-	var a := _actor(s, "sick", "sick_" + s.role if s.role != "" else "sick_c%d" % (s.look % 6))
+	var a: Actor = actors[s.id] if not new else _actor(s, "sick", skin_of(s, s.kind))
+	a.tick = _tick
+	if a.breed != s.kind or a.act == "turning" and (s.mode != "rise" or s.t > TURNING):
+		if a.act == "turning":
+			a.act = ""
+		if not new:
+			_dress(a, skin_of(s, s.kind), "sick", _mat_sick)
+		a.breed = s.kind
 	var was := a.at
 	var going := _step(a, s, alpha)
 	if (_tick + s.n) % 6 == 0 or a.t == 0.0 or new:
@@ -639,6 +732,8 @@ func _sick(w: World, s: Sick, alpha: float) -> void:
 	if s.beat > a.beat + 0.3:
 		a.hit_t = 0.0
 	a.beat = s.beat
+	if s.blind > 0.0:                 # white all over, and slowly less so
+		a.flash = maxf(a.flash, 0.50 * smoothstep(0.0, 1.2, s.blind))
 	_turn(a, s.face)
 	if a.act == "slump" and a.act_t < 1.1:
 		_play(a, "stagger", 2)
@@ -653,6 +748,13 @@ func _sick(w: World, s: Sick, alpha: float) -> void:
 			# lies there, twitches, and gets up too fast
 			var k := clampf(s.t / RISE, 0.0, 1.0)
 			var n: int = Art.anims.sick[able("sick", "rise", a.rows)].n
+			if a.act == "turning":           # still in the clothes and the colour of a living person
+				a.left = s.face.x < 0.0
+				a.low = LOW
+				a.jolt.x = roundf(sin(_t * 41.0 + s.n)) if fposmod(s.t, 0.16) < 0.08 and s.t > 0.12 else 0.0
+				_play(a, "down", 1)
+				return
+			a.left = s.face.x < 0.0
 			a.dir = 2                        # and goes on facing the side it got up to
 			a.keep = 0.35
 			a.low = LOW if k < 0.75 else 0
@@ -685,6 +787,22 @@ func _sick(w: World, s: Sick, alpha: float) -> void:
 				_play(a, "idle", 2 + int(s.t * 5.0) % 3)
 		"stagger":
 			_play(a, "stagger", 0 if s.t < 0.10 else (1 if s.t < maxf(0.24, s.wait * 0.6) else 2))
+		"ablaze":                            # runs without knowing where, arms wide
+			a.jolt.x = roundf(sin(_t * 37.0 + s.n) * 0.8)
+			if fposmod(_t * 1.9 + s.n * 0.37, 1.0) < 0.30:
+				_play(a, "stagger", 1)
+			else:
+				_play(a, "run", int(a.cycle))
+		"dazed":                             # hands before the face
+			a.jolt.x = roundf(sin(s.t * 21.0 + s.n) * 0.6)
+			_play(a, "knock" if a.dir == 2 else "windup", _loop(a, 5.0))
+		"wail":
+			var n: int = Art.anims.sick[able("sick", "wail", a.rows)].n
+			a.dir = 0                        # it screams at everybody
+			a.jolt.x = roundf(sin(_t * 70.0)) if s.t > 0.6 and s.t < 2.0 else 0.0
+			_play(a, "wail", mini(int(s.t * 5.0), n - 1) if s.t < 0.6 else maxi(0, n - 1 - int(_t * 9.0) % 2))
+		"pant":
+			_play(a, "pant", _loop(a, FPS.pant))
 		"alert":
 			_play(a, "alert", 0 if s.t < 0.07 else (1 if s.t < 0.26 else 2))
 		"gather":
@@ -707,7 +825,8 @@ func _sick(w: World, s: Sick, alpha: float) -> void:
 func _fallen(w: World, s: Sick, alpha: float) -> void:
 	## Put down for good. They fall away from the blow, stay there, and sink into the dark.
 	var new := not actors.has(s.id)
-	var a := _actor(s, "sick", "sick_" + s.role if s.role != "" else "sick_c%d" % (s.look % 6))
+	var a: Actor = actors[s.id] if not new else _actor(s, "sick", skin_of(s, s.kind))
+	a.tick = _tick
 	_step(a, s, alpha)
 	a.want = 1.0 if _in_sight(w, s.pos, a, s.n) else 0.0
 	a.clear = a.want if new else move_toward(a.clear, a.want, _dt * 6.0)
@@ -815,7 +934,8 @@ func _in_sight(w: World, at: Vector2, a: Actor, salt: int) -> bool:
 # --------------------------------------------------------------------------
 func _passer(w: World, q: Passer, alpha: float) -> void:
 	var new := not actors.has(q.id)
-	var a := _actor(q, "passer", "crowd_" + q.role if q.role != "" else "crowd_c%d" % (q.look % 6))
+	var a: Actor = actors[q.id] if not new else _actor(q, "passer", skin_of(q))
+	a.tick = _tick
 	var going := _step(a, q, alpha)
 	var salt := q.id.hash() % 97
 	a.want = 1.0 if _in_sight(w, q.pos, a, salt) else 0.0
@@ -841,6 +961,15 @@ func _passer(w: World, q: Passer, alpha: float) -> void:
 			a.low = LOW
 			_play(a, "down", 1)
 			return
+		"trip":                       # full length, and up again
+			a.left = q.face.x < 0.0
+			a.low = LOW if q.t > 0.10 else 0
+			var n: int = Art.anims.crowd[able("crowd", "fall", a.rows)].n
+			_play(a, "fall", mini(int(q.t * 13.0), n - 1) if q.t < 0.62 else maxi(0, n - 1 - int((q.t - 0.62) * 13.0)))
+			return
+		"hide":
+			_act(a, "cower", salt)
+			return
 	a.act = ""
 	if going:
 		var fast := q.vel.length() > 80.0
@@ -865,6 +994,30 @@ func _passer(w: World, q: Passer, alpha: float) -> void:
 		_play(a, "work", _loop(a, 4.0))
 	else:
 		_play(a, "idle", _loop(a, 2.6) + q.id.hash() % 4)
+
+
+func _lies(w: World, q: Passer, alpha: float) -> void:
+	## Did not get up. The same actor as while it happened, so nobody can say when it was decided.
+	var new := not actors.has(q.id)
+	var a: Actor = actors[q.id] if not new else _actor(q, "passer", skin_of(q))
+	a.tick = _tick
+	_step(a, q, alpha)
+	a.want = 1.0 if _in_sight(w, q.pos, a, q.id.hash() % 97) else 0.0
+	a.clear = a.want if new else move_toward(a.clear, a.want, _dt * 5.0)
+	a.left = q.face.x < 0.0
+	a.low = LOW
+	_play(a, "down", 1)
+	if q.covered and a.cover == null:
+		a.cover = Sprite2D.new()
+		_art.dress(a.cover, "body_cover")
+		a.cover.material = _set.mat_prop
+		_stage.add_child(a.cover)
+	if a.cover != null:
+		a.cover.visible = q.covered and a.node.visible
+		a.cover.flip_h = a.left
+		a.cover.position = a.node.position + Vector2(0, 0.1)
+		a.cover.offset = Vector2(-22 if a.left else -17, a.low - 14)      # a foot looks out
+		a.cover.modulate.a = a.clear
 
 
 func light_music() -> bool:
@@ -904,6 +1057,8 @@ func event(e: Dictionary, w: World) -> void:
 				a.flash = 0.55 * Settings.num("flash")
 				a.squash = 1.0
 				a.jolt = e.dir * 5.0
+		"turned_one":
+			_became(e.get("who", ""), int(e.n))
 		"bitten":
 			var a: Actor = actors.get(e.get("who", ""))
 			if a != null:

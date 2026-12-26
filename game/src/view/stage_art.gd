@@ -73,6 +73,12 @@ func bit(n: String) -> Dictionary:
 	if not _bits.has(n):
 		if n == "mote":
 			_bits[n] = {"tex": white, "rect": Rect2(0, 0, 1, 1), "pivot": Vector2.ZERO}
+		elif n.begins_with("paper") and n.length() == 6:
+			_bits[n] = {"tex": _paper(n.hash()), "rect": Rect2(0, 0, 5, 6), "pivot": Vector2(2, 3)}
+		elif n.begins_with("shards"):
+			_bits[n] = {"tex": _shards(n.hash()), "rect": Rect2(0, 0, 34, 14), "pivot": Vector2(17, 7)}
+		elif n.begins_with("powder"):
+			_bits[n] = {"tex": _dusting(n.hash()), "rect": Rect2(0, 0, 30, 16), "pivot": Vector2(15, 8)}
 		elif n.begins_with("lantern"):
 			_bits[n] = {"tex": _lantern(n == "lantern1"), "rect": Rect2(0, 0, 9, 14), "pivot": Vector2(4, 14)}
 	if not _bits.has(n):
@@ -123,6 +129,41 @@ func oval(w: int, h: int, strength: float) -> Texture2D:
 					im.set_pixel(x, y, Color(0, 0, 0, strength if d < 0.72 else strength * 0.5))
 		_ovals[key] = ImageTexture.create_from_image(im)
 	return _ovals[key]
+
+
+static func _paper(salt: int) -> ImageTexture:
+	## A programme or a flyer in the air.
+	var im := Image.create(5, 6, false, Image.FORMAT_RGBA8)
+	im.fill_rect(Rect2i(0, 0, 4 + salt % 2, 5 + salt / 3 % 2), Color("#f4ead2"))
+	im.fill_rect(Rect2i(1, 1, 2, 1), Color("#c43c40") if salt / 7 % 2 else Color("#5b86a8"))
+	im.fill_rect(Rect2i(1, 3, 3, 1), Color("#a79a94"))
+	return ImageTexture.create_from_image(im)
+
+
+static func _shards(salt: int) -> ImageTexture:
+	## Crumbs of a window, two or three bigger pieces among them.
+	var im := Image.create(34, 14, false, Image.FORMAT_RGBA8)
+	var r := RandomNumberGenerator.new()
+	r.seed = salt
+	for i in 34:
+		var way := Vector2.from_angle(r.randf() * TAU) * sqrt(r.randf())
+		var at := Vector2i(int(17.0 + way.x * 15.0), int(7.0 + way.y * 5.5))
+		im.set_pixelv(at, Color("#e8f6f4") if i % 3 == 0 else Color("#9cc2cc"))
+		if i % 6 == 0:
+			im.fill_rect(Rect2i(at, Vector2i(3, 1)), Color("#bfdfe2"))
+			im.set_pixelv(at + Vector2i(1, 1), Color("#7fa6b4"))
+	return ImageTexture.create_from_image(im)
+
+
+static func _dusting(salt: int) -> ImageTexture:
+	## What an extinguisher leaves on the floor.
+	var im := Image.create(30, 16, false, Image.FORMAT_RGBA8)
+	for y in 16:
+		for x in 30:
+			var d := Vector2((x + 0.5) / 15.0 - 1.0, (y + 0.5) / 8.0 - 1.0).length()
+			if d < 0.95 and (x * 7 + y * 13 + x * y + salt % 97) % 10 < int(9.0 * (1.05 - d)):
+				im.set_pixel(x, y, Color(0.96, 0.95, 0.91, 0.75))
+	return ImageTexture.create_from_image(im)
 
 
 static func _lantern(lit: bool) -> ImageTexture:

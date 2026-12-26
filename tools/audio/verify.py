@@ -3,7 +3,8 @@
   python tools/audio/verify.py [--list]
 
 Fails (exit 1) when a peak reaches -1 dBFS, a loop has a step at its seam, two takes of one sound
-are the same, a sound is far louder or quieter than its table says, or a file is missing.
+are the same, a sound is far louder or quieter than its table says, a file is missing, or something
+from the day of the fair is louder than the loudest scream (peak or loudest 50 ms).
 --list prints every sound with its length and peak.
 """
 from __future__ import annotations
@@ -17,9 +18,9 @@ import numpy as np
 import files
 from dsp import SR, loudness, punch, to_db
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-TABLE = os.path.join(ROOT, "game", "data", "audio.json")
-AUDIO = os.path.join(ROOT, "game", "assets", "audio")
+AUDIO = files.OUT                                           # follows ROLLCALL_AUDIO_OUT, like the build
+TABLE = os.path.join(AUDIO, "audio.json") if "ROLLCALL_AUDIO_OUT" in os.environ else os.path.join(files.ROOT, "game", "data", "audio.json")
+CROWDED = ("street", "wild")                                # banks of the day of the fair: many of these sound at once
 
 
 def seam(x: np.ndarray) -> float:
@@ -43,6 +44,7 @@ def main() -> int:
     near: list[str] = []
     banks: dict[str, np.ndarray] = {}
     peaks, twin, levels = [], (0.0, ""), {}
+    screams, crowded = [], []
     for name, s in table["sfx"].items():
         if s["bank"] not in banks:
             banks[s["bank"]] = np.atleast_2d(files.read(os.path.join(AUDIO, s["bank"] + ".wav")))[0]
@@ -50,6 +52,10 @@ def main() -> int:
         top = max(to_db(np.abs(c).max()) for c in cuts) + s["gain"]
         loud = [punch(c) + s["gain"] for c in cuts]
         peaks.append((top, name))
+        if name.startswith("scream_"):
+            screams.append((top, max(loud), name))
+        if s["bank"] in CROWDED:
+            crowded.append((top, max(loud), name))
         levels.setdefault(s["bank"], []).extend(loud)
         if top > -1.0:
             bad.append(f"{name}: peak {top:.1f} dBFS")
@@ -68,6 +74,10 @@ def main() -> int:
                     near.append(f"{name} {q:.3f}")
         if show:
             print(f"{s['bank']:6s} {name:18s} x{len(cuts)} {min(len(c) for c in cuts) / SR:5.2f}-{max(len(c) for c in cuts) / SR:5.2f} s  peak {top:6.1f} dBFS  level {max(loud):6.1f}{'  loop' if s.get('loop') else ''}")
+    if crowded:
+        top, loud = max(q[0] for q in screams), max(q[1] for q in screams)
+        print(f"loudest scream: peak {top:.1f} dBFS, level {loud:.1f}; day of the fair: peak {max(crowded)[0]:.1f} ({max(crowded)[2]}), level {max(q[1] for q in crowded):.1f} ({max(crowded, key=lambda q: q[1])[2]})")
+        bad += [f"{n}: peak {t:.1f}, level {v:.1f}, louder than any scream" for t, v, n in crowded if t > top + 0.05 or v > loud + 0.05]
     worst = (0.0, "")
     for name, p in table["pieces"].items():
         x = files.read(os.path.join(AUDIO, name + ".ogg"))

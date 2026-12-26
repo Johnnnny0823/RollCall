@@ -5,6 +5,8 @@ extends UiBit
 
 static var learned := {}
 
+const ONCE := {"ext": 9.0, "baby": 9.0, "fire": 6.0, "alarm": 5.0, "blind": 5.0}      ## said once: seconds after which it counts as read
+
 var _now := ""
 var _t := 0.0
 var _w := 0
@@ -16,6 +18,7 @@ var _wait := {}
 var _near_sick := 1e9
 var _closing := 0.0        ## how long the stalls have been packing up
 var _night := false
+var _alarm := Vector2.INF
 var mute := false          ## nothing to teach just now
 var _mute := 0.0           ## seconds of the night the speaker stood ready and silent
 
@@ -58,11 +61,25 @@ func event(e: Dictionary) -> void:
 			if e.get("kind", "") == "speaker":
 				done("push")
 		"full":
-			if not learned.has("drop"):
+			if not learned.has("drop") and e.get("why", "") != "baby":      # nothing one could put down
 				_wait["drop"] = 6.0
 		"swing":
 			done("strike")
 			done("shove")
+		"spray_empty":
+			done("ext")
+		"baby_home":
+			done("baby")
+		"fire_out":
+			if e.get("by", "") == "ext":
+				done("fire")
+		"sick_blind":
+			if not learned.has("blind"):
+				_wait["blind"] = 7.0
+		"car_alarm":
+			if e.get("on", false) and not learned.has("alarm"):
+				_alarm = e.pos
+				_wait["alarm"] = 9.0
 		"ate", "munch":
 			done("meal")
 		"mate_up":
@@ -97,6 +114,9 @@ func frame(w: World, dt: float) -> void:
 			_t = 0.0
 	_quiet = maxf(0.0, _quiet - dt)
 	_t += dt
+	var lesson := _now.trim_suffix("_hold")
+	if ONCE.has(lesson) and _t > ONCE[lesson]:
+		done(lesson)
 	if _now != "" and _t > 14.0:      # said long enough; bring it up again later if it still matters
 		_quiet = 20.0
 		_now = ""
@@ -110,7 +130,11 @@ func frame(w: World, dt: float) -> void:
 
 
 func _wants(w: World) -> String:
+	if Settings.data.get("hints", true) == false:      # core/settings.gd has no such switch yet; it works as soon as there is one
+		return ""
 	var s := _pick(w)
+	if s == "fire" and Spray.ready(w) != null:
+		return "fire_hold"
 	return s + "_hold" if s in ["push", "plug"] and not Settings.on("toggle_grab") else s
 
 
@@ -123,6 +147,16 @@ func _pick(w: World) -> String:
 	var sp := w.speaker()
 	if _wait.has("drop"):
 		return _new("drop")
+	if p.cradle and not learned.has("baby"):
+		return "baby"
+	if _wait.has("blind") and not learned.has("blind"):
+		return "blind"
+	if not learned.has("ext") and Spray.ready(w) != null and p.grab == "":
+		return "ext"
+	if not learned.has("fire") and w.fires.any(func(f: Fire) -> bool: return f.gap(p.pos) < 150.0 and _lit(w, f)):
+		return "fire"
+	if _wait.has("alarm") and _alarm.distance_to(p.pos) < Tune.L_ALARM * 16.0 and not learned.has("alarm"):
+		return "alarm"
 	match w.phase:
 		"day":
 			if not learned.has("move"):
@@ -149,7 +183,7 @@ func _pick(w: World) -> String:
 						hunted = hunted or (s.tgt == "player" and s.mode in ["chase", "windup", "lunge"])
 			if _near_sick < 44.0 or (hunted and _near_sick < 80.0):
 				var fight := "strike" if Act.armed(w) != null else "shove"
-				if p.grab == "" and not learned.has(fight):
+				if p.grab == "" and not p.cradle and Spray.ready(w) == null and not learned.has(fight):
 					return fight
 			for m: Mate in w.mates.values():
 				if m.mode == "down" and not learned.has("revive"):
@@ -198,6 +232,12 @@ func _pick(w: World) -> String:
 			if p.hp < Tune.HP_MAX and (w.held("bandage") != null or w.held("kit") != null):
 				return "heal"
 	return ""
+
+
+static func _lit(w: World, f: Fire) -> bool:
+	## Whether the player sees the flames; what burns stands in the way of its own middle.
+	var r := f.rect().grow(6.0)
+	return w.sees(w.player.pos, w.player.pos.clamp(r.position, r.end), false)
 
 
 static func _loose(w: World) -> int:

@@ -18,6 +18,7 @@ var _set: StageSet
 var _cast: StageCast
 var _fx: StageFx
 var _marks: StageMarks
+var _blaze: StageBlaze
 var _eye: StageEye
 var _dev: StageDev
 var _world: SubViewport
@@ -73,6 +74,7 @@ func _build() -> void:
 	_cast = StageCast.new(_art, _light, _set, layers)
 	_fx = StageFx.new(_art, _light, _set, _cast, campus, layers)
 	_marks = StageMarks.new(_art, _light, campus, layers.marks)
+	_blaze = StageBlaze.new(_art, _light, _set, _fx, _marks, campus, layers)
 	_eye = StageEye.new(campus)
 	_dev = StageDev.new()
 	_world.add_child(_dev)
@@ -116,6 +118,7 @@ func bind(w: World) -> void:
 	_cast.reset()
 	_fx.reset()
 	_marks.reset()
+	_blaze.reset()
 	_eye.reset()
 	_world.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_veil = 0.0
@@ -133,10 +136,12 @@ func consume(events: Array[Dictionary], w: World) -> void:
 		_marks.event(e, w)
 		_cast.event(e, w)
 		_fx.event(e, w)
+		_blaze.event(e, w)
 		match e.e:
 			"dawn":
 				# the clock jumps and people have moved: let the morning come up out of the dark
 				_fx.reset()
+				_blaze.reset()
 				_veil = 1.0
 				_veil_hold = 0.35
 			"heard":
@@ -162,6 +167,7 @@ func frame(w: World, alpha: float, dt: float) -> void:
 	_cast.frame(w, alpha, dt, seen, here)
 	_marks.frame(w, dt, seen)
 	_fx.frame(w, dt, seen)
+	_blaze.frame(w, dt, seen)
 	_target(w)
 	_cast.ghosts(w, _present, _corner)
 	_world.canvas_transform = Transform2D(0.0, -_corner)

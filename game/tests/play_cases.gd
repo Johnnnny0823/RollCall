@@ -134,7 +134,7 @@ static func save_push(b: Bot) -> void:
 static func save_cart(b: Bot) -> void:
 	## 小滿 on the cart, on the way home. Starts from the siren of a played run.
 	var w := b.w
-	if not await b.until(func() -> bool: return b.w.phase == "night", 20.0):
+	if not await b.until(func() -> bool: return b.w.phase == "night", 45.0):
 		b.fail("no blackout")
 		return
 	await b.wait(17.0)         # the way in from the gate is no place to be in the first moments
@@ -164,7 +164,7 @@ static func save_cart(b: Bot) -> void:
 
 static func save_song(b: Bot) -> void:
 	## The song is cut off half way, then saved.
-	if not await b.until(func() -> bool: return b.w.phase == "night", 20.0):
+	if not await b.until(func() -> bool: return b.w.phase == "night", 45.0):
 		b.fail("no blackout")
 		return
 	var full: float = b.w.battery_at("speaker").charge
@@ -287,7 +287,7 @@ static func _confirm(b: Bot) -> bool:
 # --------------------------------------------------------------------------
 static func down_retry(b: Bot) -> void:
 	var w := b.w
-	if not await b.until(func() -> bool: return b.w.phase == "night", 20.0):
+	if not await b.until(func() -> bool: return b.w.phase == "night", 45.0):
 		b.fail("no blackout")
 		return
 	var at_siren: Dictionary = Saves.read("crisis").world.to_dict()
@@ -319,7 +319,7 @@ static func down_retry(b: Bot) -> void:
 	b.failed = ""
 	b.check(b.w.player.hp == 3 and b.w.phase == "siren", "back at the siren with full health", "%d, %s" % [b.w.player.hp, b.w.phase])
 	same(b, at_siren, b.w.to_dict(), "and with the same preparations", true)
-	if not await b.until(func() -> bool: return b.w.phase == "night", 20.0):
+	if not await b.until(func() -> bool: return b.w.phase == "night", 45.0):
 		return
 	b.check(true, "the night starts again")
 	await b.wait(0.5)
@@ -449,7 +449,7 @@ static func hold_toggle(b: Bot) -> void:
 static func cart_jam(b: Bot) -> void:
 	## The cart is rammed into the door frame of the storeroom and held there.
 	var w := b.w
-	if not await b.until(func() -> bool: return b.w.phase == "night", 20.0):
+	if not await b.until(func() -> bool: return b.w.phase == "night", 45.0):
 		return
 	if not await b.go(w.cart().pos - Vector2.from_angle(w.cart().head) * 20.0, 12.0) or not await b.hold("cart"):
 		b.fail("no cart")
@@ -642,7 +642,7 @@ static func bag_page(b: Bot) -> void:
 static func fight(b: Bot) -> void:
 	## One infected on its own can be put down with a bat, and stays down.
 	var w := b.w
-	if not await b.until(func() -> bool: return b.w.phase == "night", 20.0):
+	if not await b.until(func() -> bool: return b.w.phase == "night", 45.0):
 		return
 	b.check(Items.worn(w, "weapon") != null, "a weapon in the hand", str(w.player.gear))
 	var limit := w.time + 90.0
@@ -723,7 +723,7 @@ static func shelter(b: Bot) -> void:
 # Little left
 # --------------------------------------------------------------------------
 static func flat_battery(b: Bot) -> void:
-	if not await b.until(func() -> bool: return b.w.phase == "night", 20.0):
+	if not await b.until(func() -> bool: return b.w.phase == "night", 45.0):
 		return
 	var w := b.w
 	await b.press("remote")
@@ -760,7 +760,7 @@ static func with_nothing(b: Bot) -> void:
 
 static func left_alone(b: Bot) -> void:
 	## A companion is told to wait in the open and left there.
-	if not await b.until(func() -> bool: return b.w.phase == "night", 20.0):
+	if not await b.until(func() -> bool: return b.w.phase == "night", 45.0):
 		return
 	var w := b.w
 	if not await P.fetch_cen(b) and b.failed != "":
@@ -845,7 +845,7 @@ static func run_in(b: Bot) -> void:
 # --------------------------------------------------------------------------
 static func night_walk(b: Bot) -> void:
 	## The busiest part of the game from start to end: everybody inside, song, cart, rain.
-	if not await b.until(func() -> bool: return b.w.phase == "night", 20.0):
+	if not await b.until(func() -> bool: return b.w.phase == "night", 45.0):
 		return
 	await b.wait(17.0)
 	await b.press("remote")

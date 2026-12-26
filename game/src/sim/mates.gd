@@ -608,7 +608,8 @@ static func _pack_up(w: World, m: Mate) -> void:
 		m.drop_path()
 		w.cue("hidden", m.pos, {"who": m.id})
 		w.say("cen", "cen_hides")
-		w.note("cen_hid", {"song": w.speaker().playing})
+		if not w.noted("fled_cen"):
+			w.note("cen_hid", {"song": w.speaker().playing})
 		return
 	var before := m.pack
 	m.pack = minf(1.0, m.pack + Tune.DT / Tune.PACK_TIME)

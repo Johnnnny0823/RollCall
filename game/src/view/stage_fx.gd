@@ -4,10 +4,10 @@ extends RefCounted
 ## music notes, steam, leaves, and the shaking of the camera. All of it comes from pools,
 ## so nothing is created while the game runs and nothing survives a new world.
 
-const LIT := 130
-const GLOW := 70
+const LIT := 170
+const GLOW := 130
 const RINGS := 22
-const FELT := ["hurt", "down", "flicker", "blackout", "swing", "swing_miss", "swing_hit"]        ## these always count, wherever the picture is
+const FELT := ["crash", "hurt", "down", "flicker", "blackout", "swing", "swing_miss", "swing_hit"]        ## these always count, wherever the picture is
 const EAR := 120.0                ## px beyond the picture where things still raise dust
 const PAPER := Color(0.98, 0.94, 0.82)
 const ALARM := Color(1.0, 0.42, 0.26)
@@ -608,6 +608,27 @@ func event(e: Dictionary, w: World) -> void:
 		"gate_down":
 			dust(at, 8, 1.1, 40.0)
 			shake(0.40, at)
+		"crash":
+			sparks(at + Vector2(-24, 0), 26, 12.0, 90.0)
+			chips("glass", at + Vector2(-14, 2), 3, Vector2.RIGHT, 90.0)
+			chips("splinter", at + Vector2(-28, 2), 12, Vector2.RIGHT, 80.0, Color(0.9, 0.5, 0.42))
+			for k in 3:
+				dust(at + Vector2(-28 + 20 * k, 2), 6, 1.2, 48.0, 0.08 * k)
+			shake(0.95)
+		"car_hit":
+			sparks(at, 6, 12.0, 40.0)
+			shake(0.16, at)
+		"trip":
+			dust(at, 5, 1.0, 26.0, 0.12)
+		"slam":
+			dust(at, 7, 1.1, 40.0)
+			shake(0.40, at)
+		"sprint":
+			dust(at, 4, 1.0, 26.0)
+		"burn":
+			sparks(at, 8, 14.0, 46.0)
+		"ext_take":
+			sparks(at + Vector2(0, 4), 3, 12.0, 18.0)
 		"thud":
 			dust(at, 4, 1.0, 24.0)
 			hit(at, 14.0)
@@ -774,6 +795,15 @@ func _noise(e: Dictionary, w: World) -> void:
 			ring(e.pos, loud, 2, Color(0.86, 0.94, 1.0), 0.6)
 		"bang", "crash", "growl":
 			ring(e.pos, minf(loud, 12.0), 1, ALARM, 0.62)
+		"alarm":                      # everybody hears it; the ring only says where it is
+			ring(e.pos, 11.0, 2, Color(1.0, 0.66, 0.24), 0.42)
+		"wail":
+			ring(e.pos, 17.0, 1, ALARM, 0.85)
+			ring(e.pos, 11.0, 1, ALARM, 0.6)
+		"baby":
+			ring(e.pos, 4.5, 0, Color(0.86, 0.92, 1.0), 0.40)
+		"spray":
+			ring(e.pos, minf(loud, 6.0), 0, PAPER, 0.22)
 		"scratch":
 			ring(e.pos, loud, 1, ALARM, 0.34)
 		"step", "run":

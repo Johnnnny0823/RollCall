@@ -28,6 +28,8 @@ var level := 1
 var points := 0              ## earned and not yet spent
 var skill := {"body": 0, "arm": 0, "hand": 0, "calm": 0}
 var food := Tune.FOOD
+var spraying := false        ## white powder is coming out of the extinguisher
+var cradle := false          ## the baby is in the arms: no running into things, no fighting
 var latch := true            ## a tap takes hold of things, another tap lets go
 
 var _focus := ""
@@ -45,6 +47,7 @@ var _shove_done := false
 var _swing_done := false
 var _step := 0.0
 var _winded := false
+var _spray_t := 0.0
 var _blocked := 0.0
 
 

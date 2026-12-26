@@ -4,6 +4,8 @@
   python tools/art/place.py check           build twice, compare, test every record against the table below
   python tools/art/place.py review DIR      contact sheets per group and the mock rooms
 
+With RC_OUT=folder everything goes there instead of game/ (fair_out.py).
+
 A record is [x, y, w, h, pivot_x, pivot_y]. The pivot is the first row below the foot, in the middle of the object.
 Things that lie flat (FLAT) have it in their middle row, things on a wall (WALL) on the floor line under them.
 """
@@ -13,6 +15,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fair_out  # noqa: E402,F401  before anything that asks px.py where to write
 import place_kit as K  # noqa: E402
 from px import Img, write_json  # noqa: E402
 
@@ -41,6 +44,15 @@ TABLE: dict[str, dict[str, tuple[int, int]]] = {
               "glass_bits": (28, 14), "bag_lost": (18, 14), "shoe_lost": (11, 7), "phone_lost": (8, 6), "phone_lost_on": (8, 6), "barricade_a": (54, 34),
               "barricade_b": (54, 34), "trolley_fallen": (30, 24), "cone": (12, 16), "fire_box": (14, 18), "fire_box_on": (14, 18)},
     "things": {"item_pick": (24, 24), "item_plate": (24, 24), "thing_pick": (14, 10), "thing_plate": (14, 12), "item_stash": (24, 24)},
+    # contract 9.5: the day of the fair
+    "fire": {**{f"fire_{c}": (24, 32) for c in "abcdef"}, **{f"fire_low_{c}": (24, 16) for c in "abcd"}, "scorch_a": (40, 20), "scorch_b": (40, 20),
+             "stall_burnt": (62, 30), "tent_burnt": (50, 46), "ext_box": (14, 18), "ext_box_open": (14, 18), "thing_ext": (12, 18), "item_ext": (24, 24)},
+    "cars": {"car_v_open": (34, 56), "car_a_on": (58, 36), "car_b_on": (58, 36), "car_crash": (58, 40), "skid": (96, 24)},
+    "pram": {"pram": (24, 26), "pram_empty": (24, 26), "baby_held": (12, 10), "item_baby": (24, 24)},
+    "fair": {"balloon_a": (10, 26), "balloon_b": (10, 26), "balloon_c": (10, 26), "bunting_h": (64, 14), "queue_rope": (32, 18), "fair_sign_a": (24, 30),
+             "fair_sign_b": (24, 30), "game_stall": (52, 48), "food_stall": (52, 48), "drink_stall": (52, 48), "gas_bottle": (12, 20), "stage_drum": (24, 24),
+             "flag_stand": (20, 60)},
+    "lost": {"body_cover": (34, 16), "balloon_pop": (12, 9), "lost_hat": (14, 9), "lost_cane": (24, 9), "lost_balloon": (18, 9), "lost_sash": (26, 9)},
 }
 # Not in the contract; the set dresser may use them. Described in D:\AI-Workspace\scratch\RollCall\props\extra_names.md
 EXTRA: dict[str, tuple[int, int]] = {
@@ -69,10 +81,23 @@ EXTRA: dict[str, tuple[int, int]] = {
     "chair_fallen": (18, 14),
     "bike_fallen": (30, 16),
     "hand_print": (14, 18),       # WALL  after the outbreak
+    # 0.4
+    "car_crash_on": (58, 40),     # the same with its lights flashing
+    "car_c": (34, 56), "car_c_open": (34, 56), "car_d": (34, 56), "car_d_open": (34, 56),    # car_v in blue and in red
+    "craft_stall": (52, 48),      # clubs, handmade things; empty board like the others
+    "food_truck": (88, 52),       # empty board like the stalls, 38 px over the foot
+    "ring_toss": (52, 26), "dart_wall": (46, 44), "parasol_a": (44, 46), "parasol_b": (44, 46),
+    "stand_deck": (112, 56),      # little stage on the main field
+    "fair_pole": (10, 64),        # bamboo, carries bunting
+    "bunting_w": (96, 14),
+    "bunting_v": (14, 64),        # like bunting_h, but the string runs away from us; pieces join
 }
 FAMILIES = ["_open", "_on"]                    # states: same record size and pivot as the piece without the ending
 
-PAINTERS = ["place_rooms", "place_halls", "place_sport", "place_out", "place_green", "place_bits", "place_more"]
+LOOPS = {**{f"fire_{c}": "fire_a" for c in "bcdef"}, **{f"fire_low_{c}": "fire_low_a" for c in "bcd"}}          # pictures of one loop, cut alike
+HANGS = {"bunting_h": 42, "bunting_w": 42, "bunting_v": 60}     # px between the foot line and the lower edge
+
+PAINTERS = ["place_rooms", "place_halls", "place_sport", "place_out", "place_green", "place_bits", "place_more", "fair_cars", "fair_fire", "fair_bits", "fair_stalls"]
 
 
 def wanted() -> dict[str, tuple[int, int]]:
@@ -110,7 +135,7 @@ def crop(names: list[str]) -> dict[str, tuple[Img, int, int]]:
     """Cuts each canvas down to its drawing plus one clear pixel; states of one thing are cut alike."""
     out, group = {}, {}
     for n in names:
-        base = next((n[:-len(e)] for e in FAMILIES if n.endswith(e) and n[:-len(e)] in K.PIECES), n)
+        base = LOOPS.get(n) or next((n[:-len(e)] for e in FAMILIES if n.endswith(e) and n[:-len(e)] in K.PIECES), n)
         group.setdefault(base, []).append(n)
     for g in group.values():
         if K.PIECES[g[0]][3] == "icon":                    # bag icons keep their 24 x 24 like those in extra.png
@@ -159,10 +184,28 @@ def build() -> tuple[dict, list[str]]:
     return sprites, missing
 
 
+def fair_rules(chk) -> None:
+    """What place_check.py has to know about the sprites of 0.4: which lie flat, which hang, where a state may differ."""
+    chk.FLAT |= {"scorch_a", "scorch_b", "skid", "balloon_pop"} | set(TABLE["lost"])
+    chk.WALL |= {"ext_box", "ext_box_open"}
+    chk.CHANGES.update(car_a_on=(1, 17, 60, 11), car_b_on=(1, 20, 62, 11), car_v_open=(1, 40, 38, 12), car_c_open=(1, 40, 38, 12), car_d_open=(1, 40, 38, 12), car_crash_on=(1, 20, 60, 12), ext_box_open=(0, 0, 18, 24))
+    old = chk.problems
+
+    def problems(im, rec, colours, say=lambda s: None):
+        out = [b for b in old(im, rec, colours, say) if not any(b.startswith(n + ": foot is") for n in HANGS)]
+        for n, up in HANGS.items():
+            foot = chk.extent(chk.cut(im, rec[n]), rec[n])[3]
+            if abs(foot + up) > 4:
+                out.append(f"{n}: hangs {-foot} px over the floor, not {up}")
+        return out
+    chk.problems = problems
+
+
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "build"
     if mode == "check":
         import place_check
+        fair_rules(place_check)
         place_check.run()
     elif mode == "review":
         import place_review

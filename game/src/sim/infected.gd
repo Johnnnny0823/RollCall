@@ -5,6 +5,7 @@ extends RefCounted
 
 
 ## Corridor, stall awnings, canopy, backstage: anywhere a person would stand out of the rain.
+const HUNT := ["chase", "windup", "lunge", "recover", "pant", "wail"]
 const SHELTERS := [[24.6, 11.6], [28.0, 12.4], [32.4, 11.0], [36.6, 12.2], [46.4, 12.4], [52.0, 11.4], [57.4, 12.2],
 	[28.4, 21.6], [35.0, 21.8], [47.0, 21.8], [54.0, 21.8], [63.6, 19.6], [68.6, 19.0], [74.6, 19.4]]
 
@@ -33,9 +34,17 @@ static func step(w: World) -> void:
 			s.follow_t -= dt
 			if s.follow_t <= 0.0:
 				_turn_with(w, s)
-		if (w.tick_n + s.n) % 4 == 0 and s.group != "street" and not s.mode in ["act", "feed", "rise"]:
+		if (w.tick_n + s.n) % 4 == 0 and s.group != "street" and s.blind <= 0.0 and not s.mode in ["act", "feed", "rise", "ablaze", "dazed"]:
 			_watch(w, s)
-		_act(w, s, dt)
+		if w.phase == "night" and (w.tick_n + s.n) % 30 == 0 and s.mode in ["idle", "drift"] and s.pos.x > 82.0 * 16.0 and s.den.x < 81.0 * 16.0 and s.pos.y < 47.0 * 16.0:
+			s.home = s.den
+			s.enter("enter")           # something held it up in the street: it was on its way in
+			s.wait = 0.0
+			s.drop_path()
+		if not Kinds.step(w, s, dt):
+			_act(w, s, dt)
+		if s.hp <= 0.0:
+			continue
 		if s.vel.length_squared() > 0.5:
 			var from := s.pos
 			w.shift(s, s.vel * dt)
@@ -43,6 +52,7 @@ static func step(w: World) -> void:
 			s.walked += got
 			if s.mode == "stagger" and got < s.vel.length() * dt * 0.4 and s.vel.length() > 60.0:
 				w.cue("thud", s.pos)
+				Cars.bump(w, s.pos, 10.0)
 				s.vel *= 0.1
 				s.hp -= Tune.THUD
 				if s.hp <= 0.0:
@@ -65,7 +75,7 @@ static func exposed(w: World, b: Body) -> bool:
 	if b == w.player:
 		return w.player.hp > 0
 	if b is Passer:
-		return not (b as Passer).gone and not b.mode in ["hit", "down", "act"]
+		return not (b as Passer).gone and not (b as Passer).safe and not b.mode in ["hit", "down", "act", "hide"]
 	return not (b as Mate).mode in ["hide", "down", "dead"]
 
 
@@ -78,7 +88,7 @@ static func _low(b: Body) -> bool:
 static func _watch(w: World, s: Sick) -> void:
 	if w.phase == "day" or s.mode == "stagger" or s.hp <= 0.0:
 		return
-	var hunting := s.mode in ["chase", "windup", "lunge", "recover"]
+	var hunting := s.mode in HUNT
 	if w.phase == "dawn" and s.spent > 0.0 and not hunting:
 		return
 	var best: Body = null
@@ -89,7 +99,10 @@ static func _watch(w: World, s: Sick) -> void:
 	for q in w.crowd:
 		if absf(q.pos.x - s.pos.x) < 175.0 and absf(q.pos.y - s.pos.y) < 175.0:
 			who.append(q)
+	var crowded := _hectic(w) and s.tgt != "player" and w.sick.any(func(k: Sick) -> bool: return k.tgt == "player" and k.delay <= 0.0)
 	for b: Body in who:
+		if crowded and b == w.player:      # there are so many others to run after; one at a time for the player
+			continue
 		var to := b.pos - s.pos
 		var d := to.length()
 		if d > 175.0 or not exposed(w, b):
@@ -100,6 +113,8 @@ static func _watch(w: World, s: Sick) -> void:
 			reach *= 1.35
 		elif s.mode == "enter":
 			reach *= 0.5           # they come in after the noise, not after faces
+		if b == w.player and _hectic(w):
+			reach *= 0.6
 		if low:
 			reach *= Tune.SIGHT_SNEAK
 		if b == w.player and w.player.running:
@@ -140,24 +155,29 @@ static func _watch(w: World, s: Sick) -> void:
 		if fresh:
 			w.cue("spotted", s.pos, {"n": s.n, "who": best.id})
 			w.noise(s.pos, Tune.L_GROWL, "growl", "sick")
+		Kinds.spotted(w, s)
 
 
 static func hear(w: World, s: Sick, v: Wave, level: float) -> void:
-	if s.mode in ["act", "feed", "rise"]:
+	if s.mode in ["act", "feed", "rise", "ablaze", "wail", "pant", "dazed"]:
 		return
 	if s.group == "street":     # locked outside the gate: it only gets angrier
 		if v.kind != "bang":
 			s.heat = maxf(s.heat, level)
 			s.goal = v.at
 		return
-	if v.kind in ["bang", "crash", "scratch", "growl"] and s.pos.distance_to(v.at) < (48.0 if v.kind != "growl" else 4.0):
+	if v.kind in ["bang", "crash", "scratch", "growl", "wail"] and s.pos.distance_to(v.at) < (48.0 if not v.kind in ["growl", "wail"] else 4.0):
 		return
-	if s.hp <= 0.0 or (s.mode == "enter" and (level < 4.0 or v.kind == "crash")):
+	if s.hp <= 0.0 or (s.group == "leaving" and s.tgt == "") or (s.mode == "enter" and (level < 4.0 or v.kind == "crash")):
 		return
 	var hunting := s.mode in ["chase", "windup", "lunge", "recover", "stagger"]
 	var value := level
 	if v.kind in ["bang", "crash"]:
 		value *= 0.5
+	if s.mode == "chase" and value > 3.0 and v.kind in ["song", "alarm", "baby", "ring"] and w.person(s.tgt) is Passer:
+		hunting = false            # somebody who runs is one thing, a song is another
+		s.tgt = ""
+		s.heat = 0.0
 	if hunting:
 		if s.mode == "chase" and s.unseen > 1.2 and value > 3.0:
 			s.goal = v.at          # lost them, but something moved over there
@@ -222,7 +242,7 @@ static func _turn_with(w: World, s: Sick) -> void:
 static func wound(w: World, s: Sick, dmg: float, dir: Vector2, power: float, by: Body) -> void:
 	## Hit with something. They take a lot of it, and only the head-on ones see it coming.
 	s.hp -= dmg
-	w.cue("sick_hit", s.pos, {"n": s.n, "dir": dir, "left": clampf(s.hp / Tune.SICK_HP, 0.0, 1.0)})
+	w.cue("sick_hit", s.pos, {"n": s.n, "dir": dir, "left": clampf(s.hp / float(Kinds.of(s).hp), 0.0, 1.0)})
 	if s.hp > 0.0:
 		knock(w, s, dir, power, by)
 	else:
@@ -230,22 +250,24 @@ static func wound(w: World, s: Sick, dmg: float, dir: Vector2, power: float, by:
 		_die(w, s)
 
 
-static func _die(w: World, s: Sick) -> void:
+static func _die(w: World, s: Sick, paid := true) -> void:
 	s.enter("fallen")
+	s.burn = 0.0
 	s.vel = Vector2.ZERO
 	s.door = ""
 	s.tgt = ""
 	w.cue("sick_down", s.pos, {"n": s.n})
 	w.noise(s.pos, 5.0, "fall", "sick")
-	w.flags["kills"] = int(w.flags.get("kills", 0)) + 1
-	Items.gain(w, 10, "kill")
+	if paid:
+		w.flags["kills"] = int(w.flags.get("kills", 0)) + 1
+		Items.gain(w, 10 if s.kind == "" else 18, "kill")
 
 
 static func knock(w: World, s: Sick, dir: Vector2, power: float, by: Body) -> void:
 	## Pushed back by somebody. It learns where that person stands, and nothing else.
 	s.tough += 1
 	s.tough_t = 2.6
-	var k := power * pow(0.76, s.tough - 1)
+	var k: float = power * pow(0.76, s.tough - 1) * float(Kinds.of(s).knock)
 	s.vel = dir * Tune.SHOVE_KNOCK * (0.55 + 0.45 * k)
 	s.wait = Tune.STAGGER * k
 	s.door = ""
@@ -266,7 +288,11 @@ static func _act(w: World, s: Sick, dt: float) -> void:
 			s.wait -= dt
 			if s.wait > 0.0:
 				Walk.brake(s)
-			elif Walk.go(w, s, s.home, (Tune.SICK_ENTER if s.group in ["corridor", "courtyard", "wave"] else Tune.SICK_SEEK) * (0.9 + 0.04 * (s.n % 6)), w.nav.claw, 14.0, 2.0) or s.t > 60.0:
+			elif s.via != Vector2.ZERO:
+				if Walk.go(w, s, s.via, Tune.WAVE_RUN * (0.88 + 0.05 * (s.n % 6)), w.nav.claw, 34.0, 2.0) or s.t > 12.0:
+					s.via = Vector2.ZERO
+					s.drop_path()
+			elif Walk.go(w, s, s.home, (Tune.WAVE_RUN if s.group == "wave" else (Tune.SICK_ENTER if s.group in ["corridor", "courtyard"] else Tune.SICK_SEEK)) * (0.9 + 0.04 * (s.n % 6)), w.nav.claw, 14.0, 2.0) or s.t > 60.0:
 				if s.group == "wave":
 					Days.arrive(w, s)
 				else:
@@ -285,7 +311,13 @@ static func _act(w: World, s: Sick, dt: float) -> void:
 		"rise":
 			Walk.brake(s)
 			if s.t > 1.6:
-				_search(w, s)
+				if w.phase == "siren" and _next(w, s):
+					pass
+				elif w.phase == "night" and s.pos.distance_to(s.home) > 60.0:       # takes the place of the one it stands in for
+					s.enter("enter")
+					s.wait = 0.0
+				else:
+					_search(w, s)
 		"idle":
 			Walk.brake(s)
 			if s.calm_post != "" and _go_scratch(w, s):
@@ -306,7 +338,7 @@ static func _act(w: World, s: Sick, dt: float) -> void:
 		"shelter":
 			if Walk.go(w, s, s.home, Tune.SHELTER_SPEED, w.nav.claw, 16.0, 2.0) or s.t > 60.0:
 				_calm(w, s)
-			elif _blocked(w, s):
+			elif s.group != "leaving" and _blocked(w, s):
 				_calm(w, s)      # someone shut the way in; stay out here
 		"alert":
 			Walk.brake(s)
@@ -408,11 +440,18 @@ static func _search(w: World, s: Sick) -> void:
 	s._jit = s.pos
 
 
+static func _hectic(w: World) -> bool:
+	## Until the lights are out, and for as long as it takes to get used to the dark.
+	return w.phase == "siren" or (w.phase == "night" and w.day == 1 and w.phase_t < 6.0)
+
+
 static func _next(w: World, s: Sick) -> bool:
 	## In the first minute everybody is still in the open: it goes after whoever it saw run last.
 	var best: Body = null
-	var near := 330.0
-	var who: Array = [w.player]
+	var near := 620.0 if s.role == "girl" else 330.0      # the first of them always finds somebody
+	var who: Array = []
+	if s.pos.distance_to(w.player.pos) < 170.0 and not w.sick.any(func(k: Sick) -> bool: return k != s and k.tgt == "player" and k.delay <= 0.0):
+		who.append(w.player)        # one at a time: there are so many others to run after
 	who.append_array(w.crowd)
 	for b: Body in who:
 		if exposed(w, b) and b.pos.distance_to(s.pos) < near and (b == w.player or b.mode in ["flee", "gape"]):
@@ -467,7 +506,9 @@ static func _chase(w: World, s: Sick) -> void:
 		_search(w, s)
 		return
 	var d := s.pos.distance_to(s.seen)
-	var top := Tune.SICK_CHASE * (Tune.DAY_SLOW if w.phase == "dawn" else 1.0)
+	if Kinds.tired(w, s, Tune.DT):
+		return
+	var top: float = Tune.SICK_CHASE * float(Kinds.of(s).pace) * (Tune.DAY_SLOW if w.phase == "dawn" else 1.0)
 	if s._sees and s.pos.distance_to(b.pos) < 28.0 and _tokens(w) < 2 and w.sees(s.pos, b.pos, false):
 		s.face = (b.pos - s.pos).normalized()
 		s.enter("windup")
@@ -500,7 +541,7 @@ static func _leaving(b: Body, dir: Vector2) -> float:
 static func _tire(w: World, s: Sick, dt: float) -> void:
 	## Daylight wears them out. After a short chase they turn back to the shade, so one that
 	## follows the player home leaves again instead of standing in the room all morning.
-	if s.mode in ["chase", "windup", "lunge", "recover", "stagger"]:
+	if s.mode in ["chase", "windup", "lunge", "recover", "stagger", "pant"]:
 		s.spent += dt
 		if s.spent < Tune.DAY_CHASE or s.mode == "windup" or s.mode == "lunge":
 			return
@@ -624,10 +665,14 @@ static func _bang(w: World, s: Sick, dt: float) -> void:
 		s.beat = Tune.HIT_EVERY * (1.5 if calm else 1.0) * w.rng.randf_range(0.85, 1.2)
 		var rank := 0
 		for q in w.sick:
-			if q.door == s.door and q.mode == "bang" and q.n < s.n:
+			if q.door == s.door and q.mode == "bang" and not q.extra and q.n < s.n:
 				rank += 1
-		if rank < 3:
-			var power := Tune.CALM_HIT if calm else Tune.ANGRY_HIT
+		if rank < 3 and not s.extra:          # the rest only press from behind
+			var power: float = (Tune.CALM_HIT if calm else Tune.ANGRY_HIT) * float(Kinds.of(s).door)
+			if s.group == "wave":        # they arrive all at once now, so each blow counts for less
+				power *= Tune.WAVE_HIT
+			if s.kind == "breaker" and not calm:
+				w.cue("slam", at, {"id": s.door, "n": s.n})
 			if w.phase == "day" or w.phase == "siren" or (s.group == "street" and d != null and d.hp < d._hp_max * 0.45):
 				power = 0.0        # the gate frightens people; it is not a hidden timer
 			if d != null:

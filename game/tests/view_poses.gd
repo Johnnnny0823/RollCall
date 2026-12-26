@@ -17,13 +17,16 @@ func _init() -> void:
 func all() -> Dictionary:
 	return {"day_stage": day_stage, "night_stage": night_stage, "dawn_base": dawn_base, "corridor": corridor, "clinic": clinic, "cart": cart, "barricade": barricade,
 		"home": home, "yard": yard, "stalls": stalls, "push": push, "shove": shove, "tell": tell, "hurt": hurt, "throw": throw_can, "flicker": flicker,
-		"blackout": blackout, "bolt": bolt, "rest": rest, "roll": roll, "glass": glass, "siege": siege, "siege_day": siege.bind(true), "base_day": base_day, "down": down, "dev": dev, "hidden": hidden, "doors": doors, "lock_day": lock_day, "lock_night": lock_night, "lock_dawn": lock_dawn,
+		"blackout": blackout, "bolt": bolt, "rest": rest, "roll": roll, "glass": glass, "siege": siege, "pack_1": pack.bind(1.6), "pack_2": pack.bind(4.2), "pack_3": pack.bind(8.6), "pack_4": pack.bind(16.0), "siege_day": siege.bind(true), "base_day": base_day, "down": down, "dev": dev, "hidden": hidden, "doors": doors, "lock_day": lock_day, "lock_night": lock_night, "lock_dawn": lock_dawn,
 		"armed_down": armed.bind("mop", Vector2.DOWN), "armed_up": armed.bind("bat", Vector2.UP), "armed_left": armed.bind("spike", Vector2.LEFT), "armed_right": armed.bind("spear", Vector2.RIGHT),
 		"swing": swing, "swing_mop": swing.bind("mop"), "thrust": swing.bind("spear"), "windup": windup, "fallen": fallen, "mate_down": mate_down, "boarded": boarded, "floor_items": floor_items, "gate_down": gate_down, "search": search, "soaked": soaked, "ringing": ringing,
 		"avenue": avenue, "avenue_night": avenue_night, "teach_night": teach_night, "storey_day": storey_day, "storey_night": storey_night, "storey_lit": storey_lit, "terrace": terrace, "terrace_night": terrace_night,
 		"stairs": stairs, "scene": scene, "scene_lab": scene_lab, "scene_gate": scene_gate, "look": look, "look_day": look_day, "dusk2": dusk2, "noon2": noon2, "morning2": morning2, "union_day": union_day, "library": library,
 		"gym": gym, "field": field, "scene_showers": scene_showers, "scene_dark": scene_dark, "biz_day": biz_day, "ee_day": ee_day, "main_gate": main_gate, "hold": hold, "panic": panic, "marks": marks, "people": people,
-		"street": street, "street_noon": street.bind(true), "canopy": canopy, "canopy_dark": canopy.bind(false), "print": hand_print}
+		"street": street, "street_noon": street.bind(true), "canopy": canopy, "canopy_dark": canopy.bind(false), "print": hand_print,
+		"fair_day": fair_day, "fair_avenue": fair_day.bind(Vector2(620, 1450)), "stampede": stampede, "stampede_avenue": stampede.bind(Vector2(620, 1450), 4.0), "panic_late": stampede.bind(Vector2(620, 1450), 12.0), "lying": lying, "covered": lying.bind(true), "bitten": rise.bind(0.0), "rise": rise.bind(0.15), "rise_mid": rise.bind(0.9), "rise_done": rise.bind(1.5),
+		"fire": fire, "fire_night": fire.bind(true), "burnt": burnt, "alarm": alarm, "alarm_off": alarm.bind(0.45), "crash": crash, "crash_night": crash.bind(true), "ext_box": ext_box, "ext_hand": ext_hand, "spray": spray, "spray_after": spray.bind(1.3), "spray_fire": spray_fire,
+		"pram": pram, "cradle": cradle, "baby_home": baby_home, "runner": kind_of.bind("runner", "pant"), "wailer": kind_of.bind("wailer", "wail"), "breaker": kind_of.bind("breaker", "bang"), "burning": burning, "people_modes": people_modes}
 
 
 func pose(n: String) -> void:
@@ -417,6 +420,19 @@ func glass() -> void:
 	play(1.0)
 
 
+func pack(after: float) -> void:
+	## The first pack of the second night, some seconds after it set out.
+	barricade()
+	w.sick.clear()
+	w.crowd.clear()
+	Days.nightfall(w)
+	w.day = 2
+	w.flags.wave_n = 1
+	w.phase_t = 129.0
+	place(w.player, Vector2(196, 180), Vector2.RIGHT)
+	play(1.0 + after)
+
+
 func siege(by_day := false) -> void:
 	## No desk lamp: from anywhere in the room one still notices who is at the windows and the doors.
 	if by_day:
@@ -503,6 +519,8 @@ func _behind_doors(seconds: float) -> World:
 		place(m, m.post)
 		m.enter("seat")
 	q._after_load()
+	while q.phase == "siren":
+		q.tick(Orders.new())
 	Scenes.run(q, seconds)
 	q.player.hp = Tune.HP_MAX
 	return q
@@ -1040,5 +1058,281 @@ func people() -> void:
 		s.enter(["act", "act", "act", "act", "act", "rise", "feed", "act"][k])
 		k += 1
 	for i in 40:
+		view.consume([], w)
+		view.frame(w, 1.0, Tune.DT)
+
+
+# --------------------------------------------------------------------------
+# The day of the fair
+# --------------------------------------------------------------------------
+const COURT := Vector2(656, 410)
+
+
+func fair_day(at := COURT) -> void:
+	bind(_day_world(1000.0))
+	place(w.player, w.campus.open_near(at), Vector2.DOWN)
+	play(2.0)
+
+
+func stampede(at := COURT, seconds := 7.0) -> void:
+	## Everybody runs. Nothing in here is arranged.
+	bind(_day_world(1078.0))
+	w.flags.tested = true
+	w.flags.place = "a"
+	place(w.player, w.campus.open_near(at + Vector2(0, 40)), Vector2.UP)
+	Cuts.start(w, "gate")
+	Cuts.stop(w)
+	w.player.iframe = 0.0
+	for i in int(seconds / 0.5):
+		w.player.iframe = 9.0
+		w.player.hp = Tune.HP_MAX
+		play(0.5)
+
+
+func _alone(at: Vector2, night := true) -> void:
+	bind(_night_world() if night else _day_world(1078.0))
+	w.rain = 0.0
+	for s in w.sick:
+		s.delay = 1e6
+	if night:
+		w.crowd.clear()
+	else:
+		w.phase = "siren"
+		w.flags.bell = true
+	w.lying.clear()
+	w.fires.clear()
+	place(w.player, w.campus.open_near(at), Vector2.RIGHT)
+	w.player.iframe = 0.0
+
+
+func body(n: int, look_n: int, at: Vector2, face := Vector2.LEFT) -> Passer:
+	var q := Passer.new()
+	q.id = "body_%d" % n
+	q.look = look_n
+	place(q, at, face)
+	return q
+
+
+func lying(sheets := false) -> void:
+	_alone(Vector2(640, 620))
+	if sheets:
+		w.phase = "dawn"
+		w.day = 3
+		w.clock = 480.0
+	var i := 0
+	for v: Array in [[6, -90, -10], [12, -52, 26], [16, -20, -30], [9, 40, -18], [13, 74, 22], [3, 110, -8], [15, 20, 50]]:
+		var q := body(i, v[0], w.player.pos + Vector2(v[1], v[2]), Vector2.LEFT if i % 2 else Vector2.RIGHT)
+		q.mode = "down"
+		q.covered = sheets
+		w.lying.append(q)
+		w.mark("blood", q.pos)
+		w.mark(["bag", "shoe", "papers", "phone"][i % 4], q.pos + Vector2(12, 10))
+		i += 1
+	play(1.6)
+
+
+func rise(after := 0.15) -> void:
+	## One was bitten in front of everybody and gets up again.
+	_alone(Vector2(640, 620), false)
+	w.crowd.clear()
+	var q := body(0, 7, w.player.pos + Vector2(48, 4), Vector2.LEFT)
+	q.mode = "down"
+	q.wait = 0.6
+	q.turns = true
+	w.crowd.append(q)
+	for s in w.sick:
+		s.group = "field"
+	play(0.45)
+	while w.sick.all(func(s: Sick) -> bool: return s.mode != "rise") and after > 0.0:
+		play(0.034)
+	play(after)
+
+
+func blaze(id: String, size: float) -> Fire:
+	Fires.light(w, id)
+	var f: Fire = w.fires.back()
+	f.size = size
+	return f
+
+
+func fire(dark := false) -> void:
+	_alone(Vector2(420, 400), dark)
+	w.player.iframe = 0.0
+	blaze("stall_1", 1.0)
+	blaze("stall_0", 0.30)
+	if dark:
+		for i in 3:
+			w.sick[i].delay = 0.0
+			w.sick[i].tag = "pose"
+			place(w.sick[i], Vector2(330 + 34 * i, 420 + 14 * i), Vector2.RIGHT)
+			w.sick[i].enter("idle")
+	play(3.0)
+
+
+func burnt() -> void:
+	_alone(Vector2(420, 400), false)
+	w.phase = "dawn"
+	w.day = 2
+	w.clock = 560.0
+	w.flags.burnt_stall_1 = true
+	w.flags.burnt_stall_0 = true
+	view.bind(w)
+	play(1.0)
+
+
+func car(near: Vector2) -> Dictionary:
+	var best: Dictionary = w.campus.data.cars[0]
+	for q: Dictionary in w.campus.data.cars:
+		if Vector2(q.x, q.y).distance_to(near) < Vector2(best.x, best.y).distance_to(near):
+			best = q
+	return best
+
+
+func alarm(more := 0.0) -> void:
+	_alone(Vector2(530, 925))
+	var q := car(Vector2(530, 894))
+	place(w.player, w.campus.open_near(Vector2(q.x + 34, q.y + 26)), Vector2.UP)
+	Cars.set_off(w, q)
+	play(1.55 + more)
+
+
+func crash(late := false) -> void:
+	_alone(w_crash() + Vector2(50, 60), late)
+	Outbreak.crash(w)
+	play(3.0 if late else 0.22)
+
+
+func w_crash() -> Vector2:
+	return Campus.shared().anchors.crash
+
+
+func ext_box() -> void:
+	_alone(Vector2(364, 176))
+	var id: String = w.campus.data.ext[0].id
+	place(w.player, w.campus.open_near(Vector2(w.campus.data.ext[0].x + 26, w.campus.data.ext[0].y + 26)), Vector2.UP)
+	w.flags.ext_open = {id: true}
+	play(0.6)
+
+
+func ext_hand() -> void:
+	_alone(Vector2(640, 620))
+	var th := give("ext")
+	th.charge = 1.0
+	play(0.5)
+
+
+func spray(after := 0.0) -> void:
+	_alone(Vector2(640, 620), false)
+	w.crowd.clear()
+	give("ext").charge = 1.0
+	w.player.iframe = 0.0
+	for i in 2:
+		var s := w.sick[i]
+		s.delay = 0.0
+		s.tag = "pose"
+		place(s, w.player.pos + Vector2(44 + 40 * i, -6 + 26 * i), Vector2.LEFT)
+		s.enter("idle")
+	var o := Orders.new()
+	o.spray = true
+	o.has_aim = true
+	o.aim = w.player.pos + Vector2(80, -4)
+	play(0.7, o)
+	o.spray = false
+	if after > 0.0:
+		play(after, o)
+
+
+func spray_fire() -> void:
+	_alone(Vector2(592, 420))
+	w.player.iframe = 0.0
+	blaze("stall_1", 0.9)
+	give("ext").charge = 1.0
+	place(w.player, w.campus.open_near(Vector2(572, 424)), Vector2.UP)
+	play(1.5)
+	var o := Orders.new()
+	o.spray = true
+	o.has_aim = true
+	o.aim = Vector2(592, 376)
+	play(0.6, o)
+
+
+func pram() -> void:
+	_alone(w_pram() + Vector2(-44, 12))
+	Baby.begin(w)
+	w.flags.baby.state = "cry"
+	w.flags.baby.t = 0.0
+	play(1.9)
+
+
+func w_pram() -> Vector2:
+	return Campus.shared().anchors.pram
+
+
+func cradle() -> void:
+	pram()
+	Baby.take(w)
+	var o := Orders.new()
+	o.move = Vector2.RIGHT
+	play(0.5, o)
+
+
+func baby_home() -> void:
+	home()
+	place(w.player, w.campus.open_near(w.anchor("baby_bed") + Vector2(24, 12)), Vector2.LEFT)
+	w.flags.baby = {"state": "home", "hush": 0.8, "t": 0.0, "beat": 0.0, "near": 0.0}
+	play(0.6)
+
+
+func kind_of(kind: String, mode: String) -> void:
+	_alone(Vector2(640, 640))
+	w.player.iframe = 0.0
+	for i in 3:
+		var s := w.sick[i]
+		s.delay = 0.0
+		s.tag = "pose"
+		place(s, w.player.pos + Vector2(-50 + 50 * i, -46), [Vector2.DOWN, Vector2.RIGHT, Vector2.DOWN][i])
+		Kinds.make(s, kind)
+	for i in 50:
+		w.sick[0].mode = "idle"
+		w.sick[1].mode = "chase" if mode != "bang" else "bang"
+		w.sick[1].walked += 1.5
+		w.sick[2].mode = mode
+		w.sick[2].t = i / 60.0 + 0.4
+		view.consume([], w)
+		view.frame(w, 1.0, Tune.DT)
+
+
+func burning() -> void:
+	_alone(Vector2(640, 620))
+	w.player.iframe = 0.0
+	for i in 2:
+		var s := w.sick[i]
+		s.delay = 0.0
+		s.tag = "pose"
+		place(s, w.player.pos + Vector2(50 - 110 * i, -26), Vector2.LEFT)
+		if i == 0:
+			Fires.ignite(w, s)
+		else:
+			s.enter("idle")
+	play(1.0)
+
+
+func people_modes() -> void:
+	## From the left: tripped, hiding, staring, bitten, running, a child running, the man in the suit.
+	_alone(Vector2(640, 640), false)
+	w.crowd.clear()
+	var i := 0
+	for v: Array in [["trip", 8, ""], ["hide", 13, ""], ["gape", 6, ""], ["hit", 14, ""], ["flee", 16, ""], ["flee", 10, ""], ["hide", 0, "suit"]]:
+		var q := body(i, v[1], w.player.pos + Vector2(-130 + 42 * i, -44), Vector2.LEFT if i % 2 else Vector2.RIGHT)
+		q.role = v[2]
+		q.mode = v[0]
+		w.crowd.append(q)
+		i += 1
+	for k in 24:
+		for q in w.crowd:
+			q.t = k / 60.0
+			if q.mode == "flee":
+				q.walked += 1.9
+				q.vel = q.face * 110.0
 		view.consume([], w)
 		view.frame(w, 1.0, Tune.DT)

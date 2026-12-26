@@ -56,6 +56,10 @@ const MAINS := [
 	["canopy", 1110, 330, 90, 1, 130, 60, Color(0.86, 0.94, 1.0), 0.50],
 	["yard", 120, 536, 20, 1, 90, 34, Color(1.0, 0.86, 0.60), 0.50],
 ]
+const FLAMES := 6                 ## fires, and people on fire, that give light at the same time; the nearest ones do
+const BLINKERS := 4               ## and cars with their alarm on
+const HORN := 1.4                 ## how often a second the lights and the horn of a car come on
+const FIRE_REACH := 215.0         ## px a stall in full flames can be seen by
 const PANES := {"base": 1, "clinic": 2, "booth": 3, "coop": 4}
 const PANE_MAX := 16              ## as in ground.gdshader
 
@@ -112,6 +116,9 @@ var glow := Color.BLACK           ## colour of the meter's light on the ground
 var speaker_power := 0.0
 var room_at := Vector2.ZERO       ## the indoor lamp nearest to the camera
 var room_power := 0.0
+
+var fire_at := Vector2.ZERO       ## the strongest fire near the picture: it draws shadows and bright edges
+var fire_power := 0.0
 
 var home := 0.0                   ## the lantern that says somebody is in the base classroom
 
@@ -640,6 +647,7 @@ func reset(w: World) -> void:
 	home = 0.0
 	_home_t = 0.0
 	_alone_t = 0.0
+	fire_power = 0.0
 	_door_sum = -1.0
 	_rebake = true
 	_switches = []
@@ -680,6 +688,8 @@ func frame(w: World, dt: float, middle: Vector2, from: Vector2) -> void:
 		for q in _stamp_quads:
 			q.visible = false
 		_rebake = true
+	_blazes(w, middle)
+	_horns(w, middle)
 	_look_in(from)
 	for i in 2:
 		_sky_mats[i * 2].set_shader_parameter("open_air", _v(env.open_air))
@@ -818,7 +828,7 @@ func _mood(w: World, dt: float) -> void:
 	env.water = Color(0.56, 0.66, 0.86) if w.phase == "night" else Color(0.72, 0.78, 0.88)
 	env.clock = _t
 	env.eyes = 0.62 * night
-	env.rim = 1.0 if w.phase == "night" else (night if w.phase == "dawn" else 0.0)
+	env.rim = 1.0 if w.phase == "night" or fire_power > 0.05 else (night if w.phase == "dawn" else 0.0)
 	env.arrow_glow = (0.56 + 0.04 * sin(_t * 1.7)) * (1.0 if w.phase == "night" else (night if w.phase == "dawn" else 0.0))
 	env.grade = grade
 	env.light_face = face.get_texture()
@@ -856,7 +866,14 @@ func _power(w: World, dt: float) -> void:
 
 func _storm(w: World, dt: float) -> void:
 	bolt = 0.0
-	if w.rain > 0.5:
+	if w.is_set("wave_on") and w.phase_t - float(w.flags.get("wave_t", 0.0)) < 13.0:      # far lightning shows how many they are
+		_next_bolt = minf(_next_bolt, 1.0 if w.phase_t - float(w.flags.get("wave_t", 0.0)) < 1.5 else 3.0)
+		_next_bolt -= dt
+		if _next_bolt <= 0.0:
+			_next_bolt = randf_range(2.2, 3.0)
+			_bolt_t = 0.0
+			bolts += 1
+	elif w.rain > 0.5:
 		_next_bolt -= dt
 		if _next_bolt <= 0.0:
 			_next_bolt = randf_range(9.0, 21.0)
@@ -949,6 +966,59 @@ static func waiting(w: World) -> bool:
 		return false
 	var cen: Mate = w.mates.cen
 	return not w.campus.in_zone(cen.pos, "base") and cen.pos.distance_to(StageSet.LEFT_BEHIND) > 46.0
+
+
+static func flicker(t: float, salt: float) -> float:
+	## Twelve looks a second, never regular, never quite dark.
+	var k := floorf(t * 12.0) / 12.0
+	return 0.86 + 0.08 * sin(k * 9.1 + salt) + 0.06 * sin(k * 23.7 + salt * 2.3) + 0.05 * sin(k * 3.3 + salt * 0.7)
+
+
+static func blinks(w: World, car: String) -> bool:
+	## Are the lights of this car on right now? The first flash comes with the first blast of the horn.
+	var on: Dictionary = w.flags.get("alarms", {})
+	return on.has(car) and fposmod((Tune.ALARM_TIME - float(on[car])) * HORN, 1.0) < 0.5
+
+
+func _blazes(w: World, middle: Vector2) -> void:
+	var list := []
+	fire_power = 0.0
+	if region == 0 and not (w.fires.is_empty() and w.sick.is_empty()):
+		var wide := picture.grow(FIRE_REACH)
+		for f in w.fires:
+			if f.size > 0.02 and wide.has_point(f.pos):
+				list.append([f.pos.distance_to(middle) / (0.35 + f.size), f.pos + Vector2(0, 5), smoothstep(0.0, 0.8, f.size) * 0.75 + 0.25 * f.size, f.pos.x])
+	for s in w.sick:
+		if s.burn > 0.0 and s.delay <= 0.0 and picture.grow(100.0).has_point(s.pos):
+			list.append([s.pos.distance_to(middle) * 1.4, s.pos + Vector2(0, 3), 0.40 * minf(1.0, s.burn), float(s.n)])
+	if list.size() > 1:
+		list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for i in FLAMES:
+		if i >= list.size():
+			_lamp("fire%d" % i, Vector2.ZERO, 1.0, 1.0, Color.BLACK, Vector3.ZERO, w)
+			continue
+		var k: float = list[i][2]
+		var shine := k * lerpf(1.0, flicker(_t, list[i][3]), 0.45 + 0.55 * clampf(Settings.num("flash"), 0.0, 1.0))
+		if i == 0:
+			fire_at = (list[i][1] as Vector2).round()
+			fire_power = k
+		_lamp("fire%d" % i, list[i][1], snappedf(90.0 + (FIRE_REACH - 90.0) * k, 5.0), 34.0 + 34.0 * k, Color(1.0, 0.50, 0.17) * (1.75 * shine * lerpf(0.55, 1.0, night)), Vector3(0, 0, 1) if i == 0 else Vector3.ZERO, w, Vector2.ZERO, 1.0, Vector2(12.0 * k, 0))
+
+
+func _horns(w: World, middle: Vector2) -> void:
+	var on: Dictionary = w.flags.get("alarms", {})
+	var list := []
+	if not on.is_empty() and region == 0:
+		for q: Dictionary in campus.data.get("cars", []):
+			if on.has(q.id) and picture.grow(170.0).has_point(Vector2(q.x, q.y)):
+				list.append([Vector2(q.x, q.y).distance_to(middle), q])
+		list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for i in BLINKERS:
+		if i >= list.size() or not blinks(w, list[i][1].id):
+			_lamp("horn%d" % i, Vector2.ZERO, 1.0, 1.0, Color.BLACK, Vector3.ZERO, w)
+			continue
+		var q: Dictionary = list[i][1]
+		_lamp("horn%d" % i, Vector2(q.x, float(q.y) + 5.0), 124.0, 34.0, Color(1.0, 0.50, 0.10) * lerpf(0.75, 1.15, night), Vector3.ZERO, w, Vector2.ZERO, 1.0, Vector2(float(q.bw) * 0.4, 0))
 
 
 func _someone_home(w: World) -> void:

@@ -336,11 +336,37 @@ func _plan(pen: UiPen, x: int, y: int) -> void:
 	if _inside(home, 9.0):
 		pen.icon_mid("map_home", home.x, home.y - (0 if _near else 5))
 	_faces(pen, o, k)
+	_bed(pen, o, k)
 	_pin(pen, o + _me * k)
 	if not _near:
 		for s in spots:
 			if s.id == _kept:
 				frame_focus(pen, s, UiLook.BLUE1)
+
+
+func _bed(pen: UiPen, o: Vector2, k: int) -> void:
+	## Where to put down what is in both arms.
+	if not w.player.cradle or not w.campus.anchors.has("baby_bed"):
+		return
+	var at := w.anchor("baby_bed")
+	var p := (o + w.campus.under(at) / 16.0 * k).round()
+	if UiFacts.level_of(w, at) != _level or not _inside(p, 8.0):
+		return
+	var wide := UiLook.width(Words.MAP.bed) + 26
+	var win := Rect2(Vector2(base + SHOW.position), Vector2(SHOW.size))
+	var x := clampf(p.x - 12, win.position.x + 3, win.end.x - wide - 3)
+	var up := 14
+	for y: int in ([14, 30, -34] if _near else [-34, 14, 30, 46, 62, 78]):       # the first place that covers nobody's sticker
+		var r := Rect2(x - 1, p.y + y - 1, wide + 2, 18)
+		if not win.encloses(r) or _people.any(func(q: Array) -> bool: return r.intersects(Rect2(o + q[3] * k + Vector2(-9, 0 if not _near else 5), Vector2(28, 18)))):
+			continue
+		up = y
+		break
+	pen.box(p.x - 1, minf(p.y, p.y + up + 15), 2, absf(up) - (15 if up < 0 else 0), UiLook.INK)
+	pen.box(x - 1, p.y + up - 1, wide + 2, 18, UiLook.INK)
+	pen.box(x, p.y + up, wide, 16, UiLook.YELLOW)
+	pen.icon("map_bed", x + 4, p.y + up + 4)
+	pen.text(Words.MAP.bed, x + 19, p.y + up + 2, UiLook.INK1)
 
 
 func _inside(p: Vector2, room: float) -> bool:

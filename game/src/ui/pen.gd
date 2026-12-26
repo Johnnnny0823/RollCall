@@ -125,6 +125,15 @@ func nine(name: String, x: int, y: int, w: int, h: int, tint := Color.WHITE) -> 
 # --------------------------------------------------------------------------
 # Objects
 # --------------------------------------------------------------------------
+func gauge(x: int, y: int, wide: int, k: float) -> void:
+	## Pressure left in a bottle: pale, in steps, so it does not read as wear.
+	box(x, y, wide, 4, UiLook.INK1)
+	var n := int(ceil((wide - 2) * clampf(k, 0.0, 1.0)))
+	box(x + 1, y + 1, n, 2, Color("bfe3ee") if k > 0.25 else UiLook.RED)
+	for i in range(1, 4):
+		box(x + 1 + (wide - 2) * i / 4, y + 1, 1, 2, UiLook.INK1)
+
+
 func cap(label: String, x: int, y: int, down := false) -> int:
 	## A key, or the mouse button the action is on. 15 px tall.
 	var m := UiLook.mouse_icon(label)

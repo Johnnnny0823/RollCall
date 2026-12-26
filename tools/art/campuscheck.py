@@ -66,7 +66,12 @@ def main() -> int:
     print(f"props {len(C.PROPS)} (solid {len(boxes())} outside the old quad), kinds {len(used)}, lamps {len(C.LIGHTS)}, signs {len(C.SIGNS)}")
     print("sprite names that do not exist:", miss or "none")
     old = [p for p in C.PROPS if p["x"] < C.M.W * T and p["y"] < C.M.H * T]
-    print(f"props in the old quad: {len(old)} (mapdef has {len(C.M.PROPS)})")
+    key = lambda p: (p["s"], p["x"], p["y"], p["bw"], p["bh"])
+    had = collections.Counter(map(key, C.M.PROPS))
+    now = collections.Counter(map(key, old))
+    gone = list((had - now).elements())
+    solid = [k for k in (now - had).elements() if k[3] and k[4] and k[0] not in ("bus", "barricade_a")]      # these two have been there since 0.2
+    print(f"props in the old quad: {len(old)} (mapdef has {len(C.M.PROPS)}), missing {gone or 'none'}, added with a box {solid or 'none'}")
     print("refused by put():", len(D.CLASHES))
     for c in D.CLASHES:
         print("   ", c)
@@ -80,7 +85,7 @@ def main() -> int:
         print("   ", c)
     p = C.problems()
     print("campusdef:", "\n".join(p) if p else "no problems")
-    bad += len(miss) + len(q) + len(p) + (len(old) != len(C.M.PROPS))
+    bad += len(miss) + len(q) + len(p) + len(gone) + len(solid)
     for a, b in zip(sys.argv[1:], ("ground.png", "sun_day.png", "sun_dawn.png", "wet.png")):
         o, n = (np.asarray(Image.open(f)) for f in (a, os.path.join(ART, b)))
         n = n[:o.shape[0], :o.shape[1]]

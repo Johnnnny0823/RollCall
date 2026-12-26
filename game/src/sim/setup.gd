@@ -35,7 +35,9 @@ static func fill(w: World) -> void:
 		s.delay = 1e6         # nobody sees them until the gate is open
 	extras(w)
 	_visitors(w)
+	Fair.fill(w)
 	people(w)
+	Fair.number(w)
 	w.doors.e201.latched = false      # he only locks himself in when it gets dark
 
 
@@ -216,7 +218,16 @@ static func night_wave(w: World) -> void:
 			break
 		s.group = last.group
 		s.home = last.home
+		s.calm_post = last.calm_post
 		w.sick.erase(last)
+		if s.tgt != "player" and not s.mode in ["feed", "rise", "act"]:        # the dark takes the people from them; they go where it is loud
+			s.tgt = ""
+			s.enter("enter")
+			s.wait = 0.0
+			s.drop_path()
+	for s in w.sick:
+		if s.group != "far" and s.group != "street":
+			s.den = s.home
 
 
 static func town(w: World, i: int) -> Vector2:

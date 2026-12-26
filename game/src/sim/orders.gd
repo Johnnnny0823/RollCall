@@ -8,6 +8,7 @@ var run := false
 var sneak := false
 var use := false          ## E is down
 var use_hit := false      ## E went down this tick
+var spray := false        ## the attack key is down: an extinguisher goes on for as long
 var strike := false       ## swing what is in the fist, or shove with bare hands
 var shove := false        ## always shove
 var throw := false

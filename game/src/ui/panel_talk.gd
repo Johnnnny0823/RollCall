@@ -315,6 +315,8 @@ func _draw() -> void:
 	pen.tex(UiLook.made("talk%d%s" % [extent.x, dark], func() -> Texture2D: return UiArt.torn(extent.x, HIGH, dark).tex()), x, y)
 	# who
 	var name := UiFacts.called(w, q.who)
+	if q.who == "suit" and pages.slice(0, page + 1).any(func(a: Dictionary) -> bool: return a.who == "suit" and String(a.text).contains("姓" + Words.name_of("suit").left(1))):
+		name = Words.name_of("suit")          # he has just said it
 	var tone := UiLook.tone_of(q.who)
 	var wide := UiLook.width(name) + 20
 	var nx := x + extent.x - 16 - wide if mine else x + 16

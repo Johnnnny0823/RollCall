@@ -221,11 +221,13 @@ func _hard(home: Array) -> World:
 			m.last_place = z
 			m.last_clock = 1438.0
 	w.log_book.clear()
-	var args := {"place": z, "early": false, "from": "man", "what": "supplies", "how": "supplies", "left": 29.6, "with": 3, "lamp": false, "song": false}
+	var args := {"place": z, "early": false, "from": "man", "what": "supplies", "how": "supplies", "left": 29.6, "with": 3, "n": 14, "lamp": false, "song": false}
 	var keys := ["placed", "did_clear", "did_cen", "did_power", "finished_early", "home_cen", "home_you", "home_man", "cen_asked", "chorus", "storm", "corridor_cleared",
 		"evacuated", "rested", "slept", "got_key", "breakfast", "plan", "horn", "found_cen", "found_you", "found_man", "done", "took_battery",
 		"fetched_cen", "fetched_you", "fetched_man", "battery_home", "cooked", "side_door", "used_key", "carried_man", "hot_meal", "bandaged", "used_kit",
-		"found_supplies", "gate_opened", "made_pad", "met_zhe", "zhe_dark", "zhe_light", "met_stu", "fed_stu", "met_stu_c", "bus_story", "night_2", "slept_2", "roll_3", "plan_gear_2", "plan_lost_cen_2", "sent_home_cen", "sent_home_you", "sent_home_man", "you_pushed", "fled_cen", "fled_you", "fled_man", "wrapped", "cen_hid"]
+		"found_supplies", "gate_opened", "made_pad", "met_zhe", "zhe_dark", "zhe_light", "met_stu", "fed_stu", "met_stu_c", "bus_story", "night_2", "slept_2", "roll_3", "plan_gear_2", "plan_lost_cen_2", "sent_home_cen", "sent_home_you", "sent_home_man", "you_pushed", "fled_cen", "fled_you", "fled_man", "wrapped", "cen_hid",
+		"baby_heard", "baby_taken", "baby_home", "baby_gone", "suit_seen", "suit_no", "suit_in", "suit_out", "suit_left", "met_runner", "met_wailer", "met_breaker", "covered", "turned", "burnt"]
+	w.flags.fair = {"all": 288, "seen_out": 188}
 	for i in keys.size():
 		var e := {"key": keys[i], "clock": 1080.0 + i * 7}
 		e.merge(args)
@@ -625,6 +627,50 @@ func look_top() -> void:
 		where = "title card " + phase
 		judge(await shoot(0))
 	hud.top.clear()
+
+
+func look_pa() -> void:
+	## Together with everything else that is up there.
+	for phase: String in ["day", "night"]:
+		var w := calm(phase)
+		for k: String in Lines.PA:
+			hud.pa.clear()
+			hud.pa.hear(k)
+			hud.top._card.snap(0.0)
+			hud.top.show_goal()
+			hud.top.saved("")
+			run(w, 0.5)
+			where = "loudspeaker %s %s" % [phase, k]
+			if hud.pa.shown < 0.9:
+				wrong("it is not there")
+			if hud.pa._lines.size() > 2:
+				wrong("%d lines" % hud.pa._lines.size())
+			judge(await shoot(0))
+	hud.pa.clear()
+
+
+func look_cradle() -> void:
+	var w := calm()
+	w.player.cradle = true
+	for hush: float in [0.9, 0.45, 0.1]:
+		w.flags.baby = {"state": "held", "hush": hush, "t": 0.0, "beat": 0.0, "near": 0.0}
+		hud.talk.clear()
+		hud.talk.hear("man", "man_baby_home", "radio")
+		run(w, 0.6)
+		where = "baby %.2f" % hush
+		judge(await shoot(0))
+		if hud.body._cradle.shown < 0.9:
+			wrong("no meter")
+	open(w, "map")
+	hud._play.visible = false
+	for i in 2:
+		where = "map with the bed %d" % i
+		judge(await shoot(), Rect2(hud.panel.base, hud.panel.extent))
+		hud.panel.closer(w.campus.under(w.anchor("baby_bed")) / 16.0)
+		hud.panel.step(0.01)
+	hud._drop_panel()
+	w.player.cradle = false
+	w.flags.erase("baby")
 
 
 func look_remote() -> void:

@@ -7,7 +7,7 @@ const OPEN := {"panel_book": "page", "panel_recap": "page", "panel_duty": "magne
 	"panel_breakfast": "put_down", "panel_intercom": "switch"}
 const NO := ["back", "close", "no", "resume", "cancel"]
 ## The conversation box: how high each speaker's letters are written, and how many go by per dab.
-const SPEAK := {"player": 1.0, "cen": 1.12, "you": 0.96, "man": 1.24, "guard": 0.74, "girl": 1.30, "zhe": 0.87, "stu_a": 1.18, "stu_b": 0.82, "stu_c": 1.27, "voice": 0.78}
+const SPEAK := {"player": 1.0, "cen": 1.12, "you": 0.96, "man": 1.24, "guard": 0.74, "girl": 1.30, "zhe": 0.87, "stu_a": 1.18, "stu_b": 0.82, "stu_c": 1.27, "voice": 0.78, "suit": 0.80}
 const DAB := 4
 const SILENT := "，、。？！…：「」 "
 

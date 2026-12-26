@@ -20,7 +20,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chars import CAST, ROLES, role_char  # noqa: E402
 from portraits_kit import AWN, INKR, ORG, PLASTER, RED, SIZE, SKY, TILE, WOOD, hair_key, moved, new, shrug, skin_key, spans, stack, sweat  # noqa: E402
 from portraits_scene import SCENE  # noqa: E402
+from portraits_suit import SUIT, suit  # noqa: E402
+import px  # noqa: E402
 from px import ART, DATA, Img, from_pil, lerp_c, ramp, shade, write_json  # noqa: E402
+
+if os.environ.get("ROLLCALL_ART_OUT"):                     # write somewhere else than into game/
+    px.ART = os.path.join(os.environ["ROLLCALL_ART_OUT"], "art")
+    px.DATA = os.path.join(os.environ["ROLLCALL_ART_OUT"], "data")
 
 MOODS = ("calm", "tense", "glad")
 
@@ -606,7 +612,7 @@ def player(mood: str) -> Img:
     return stack(body + [(far, .34), (head, .34), (gear, .34)] + ([sweat(39, 16, True)] if mood == "tense" else []))
 
 
-PEOPLE = {"player": player, "cen": cen, "you": you, "man": man, **SCENE}
+PEOPLE = {"player": player, "cen": cen, "you": you, "man": man, **SCENE, "suit": suit}
 
 
 # --------------------------------------------------------------------------
@@ -639,9 +645,9 @@ def check() -> None:
     bad = [f"{os.path.basename(p)} changed when built again" for p, b in zip(files, before) if C.sha(p) != b]
     for p, b in zip(files, before):
         print(f"  {b[:16]}  {os.path.basename(p)}")
-    figures = [*CAST.values(), *(role_char(n, False) for n in ROLES)]
+    figures = [*CAST.values(), *(role_char(n, False) for n in ROLES), SUIT]
     cast = {c for ch in figures for t in (ch.key, ch.okey) for c in t.values()}
-    colours = cast | C.ledger(["chars", "portraits_kit", "portraits_scene", "portraits"], lambda: P.draw_all())
+    colours = cast | C.ledger(["chars", "portraits_kit", "portraits_scene", "portraits_suit", "portraits"], lambda: P.draw_all())
     bad += C.records("portraits.png", "portraits.json", names(), set(), (), colours)
     C.verdict("portraits", bad)
 

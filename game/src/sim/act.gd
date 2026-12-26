@@ -28,6 +28,12 @@ static func step(w: World, o: Orders) -> void:
 		Locks.step(w, o)
 		p.vel = Vector2.ZERO
 		return
+	if p.cradle:             # both arms are full
+		if o.strike or o.shove or o.throw:
+			w.cue("full", p.pos, {"why": "baby"})
+		o.strike = false
+		o.shove = false
+		o.throw = false
 	_doorways(w, p)
 	_focus(w, p, o)
 	_use(w, p, o)
@@ -94,6 +100,9 @@ static func _move(w: World, p: Player, o: Orders) -> void:
 			top *= 0.3
 		elif p.swing_t > 0.0:
 			top *= 0.55
+		elif p.spraying:
+			top *= 0.6
+			p.running = false
 		if p.hurt_t > 0.0:
 			p.vel = p.vel.move_toward(want * top * 0.5, 420.0 * dt)
 		else:
@@ -104,7 +113,7 @@ static func _move(w: World, p: Player, o: Orders) -> void:
 		if moved.length() < p.vel.length() * dt * 0.6:
 			p.vel = moved / dt
 		p.walked += moved.length()
-		if pushing and p.shove_t <= 0.0 and p.swing_t <= 0.0 and want != Vector2.ZERO:
+		if pushing and p.shove_t <= 0.0 and p.swing_t <= 0.0 and not p.spraying and want != Vector2.ZERO:
 			p.turn_to(want, 0.36)
 		p._step += moved.length()
 		_footstep(w, p)
@@ -165,7 +174,7 @@ static func _strike(w: World, p: Player, o: Orders) -> void:
 			if th != null:
 				_land_swing(w, p, th, m)
 		return
-	if not o.strike or p.hurt_t > 0.0 or p.shove_t > 0.0:
+	if not o.strike or p.hurt_t > 0.0 or p.shove_t > 0.0 or Spray.ready(w) != null:
 		return
 	if th == null:
 		o.shove = true
@@ -205,6 +214,8 @@ static func _land_swing(w: World, p: Player, th: Thing, m: Dictionary) -> void:
 		Infected.wound(w, s, dmg, dir, m.knock * (0.6 if weak else 1.0), p)
 	p.stamina = maxf(0.0, p.stamina - m.cost * (1.0 - 0.1 * int(p.skill.arm)))
 	p.stamina_wait = 0.8
+	if order.is_empty() and Cars.bump(w, p.pos + p._shove_dir * 14.0, 16.0):
+		w.cue("car_hit", p.pos + p._shove_dir * 16.0)
 	if order.is_empty():
 		w.cue("swing_miss", p.pos + p._shove_dir * 16.0, {"dir": p._shove_dir, "kind": th.kind})
 		return
@@ -275,6 +286,8 @@ static func _land_shove(w: World, p: Player) -> void:
 		w.cue("shove_hit", p.pos + p._shove_dir * 14.0, {"n": hit, "dir": p._shove_dir})
 		w.noise(p.pos, Tune.L_SHOVE, "shove", "player")
 	else:
+		if Cars.bump(w, p.pos + p._shove_dir * 12.0, 14.0):
+			w.cue("car_hit", p.pos + p._shove_dir * 14.0)
 		w.cue("shove_miss", p.pos + p._shove_dir * 14.0, {"dir": p._shove_dir})
 
 
@@ -326,6 +339,9 @@ static func landing(w: World, a: Vector2, b: Vector2) -> Vector2:
 			break
 		if code == Campus.FREE and w.campus._clear_static(q, 3.0):
 			ok = q
+		elif not Cars.at(w, q, 2.0).is_empty():        # comes down on somebody's roof
+			ok = q
+			break
 	return ok
 
 
@@ -502,6 +518,9 @@ static func _begin_hold(w: World, p: Player, o: Orders, f: Dictionary) -> void:
 
 
 static func take_hold(w: World, p: Player, th: Thing, latched: bool) -> void:
+	if p.cradle:
+		w.cue("full", p.pos, {"why": "baby"})
+		return
 	Gear.grab(w, p, th)
 	p.grab_latched = latched
 

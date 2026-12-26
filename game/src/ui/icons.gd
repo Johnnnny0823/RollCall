@@ -63,6 +63,20 @@ const MAPS := {
 	"ui_snd_scream": [
 		"W...KKKK...W", ".W.KooooK.W.", "...KoKoKK...", "..KooooooK..", "..KoKKKKoK..", "W.KoKRRKoK.W",
 		".WKoKRRKoKW.", "..KoKRRKoK..", "..KoKKKKoK..", "...KooooK...", "....KKKK...."],
+	"ui_snd_car": [
+		"..Y..KK..Y..", "...Y.RR.Y...", "...KKKKKK...", "..KbbKKbbK..", ".KbbbKKbbbK.", "KRRRRRRRRRRK", "KRrrrrrrrrRK",
+		"KYYRRRRRRYYK", "KRRRRRRRRRRK", ".KKKKKKKKKK.", ".KGK....KGK.", "..K......K.."],
+	"ui_snd_baby": [
+		"....KKKK....", "..KKooooKK..", ".KooooNoooK.", ".KoooNoNooK.", "KooooooooooK", "KoKKooooKKoK", "KobooooooboK",
+		"KoboKKKKoboK", ".KooKRRKooK.", ".KooKRRKooK.", "..KKoKKoKK..", "....KKKK...."],
+	"map_bed": [
+		"KKKKKKKKKK.", "KWWWWWWWWK.", "KWooWbbbbKK", "KWooWbbbbbK", "KWWWWbbbbbK", "KnnnnnnnnnK", "KnKKKKKKKnK", "KKK.....KKK"],
+	"item_ext": [
+		"......KKKK......", "...KKKDDDDKK....", "..KDDKKKKDDDK...", "..KDK.KsK.KDK...", "..KDKKKKKKKKK...", "..KDKRRrRRRK....", "..KDKRrrRRRK....", "..KDKRrrRRRK....",
+		"..KDKWWWWWWK....", "..KDKWRRRRWK....", "..KDKWWWWWWK....", "..KKKRrrRRRK....", "...K.KRrrRRK....", ".....KRrrRRK....", ".....KDDDDDK....", ".....KKKKKKK...."],
+	"item_baby": [
+		".....KKKKKK.....", "...KKWWWWWWKK...", "..KWWooooooWWK..", "..KWooooooooWK..", ".KWooKooooKooWK.", ".KWooooooooooWK.", ".KWWoooKKoooWWK.", "..KWWooooooWWK..",
+		"..KbWWWWWWWWbK..", ".KbbbbWWWWbbbbK.", ".KbbBbbbbbbBbbK.", ".KbbbBBbbBBbbbK.", "..KbbbbBBbbbbK..", "...KKbbbbbbKK...", ".....KKKKKK....."],
 	"ui_snd_bell": [
 		".....KK.....", "....KRRK....", "..KKRrrRKK..", ".KRRrrrrRRK.", ".KRrrWWrrRK.", "KRRrWWWWrRRK",
 		"KRRrWWWWrRRK", ".KRrrWWrrRK.", ".KRRrrrrRRK.", "..KKRRRRKK..", "....KKKK....", "....KsK....."],

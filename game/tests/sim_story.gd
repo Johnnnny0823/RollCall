@@ -79,7 +79,7 @@ func _gate() -> void:
 		var gaped := 0
 		o.move = Vector2(-1, 0)
 		o.run = true
-		for i in 60 * 12:
+		for i in 60 * 26:
 			w.tick(o)
 			o.clear_edges()
 			for e: Dictionary in w.events:
