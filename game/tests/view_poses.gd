@@ -17,7 +17,7 @@ func _init() -> void:
 func all() -> Dictionary:
 	return {"day_stage": day_stage, "night_stage": night_stage, "dawn_base": dawn_base, "corridor": corridor, "clinic": clinic, "cart": cart, "barricade": barricade,
 		"home": home, "yard": yard, "stalls": stalls, "push": push, "shove": shove, "tell": tell, "hurt": hurt, "throw": throw_can, "flicker": flicker,
-		"blackout": blackout, "bolt": bolt, "rest": rest, "roll": roll, "glass": glass, "base_day": base_day, "down": down, "dev": dev, "hidden": hidden, "doors": doors, "lock_day": lock_day, "lock_night": lock_night, "lock_dawn": lock_dawn,
+		"blackout": blackout, "bolt": bolt, "rest": rest, "roll": roll, "glass": glass, "siege": siege, "siege_day": siege.bind(true), "base_day": base_day, "down": down, "dev": dev, "hidden": hidden, "doors": doors, "lock_day": lock_day, "lock_night": lock_night, "lock_dawn": lock_dawn,
 		"armed_down": armed.bind("mop", Vector2.DOWN), "armed_up": armed.bind("bat", Vector2.UP), "armed_left": armed.bind("spike", Vector2.LEFT), "armed_right": armed.bind("spear", Vector2.RIGHT),
 		"swing": swing, "swing_mop": swing.bind("mop"), "thrust": swing.bind("spear"), "windup": windup, "fallen": fallen, "mate_down": mate_down, "boarded": boarded, "floor_items": floor_items, "gate_down": gate_down, "search": search, "soaked": soaked, "ringing": ringing,
 		"avenue": avenue, "avenue_night": avenue_night, "teach_night": teach_night, "storey_day": storey_day, "storey_night": storey_night, "storey_lit": storey_lit, "terrace": terrace, "terrace_night": terrace_night,
@@ -414,6 +414,29 @@ func glass() -> void:
 			s.enter("idle")
 			i += 1
 	play(1.0)
+
+
+func siege(by_day := false) -> void:
+	## No desk lamp: from anywhere in the room one still notices who is at the windows and the doors.
+	if by_day:
+		bind(Scenes.dawn(3, ["cen"], "a"))
+		w.flags.rolled = true
+		w.clock = 660.0
+		w.doors.base_e.open = false
+		w.doors.base_s.open = false
+		w._dirty = true
+	else:
+		barricade()
+		w.flags.erase("base_lamp")
+	place(w.player, Vector2(150, 150), Vector2.DOWN)
+	var spots := [Vector2(110, 292), Vector2(158, 298), Vector2(182, 290), Vector2(262, 300), Vector2(364, 176), Vector2(372, 194), Vector2(420, 190), Vector2(240, 330)]
+	for i in spots.size():
+		var s := w.sick[i]
+		s.delay = 0.0
+		s.tag = "pose"
+		place(s, spots[i], Vector2.LEFT if spots[i].x > 340 else Vector2.UP)
+		s.enter("idle")
+	play(1.2)
 
 
 func base_day() -> void:

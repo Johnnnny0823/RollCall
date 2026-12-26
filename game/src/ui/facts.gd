@@ -341,7 +341,7 @@ static func goal_zone(w: World) -> String:
 			for id: String in ["you", "man", "cen"]:
 				if not w.home(id) and not (w.mates[id] as Mate).known_dead:
 					return (w.mates[id] as Mate).last_place
-		"go_base", "hold", "hold_later", "hold_done", "wave", "roll", "eat", "plan", "free", "rest", "dusk", "door":
+		"go_base", "hold", "hold_later", "hold_done", "go_sleep", "wave", "roll", "eat", "plan", "free", "rest", "dusk", "door":
 			return "base"
 		"supplies", "gear", "lab":
 			for row: Array in Story.plans(w):

@@ -243,6 +243,21 @@ func _stairs() -> void:
 			if there == region or w.campus.region_of(w.player.pos) != there or not w.fits(w.player.pos, w.player.r):
 				_check(false, "stairs %s end %d" % [st.id, end], "%.1f s, region %d to %d" % [t, region, there])
 	_check(n == w.campus.stairs.size() * 2, "every flight works in both directions", str(n))
+	var twice := 0
+	for st: Dictionary in w.campus.stairs:
+		w.player.pos = st.a_out
+		w._landed = 0.0
+		_run(w, 0.1)
+		var o := Orders.new()
+		o.move = Vector2.UP
+		var hops := 0
+		for i in 360:
+			var was := w.campus.region_of(w.player.pos)
+			w.tick(o)
+			w.events.clear()
+			hops += int(w.campus.region_of(w.player.pos) != was)
+		twice += int(hops != 1)
+	_check(twice == 0, "holding the key goes up one flight and stays there", "%d wrong" % twice)
 	# a companion follows upstairs
 	var up: Dictionary = w.campus.stairs[0]
 	w.mates.cen.pos = (up.a_out as Vector2) + Vector2(0, 10)

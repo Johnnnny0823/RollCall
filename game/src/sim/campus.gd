@@ -22,6 +22,7 @@ var zone_at := PackedInt32Array()    ## per cell, the first zone that covers it,
 var regions: Array = []              ## 0 is the open ground with all ground floors, the rest are upper storeys
 var region := PackedByteArray()      ## per cell, index into regions
 var stairs: Array = []               ## {id, a, b, a_out, b_out} in px
+var _panes := {}                     ## per zone, see panes()
 var link := PackedInt32Array()       ## per cell, the cell at the other end of the stairs that begin here, or -1
 var lanes: Array = []                ## the loops visitors walk, old quad first
 var looks: Array = []                ## windows to watch the open ground from: {id, pos, at, name}
@@ -270,6 +271,52 @@ func stairs_at(p: Vector2) -> Dictionary:
 		if s.b.distance_squared_to(p) < 100.0:
 			return {"id": s.id, "to": s.a_out, "up": false}
 	return {}
+
+
+func by_stairs(p: Vector2, near: float) -> bool:
+	for s: Dictionary in stairs:
+		if s.a.distance_squared_to(p) < near * near or s.b.distance_squared_to(p) < near * near:
+			return true
+	return false
+
+
+func panes(id: String) -> PackedVector2Array:
+	## Spots on the far side of the windows and sliding doors of a room, about one step out.
+	if _panes.has(id):
+		return _panes[id]
+	var out := PackedVector2Array()
+	for r: Rect2 in _zone_rects.get(id, []):
+		for y in range(maxi(0, int(r.position.y / T) - 3), mini(h, int(r.end.y / T) + 3)):
+			for x in range(maxi(0, int(r.position.x / T) - 3), mini(w, int(r.end.x / T) + 3)):
+				if cells[y * w + x] == GLASS:
+					for d: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP]:
+						_pane(id, Vector2(x + 0.5, y + 0.5) * T, Vector2(d) * T, out)
+	for e: Dictionary in doors:
+		if e.kind == "slide":
+			var d := Vector2(T, 0) if e.axis == "v" else Vector2(0, T)
+			var at := Rect2(e.rect[0], e.rect[1], e.rect[2], e.rect[3]).get_center()
+			_pane(id, at, d, out)
+			_pane(id, at, -d, out)
+	_panes[id] = out
+	return out
+
+
+func _pane(id: String, at: Vector2, d: Vector2, out: PackedVector2Array) -> void:
+	## Glass at `at` belongs to the room when the room is on one side, at most three tiles in; then the open floor on the other side counts.
+	var inside := false
+	for i in range(1, 4):
+		var c := cell_index(at - d * i)
+		inside = inside or (cells[c] == FREE and zone_id(at - d * i) == id)
+	if not inside:
+		return
+	for i in range(1, 4):
+		var p := at + d * i
+		if cells[cell_index(p)] == FREE and zone_id(p) != id:
+			for q in out:
+				if q.distance_squared_to(p) < 24.0 * 24.0:
+					return
+			out.append(p)
+			return
 
 
 func way(from: int, to: int) -> Vector2:

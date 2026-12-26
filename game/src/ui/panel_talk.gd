@@ -11,6 +11,7 @@ const STEP := 18
 const SPEED := 46.0           ## characters a second
 const BREATH := {"，": 0.10, "、": 0.08, "。": 0.20, "？": 0.20, "！": 0.16, "…": 0.14, "：": 0.10}
 const GUARD := 0.35           ## an answer cannot be given by the key press that was meant for the line before
+const CALM := 0.30            ## and never by somebody hammering on it
 const HOLD := 0.38            ## how long a key has to be down before it runs through
 const FAST := 0.075           ## then one page of text every so often
 const K := 3                  ## a portrait pixel is this many design pixels
@@ -27,6 +28,7 @@ var _n := 0.0                 ## characters written so far
 var _all := 0
 var _rest := 0.0              ## pause after a comma or a full stop
 var _full_t := 0.0            ## how long the line has been complete
+var _since := 9.0             ## seconds since the key was last pressed
 var _wide := 400
 var _left := ""               ## who stands on either side
 var _right := ""
@@ -129,7 +131,7 @@ func _written() -> void:
 	_full_t = 0.0
 	if asking_now():
 		_refit()
-		at = 0
+		at = -1          # nothing is marked before the player has moved to it
 
 
 # --------------------------------------------------------------------------
@@ -184,8 +186,11 @@ func _wrap_again() -> void:
 
 func tick(dt: float) -> void:
 	_hop = minf(1.0, _hop + dt * 6.0)
+	_since += dt
 	if not live:
 		return
+	if w != null and w.flags.has("cut"):          # whoever is hurrying a scene hurries what is said in it
+		_down = true
 	if complete():
 		_full_t += dt
 	else:
@@ -259,11 +264,28 @@ func handle(event: InputEvent) -> bool:
 			at = n
 			press(spots[n])
 			return true
-		if _accepts(k) and _full_t <= GUARD:
+		if _accepts(k):
+			var hasty := _full_t <= GUARD or _since < CALM
+			if k.echo:
+				return true
+			_since = 0.0
+			if hasty:
+				return true
+			if at < 0:
+				at = 0
+				moved()
+				return true
+			return super(event)
+		if at < 0 and _way(k).y != 0:
+			at = spots.size() - 1 if _way(k).y < 0 else 0
+			moved()
+			return true
+		if at < 0 and _way(k) != Vector2i.ZERO:
 			return true
 		return super(event)
 	if _accepts(k):
 		if not k.echo:
+			_since = 0.0
 			forward()
 		return true
 	return false

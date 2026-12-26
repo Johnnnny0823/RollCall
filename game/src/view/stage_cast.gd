@@ -721,11 +721,11 @@ func _fallen(w: World, s: Sick, alpha: float) -> void:
 
 
 func _look(w: World, s: Sick, a: Actor) -> void:
-	## Fades instead of popping. On the glass, with the lamp lit behind the player, only an
-	## outline shows. The street is seen through the bars of the gate.
+	## Fades instead of popping. At night whoever is behind glass is only an outline; by day the
+	## windows of the room show them plainly. The street is seen through the bars of the gate.
 	var on := w.shows(s)
 	var flat := false
-	if on and w.is_set("base_lamp") and w.campus.in_zone(w.player.pos, "base"):
+	if on and w.phase in ["night", "siren"] and not w.eye().is_finite():
 		flat = not w.sees(w.player.pos, s.pos, false)
 	elif not on and s.group == "street":
 		on = w.player.pos.distance_to(s.pos) < 420.0 and w.sees(w.player.pos, (w.doors.gate as Door)._mid + Vector2(-14, 0), false)

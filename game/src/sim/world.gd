@@ -46,6 +46,7 @@ var _slow_t := 0.0
 var _seen_spots: Array[Vector2] = []    ## infected the companions know about
 var _still := Orders.new()
 var _landed := 0.0                      ## seconds before the stairs work again
+var _off := true                        ## and only after letting go of the key, or stepping away from them
 var _near := {}                         ## scratch of _separate(): cell -> bodies in it
 
 
@@ -203,7 +204,10 @@ func passer(pid: String) -> Passer:
 func _climb(o: Orders) -> void:
 	## Walk into a flight of stairs and you are on the next floor. Things on wheels stay behind.
 	_landed -= Tune.DT
-	if _landed > 0.0 or player.hp <= 0 or o.move.length() < 0.3:
+	var still := o.move.length() < 0.3
+	if not _off:
+		_off = still or not campus.by_stairs(player.pos, 32.0)
+	if _landed > 0.0 or not _off or player.hp <= 0 or still:
 		return
 	var s := campus.stairs_at(player.pos)
 	if s.is_empty():
@@ -214,6 +218,7 @@ func _climb(o: Orders) -> void:
 		return
 	var from := player.pos
 	hop(player)
+	_off = false
 	for q in sick:       # whoever was right behind saw where the player went
 		if q.delay <= 0.0 and q.tgt == "player" and q.unseen < 1.5 and q.pos.distance_squared_to(from) < 220.0 * 220.0:
 			q.seen = player.pos
@@ -423,7 +428,21 @@ func shows(s: Sick) -> bool:
 		for id: String in ["base_e", "base_s"]:
 			if s.pos.distance_squared_to((doors[id] as Door)._mid) < 150.0 * 150.0:
 				return true
-	return false
+	return _past_glass(s.pos)
+
+
+func _past_glass(at: Vector2) -> bool:
+	## From inside a room one notices who stands close to its windows and sliding doors, without walking up to them.
+	if player.pos.distance_squared_to(at) > 420.0 * 420.0 or not campus.indoor(player.pos) or campus.region_of(at) != campus.region_of(player.pos):
+		return false
+	var best := Vector2.INF
+	var least := 130.0 * 130.0
+	for q in campus.panes(campus.zone_id(player.pos)):
+		var d := q.distance_squared_to(at)
+		if d < least and q.distance_squared_to(player.pos) < 320.0 * 320.0:
+			least = d
+			best = q
+	return best.is_finite() and sees(best, at, false)
 
 
 static func _crosses(a: Vector2, b: Vector2, q: Rect2) -> bool:

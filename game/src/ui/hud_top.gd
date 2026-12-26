@@ -10,6 +10,7 @@ var _near := Near.new()
 var _mark := Mark.new()
 var _queue: Array = []
 var _last_goal := ""
+const LASTING := ["hold", "hold_missing", "hold_done", "go_base", "go_sleep"]      ## nothing else says how the night ends
 var _goal_t := 99.0
 var _news_t := 99.0
 var _card_t := 99.0
@@ -207,7 +208,9 @@ func frame(w: World, view: Node, dt: float) -> void:
 	if _mark.want > 0.0 and _mark.says("saved"):
 		_mark.w = 17 + UiLook.icon_size("ui_tick").x + UiLook.width(Words.SAVED)
 	_mark.fade(dt)
-	_mark.put(UiLook.size.x - 12 - _mark.w, 50 if _clock.leap > 0 else 31)
+	var low := 50 if _clock.leap > 0 else 31
+	var room := w.campus.in_zone(w.player.pos, "base")          # there the names on the blackboard are in the other corner
+	_mark.put(UiLook.size.x - 12 - _mark.w, low + (26 if room and _goal.shown > 0.0 else 0))
 	# objective: when it changes, again after a while with no progress in the first minutes
 	var g := Story.goal(w)
 	var arg := Story.slots_left(w) if g == "tasks" else 0
@@ -219,12 +222,15 @@ func frame(w: World, view: Node, dt: float) -> void:
 			_goal_t = 0.0
 	if g in ["place", "test"] and _goal_t > 24.0:
 		_goal_t = 0.0
-	_goal.want = 1.0 if g != "" and not quiet and not shy and (_goal_t < 6.0 or goal_hold) and _card_t > 2.6 else 0.0
+	_goal.want = 1.0 if g != "" and not quiet and not shy and (_goal_t < 6.0 or goal_hold or g in LASTING) and _card_t > 2.6 else 0.0
 	if _goal.want > 0.0 and _goal.says(tag):
 		_goal.parts = UiLook.parts(Lines.GOAL.get(g, ""), arg)
 		_goal.w = UiLook.parts_width(_goal.parts) + 21
 	_goal.fade(dt)
-	_goal.put(12, 10 - (1.0 - _goal.shown) * 8.0)
+	if room:
+		_goal.put(UiLook.size.x - 12 - _goal.w, low)
+	else:
+		_goal.put(12, 10 - (1.0 - _goal.shown) * 8.0)
 	# news, one at a time
 	_news_t += dt
 	if _news.want == 0.0 and _news.shown <= 0.0 and not _queue.is_empty() and _card_t > 3.0:

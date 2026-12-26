@@ -464,14 +464,27 @@ func test_talk_answers() -> void:
 					"number": await key(numbers[i])
 					"mouse": await click(middle(p, "say:" + String(list[i][1])))
 					"arrows":
-						await key(KEY_DOWN, i)
+						await key(KEY_DOWN, i + 1)
 						await key(KEY_ENTER)
 					"walking":
-						await key(KEY_S, i)
+						await key(KEY_S, i + 1)
 						await key(KEY_E)
 				check(out == ["pick " + String(list[i][1])], "%s answer %d by %s gives %s" % [id, i + 1, how, list[i][1]])
 				await wait(0.35)
 				check(not hud.blocks_game() and acts.is_empty(), "and the press does nothing else %s" % [acts])
+	# hammering on the key answers nothing, pressing it twice on purpose does
+	await talk("zhe_first")
+	await _to_answers()
+	for i in 12:
+		await key(KEY_ENTER)
+		await wait(0.12)
+	check(out.is_empty() and hud.panel.asking_now(), "hammering on Enter gives no answer")
+	await wait(0.4)
+	await key(KEY_ENTER)
+	await wait(0.4)
+	await key(KEY_ENTER)
+	check(out.size() == 1, "two calm presses do %s" % [out])
+	await wait(0.35)
 	# holding the key stops at the question, and Esc is no answer
 	await talk("zhe_first")
 	await press(KEY_ENTER, true)

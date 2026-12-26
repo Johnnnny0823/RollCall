@@ -340,3 +340,13 @@ Rows are appended after the existing ones so that old indexes stay.
 **Who they are**: guard = 林伯, about 60, light blue guard shirt, dark trousers, cap. girl = festival visitor about 20, yellow cardigan, long hair, pale; after: torn sleeve.
 zhe = 阿哲, graduate student, checked shirt, glasses, lab lanyard, tired. stu_a = girl with short hair and a club jacket (maroon), stu_b = tall boy in a white T-shirt and glasses, stu_c = girl with a
 long braid and a grey hoodie. Names in `Lines.NAMES`.
+
+### 7.7 Agreements added while 0.3 was put together
+
+- **Time of the mixer.** Never call `AudioServer.get_time_since_last_mix()` or anything like it from a frame: it waits for the mixer. `AudioClock` asks on its own thread; use `AudioClock.since()`.
+  At most one long Ogg stream may start (seek) in a frame, see `AudioBed.turn`.
+- **Doors that were tried.** `w.flags["tried_<door>"]` is set when somebody finds a door locked; the map page reads it, so it is saved.
+- **What the goal line says.** `Story.goal(w)` returns a key of `Lines.GOAL`. On later nights: `hold_later` before the last group, `wave` while one is here, `hold_done` when lying down ends the night.
+- **Breakfast.** The event `panel` with `name: "breakfast"` carries `who`; `man_again`, `you_hurt` and `you_again` are the same person with other words, so take `who.get_slice("_", 0)` for the hand that wrote it.
+- **Who somebody is.** Students of 102 are called by their look until `met_<id>` (or `met_stu` for `stu_a`) is set. New people need an entry in `Words.WHO` and a line in which they say their name.
+- **Scenes elsewhere** only play when the doors are shut, nothing is after the player and the hands are empty; each leaves its result in the world even when it is cut short (`Cuts.stop`).

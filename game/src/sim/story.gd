@@ -769,7 +769,7 @@ static func goal(w: World) -> String:
 					return "hold_later" if int(w.flags.get("wave_n", 0)) < Days.waves(w).size() else "hold_done"
 				return "hold_missing" if away else "hold"
 			if w.day > 1:
-				return "go_base"
+				return "go_base" if w.is_set("wave_on") or int(w.flags.get("wave_n", 0)) < Days.waves(w).size() else "go_sleep"
 			return "rescue" if away else "go_base"
 		"dawn":
 			if not w.is_set("rolled"):
