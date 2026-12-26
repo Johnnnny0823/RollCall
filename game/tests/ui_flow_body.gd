@@ -920,7 +920,11 @@ func test_keys_known() -> void:
 		check(Lines.WHY.has(k) or Words.NOTICE.has("song_" + k) or k in ["remote", "battery"], "a reason for " + k)      # those two are the player stopping the song
 	re.compile("w\\.mutter\\([^,\\n]+, \"([a-z0-9_]+)\"[,)]")
 	for m in re.search_all(src):
-		check(Lines.MUTTER.has(m.get_string(1)), "muttering " + m.get_string(1))
+		check(Lines.mutter(m.get_string(1)) != m.get_string(1), "muttering " + m.get_string(1))
+	for key: String in ["eve_shut", "eve_no_book", "life_talk_0"]:
+		hud.mutter.clear()
+		hud.mutter.hear(w, "player", key, "mutter")
+		check(hud.mutter.bits.size() == 1, "words over a head for " + key)
 	re.compile("w\\.say\\(\"?[a-z._]+\"?, \"([a-z0-9_]+)\"[,)]")
 	for m in re.search_all(src):
 		check(Lines.SAY.has(m.get_string(1)), "saying " + m.get_string(1))

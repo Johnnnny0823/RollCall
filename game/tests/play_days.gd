@@ -218,7 +218,9 @@ static func lockers(b: Bot) -> void:
 		if Items.lock_of(w, id) > 0 and (near == "" or Items.spot_at(id).distance_to(w.player.pos) < Items.spot_at(near).distance_to(w.player.pos)):
 			near = id
 	b.say("nearest locker %s, %d pins" % [near, Items.lock_of(w, near)])
-	if not await b.travel(w.campus.open_near(Items.spot_at(near) + Vector2(0, 14), 6.0), 11.0, 200.0):
+	# round by the south gate, as the plan gear_up goes: the short way leads through the crowd on the field
+	if not await b.travel((w.doors.gate_s as Door)._mid + Vector2(0, -18), 9.0, 90.0) or not await b.travel(w.anchor("shower_in") + Vector2(-14, 0), 16.0, 260.0) or not await b.travel(w.campus.open_near(Items.spot_at(near) + Vector2(0, 14), 6.0), 11.0, 200.0):
+		b.fail("did not get to the lockers alive")
 		return
 	if not await b.tap("s_" + near, 1.0) or not w.flags.has("lock"):
 		b.fail("the locker did not take the pick")

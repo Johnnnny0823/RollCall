@@ -8,7 +8,11 @@ static func go(w: World, b: Body, goal: Vector2, speed: float, g: AStarGrid2D, n
 	var from := w.campus.region_of(b.pos)
 	var to := w.campus.region_of(goal)
 	if from != to:               # another storey: to the stairs first
-		goal = w.campus.way(from, to)
+		if b is Mate:
+			goal = w.campus.way_near(from, to, b.pos, (b as Mate)._stair)
+			(b as Mate)._stair = goal
+		else:
+			goal = w.campus.way(from, to)
 		if not goal.is_finite():
 			brake(b)
 			return false

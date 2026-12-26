@@ -165,7 +165,7 @@ func _draw() -> void:
 		_learning(pen, x + 420, y + 188)
 	else:
 		pen.tex(UiLook.made("bag_note", func() -> Texture2D: return UiArt.slip(236, 58, UiLook.PAPER, 23).tex()), x + 174, y + 136)
-		pen.hand_lines(UiLook.block(Words.BAG.first, 210, 15), x + 188, y + 147, UiLook.BLUE, 15, 20)
+		pen.hand_lines(UiLook.block(Words.BAG.eve if w.phase == "eve" else Words.BAG.first, 210, 15), x + 188, y + 147, UiLook.BLUE, 15, 20)
 	_card(pen, x + 420, y + 12, 170 if tall else 182)
 	if at < spots.size() and spots[at].on:
 		frame_focus(pen, spots[at])

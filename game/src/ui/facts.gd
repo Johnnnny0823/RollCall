@@ -357,6 +357,12 @@ static func goal_zone(w: World) -> String:
 	## Where the one-line objective asks one to go, as far as the player knows; "" for nowhere.
 	var g := Story.goal(w)
 	match g:
+		"eve_book":
+			return "db_copy"
+		"eve_bed":
+			return "d306"
+		"eve_out":                       # the page changes once they are out of the house
+			return "dorm_yard" if w.campus.indoor(w.player.pos) else "avenue"
 		"place", "test":
 			return w.campus.zone_id(w.speaker().pos) if g == "test" else "stage"
 		"tasks":

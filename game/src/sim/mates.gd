@@ -339,13 +339,16 @@ static func _act(w: World, m: Mate) -> void:
 				m.enter("stay")
 				m.post = m.goal
 		"follow":
-			var d := w.apart(m.pos, p.pos)
+			var d := w.apart(m.pos, p.pos, m._stair)
 			if d > 30.0:
-				var there := _walk(w, m, p.pos, _speed(m, d > 74.0 or p.running or danger), 26.0)
+				var pace := _speed(m, d > 74.0 or p.running or danger)
+				if m.id == "yang" and d > 110.0 and w.phase in ["eve", "day"]:
+					pace *= 1.35              # nobody is short of breath yet, so there is no falling behind either
+				var there := _walk(w, m, p.pos, pace, 26.0)
 				if not there and m.vel.length() < 5.0:
 					m._wait_t += Tune.DT
 					if m._wait_t > 2.5 and m._wait_t < 2.6:
-						w.say(m.id, "blocked_" + _reason(w, m, p.pos))
+						w.say(m.id, _own(m, "blocked_" + _reason(w, m, p.pos)))
 				else:
 					m._wait_t = 0.0
 			else:
@@ -355,7 +358,7 @@ static func _act(w: World, m: Mate) -> void:
 			m.crouch = p.sneak and d < 90.0
 			if d > 330.0:
 				m._lost_t += Tune.DT
-				if m._lost_t > 5.0:
+				if m._lost_t > 5.0 and m.id != "yang":       # he does not let go of the trail
 					m.enter("wait")
 					m.post = m.pos
 					w.say(m.id, "lost_you")
@@ -507,7 +510,7 @@ static func _answer_door(w: World, m: Mate) -> void:
 		m.enter("door")
 		m.drop_path()
 		if opening and m.once("door_" + id):
-			w.say(m.id, "at_door")
+			w.say(m.id, _own(m, "at_door"))
 		return
 
 
@@ -593,6 +596,11 @@ static func _door_duty(w: World, m: Mate) -> void:
 		m.t = 0.0
 
 
+static func _own(m: Mate, key: String) -> String:
+	## 揚塵家 has no voice: what the others would call out is a message.
+	return "yang_" + key if m.id == "yang" else key
+
+
 static func _reason(w: World, m: Mate, goal: Vector2) -> String:
 	for th: Thing in w.things.values():
 		if th.kind == "table" and th.wedge != "" and th.pos.distance_to(m.pos) < 90.0:
@@ -672,7 +680,7 @@ static func _go_home(w: World, m: Mate, danger: bool) -> void:
 			m.crouch = true
 			Walk.brake(m)
 			if m.once("hold_" + w.campus.zone_id(m.pos)):
-				w.say(m.id, "holding")
+				w.say(m.id, _own(m, "holding"))
 			return
 	elif m._threat_d > 160.0:
 		m._wait_t = 0.0
@@ -681,7 +689,7 @@ static func _go_home(w: World, m: Mate, danger: bool) -> void:
 	if m.vel.length() < 4.0 and not there:
 		m._lost_t += Tune.DT
 		if m._lost_t > 3.0 and m._lost_t < 3.1:
-			w.say(m.id, "blocked_" + _reason(w, m, w.anchor("base_center")))
+			w.say(m.id, _own(m, "blocked_" + _reason(w, m, w.anchor("base_center"))))
 	else:
 		m._lost_t = 0.0
 	if danger and m.hits > 0 and m._threat_d < 26.0:

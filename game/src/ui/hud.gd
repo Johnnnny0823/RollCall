@@ -241,6 +241,9 @@ func _toggle(what: String) -> void:
 		return
 	if not PANELS.has(what):
 		return
+	if what == "book" and world.phase == "eve" and int(Eve.state(world).step) == Eve.FETCH:       # one cannot read what one has not found
+		top.near(Words.NO_BOOK)
+		return
 	if panel == null or (panel_name != what and panel_name in SHEETS and panel.live):
 		hint.done(what)
 		if what == "bag" and Items.open(world):

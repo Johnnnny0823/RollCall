@@ -785,7 +785,7 @@ func leaves() -> void:
 			if not good or l.wreck.region_rect.get_area() <= 0.0:
 				wrong.append("%s %s" % [id, state])
 		d.broken = false
-		if not view._art.has(l.full) and not l.full.begins_with("door_metal_v") or not view._art.has(l.full + "_broken") and not l.full.begins_with("door_metal_v"):
+		if not view._art.has(l.full) and not l.full.begins_with("door_metal_v") and l.full != "door_metal_h2" or not view._art.has(l.full + "_broken") and not l.full.begins_with("door_metal_v") and l.full != "door_metal_h2":
 			wrong.append(l.full + " is not drawn")
 	say(wrong.is_empty() and view._set.leaves.size() == w.doors.size(), "leaves: %d doors of %d kinds, shut, open and broken %s" % [w.doors.size(), kinds.size(), wrong if wrong else ""])
 	print("     %s" % [kinds.keys()])

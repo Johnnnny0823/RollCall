@@ -24,9 +24,9 @@ func frame(w: World, dt: float) -> void:
 	modulate.a = 1.0          # the lids move instead of fading
 	if w.is_set("resting"):
 		_clock = Lines.clock(w.clock)
-		_line = Words.REST.line if w.phase == "night" else Words.REST.day
-	if says(_clock):
-		_keys = UiLook.parts(Words.REST.up)
+		_line = Words.REST.eve if w.phase == "eve" else (Words.REST.line if w.phase == "night" else Words.REST.day)
+	if says(_clock + _line):
+		_keys = UiLook.parts(Words.REST.up) if w.phase != "eve" else []       # tonight one sleeps until something happens
 	if shown != was:
 		queue_redraw()
 

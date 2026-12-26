@@ -36,6 +36,7 @@ var open_cart := PackedByteArray()
 var _zone_rects := {}
 var _zone_names := {}
 var _ways := {}
+var _legs := {}
 
 
 static func shared() -> Campus:
@@ -334,6 +335,44 @@ func way(from: int, to: int) -> Vector2:
 	if not _ways.has(key):
 		_ways[key] = _find_way(from, to)
 	return _ways[key]
+
+
+func way_near(from: int, to: int, at: Vector2, keep: Vector2) -> Vector2:
+	## Like way(), for somebody who follows: of the flights that are equally short, `keep` (the one the player took,
+	## or the one already chosen) comes first, then the nearest.
+	if from == to:
+		return Vector2.INF
+	var key := from * 64 + to
+	if not _legs.has(key):
+		_legs[key] = _find_legs(from, to)
+	var best := Vector2.INF
+	for q: Vector2 in _legs[key]:
+		if q.distance_squared_to(keep) < 1.0:
+			return q
+		if not best.is_finite() or q.distance_squared_to(at) < best.distance_squared_to(at):
+			best = q
+	return best
+
+
+func _find_legs(from: int, to: int) -> PackedVector2Array:
+	var far := {to: 0}                 # storeys by the number of flights to the goal
+	var ring: Array[int] = [to]
+	while not ring.is_empty() and not far.has(from):
+		var next: Array[int] = []
+		for s: Dictionary in stairs:
+			for k: Array in [[s.a, s.b], [s.b, s.a]]:
+				var b := region_of(k[1])
+				if region_of(k[0]) in ring and not far.has(b):
+					far[b] = int(far[region_of(k[0])]) + 1
+					next.append(b)
+		ring = next
+	var out := PackedVector2Array()
+	if far.has(from):
+		for s: Dictionary in stairs:
+			for k: Array in [[s.a, s.b], [s.b, s.a]]:
+				if region_of(k[0]) == from and int(far.get(region_of(k[1]), 99)) == int(far[from]) - 1:
+					out.append(k[0])
+	return out
 
 
 func _find_way(from: int, to: int) -> Vector2:

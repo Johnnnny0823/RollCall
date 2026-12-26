@@ -15,9 +15,12 @@ const SOUTH := 121.0 * T
 const NORTH := 57.5 * T
 const NEAR := 30.0
 const PEOPLE := [18, 0, 19, 1, 20, 21, 2, 22, 23, 3, 24, 25, 4, 26, 27, 5, 28, 29]        ## looks of the crowd that are students
+## How far above the foot of a bed somebody lies on it (tools/art/place_dorm.py).
+const LIE := {"bunk_a": 16, "bunk_d": 16, "bunk_f": 16, "bunk_h": 16, "bunk_b": 38, "bunk_c": 38, "bunk_e": 38, "bunk_g": 38, "bed_a": 12, "bed_b": 12, "bed_c": 12, "bed_d": 12}
+const GOT := ["teacher", "yandere", "wei"]      ## who has something else to say once the book is found
 const WITH_SHEET := ["teacher", "warden", "magician", "manga", "jiahao", "yandere", "believer", "huang", "qian", "wei", "su", "zhan"]
 ## What an act looks like in the sheets of the crowd.
-const LOOKS := {"sleep": "lie", "fever": "lie", "sleep_desk": "sit", "study": "read", "read": "read", "listen": "floor", "guitar": "guitar", "phone": "phone", "talk": "idle", "sew": "work", "eat": "eat",
+const LOOKS := {"sleep": "lie", "night": "lie", "fever": "lie", "sleep_desk": "sit", "study": "read", "read": "read", "listen": "floor", "guitar": "guitar", "phone": "phone", "talk": "idle", "sew": "work", "eat": "eat",
 	"game": "play", "dance": "dance", "cards": "floor", "shoot": "dance", "tv": "floor", "brush": "wash", "look": "peek", "couple": "idle", "chess": "floor", "paint": "work", "queue": "idle", "polish": "work",
 	"cook": "work", "wash_clothes": "work", "hang_clothes": "work", "lift": "lift", "pushup": "lift", "type": "work", "carry": "work", "pet": "floor", "argue": "work", "towel": "towel", "dry_hair": "towel",
 	"pingpong": "dance", "billiards": "work", "try_on": "idle", "watch_door": "idle", "cut": "floor", "keeper": "idle", "magic": "work", "tarot": "floor", "face_mask": "sit", "count": "work", "film": "phone",
@@ -93,6 +96,10 @@ static func _evening(w: World) -> void:
 		var q: Array = FRIENDS[k]
 		var p := _resident(w, {"x": q[0], "y": q[1], "face": "u" if q[3] == 0 else ("l" if q[3] < 0 else "r"), "act": q[2]}, "d305")
 		_name(p, k)
+	for room: String in ["dorm1_cor", "dorm2_cor", "dorm3_cor"]:       # always somebody on the way to somewhere
+		for i in 4:
+			var at := _spot_in(w, room)
+			_resident(w, {"x": at.x / T, "y": at.y / T, "act": "walk"}, room)
 
 
 static func _name(p: Passer, k: String) -> void:
@@ -128,12 +135,14 @@ static func _resident(w: World, d: Dictionary, room: String) -> Passer:
 
 static func _daybreak(w: World) -> void:
 	## Most of them are on their way to the campus; some never get up before ten.
-	var stay: Array[Passer] = []
-	for q in w.crowd:
-		if q.who == "" and q.room != "d206" and q.job in ["sleep", "brush", "towel", "dry_hair", "keeper", "eat", "pack"]:
-			stay.append(q)
 	w.crowd.clear()
-	w.crowd.append_array(stay)
+	var lives: Dictionary = w.campus.data.lives
+	for room: String in lives:
+		for q: Dictionary in lives[room]:
+			if not room in ["d206", "d306"] and not q.has("in") and q.act in ["sleep", "brush", "towel", "dry_hair", "keeper", "eat", "pack"]:
+				_resident(w, q, room)
+	for q: Array in [[147.4, 208.6], [148.6, 208.9], [149.9, 208.7], [151.2, 209.0]]:       # from the basin to the window
+		w.mark("puddle", Vector2(q[0], q[1]) * T)
 	w.mark("one_shoe", Vector2(265.6, 112.6) * T)
 	var from := ["dorm_lobby", "dorm1_cor", "dorm1_hall", "dorm3_cor", "dorm2_cor", "dorm_yard"]
 	for i in 64:
@@ -141,6 +150,7 @@ static func _daybreak(w: World) -> void:
 		var at := _spot_in(w, room)
 		var q := _resident(w, {"x": at.x / T, "y": at.y / T, "act": "walk"}, room)
 		q.job = "morning"
+		q.look = PEOPLE[(i / from.size() * 5 + i % from.size() * 3) % PEOPLE.size()]       # no two alike in one place
 		q.wait = w.rng.randf_range(0.0, 34.0)
 	for i in 5:
 		var at := Vector2(265.6, 112.6) * T + Vector2.from_angle(i * 1.15 - 0.4) * Vector2(34, 22)
@@ -202,6 +212,8 @@ static func step(w: World) -> void:
 			if w.player.pos.x < WEST and w.campus.region_of(w.player.pos) == 0:
 				e.step = OVER
 				w.cue("eve_over", w.player.pos)
+	if w.mates.has("yang") and (w.mates.yang as Mate).mode == "wait" and int(e.step) in [FETCH, BACK, MORNING]:
+		(w.mates.yang as Mate).enter("follow")        # an evening saved before he learned to keep up
 	_hold_in(w)
 	if w.tick_n % 12 == 0:
 		_signs(w)
@@ -222,7 +234,10 @@ static func _wake(w: World) -> void:
 	w.flags.lit_street = true
 	for q in w.crowd:
 		if q.job != "fever":
-			q.gone = true                 # everybody is in bed, behind doors nobody opens at this hour
+			q.gone = true
+	_to_bed(w)
+	for id: String in ["dorm_s", "dorm_w"]:       # the warden locks up at twelve
+		(w.doors[id] as Door).latched = true
 	for id: String in ["you", "cen", "man", "yang"]:
 		if w.mates.has(id):
 			var m: Mate = w.mates[id]
@@ -235,7 +250,24 @@ static func _wake(w: World) -> void:
 	w.cue("eve_night", w.player.pos)
 
 
+static func _to_bed(w: World) -> void:
+	## Somebody in every bed, except those of 206 and of the player's room.
+	for i in range(w.crowd.size() - 1, -1, -1):
+		if w.crowd[i].gone:
+			w.crowd.remove_at(i)
+	for p: Dictionary in w.campus.data.props:
+		var kind := String(p.s)
+		if not LIE.has(kind):
+			continue
+		var at := Vector2(p.x, p.y)
+		var room := w.campus.zone_id(at)
+		if room.length() == 4 and room.begins_with("d") and room.right(3).is_valid_int() and not room in ["d206", "d306"]:
+			_resident(w, {"x": at.x / T, "y": at.y / T, "face": "l", "act": "night", "lift": LIE[kind]}, room)
+
+
 static func _rise(w: World) -> void:
+	for id: String in ["dorm_s", "dorm_w"]:
+		(w.doors[id] as Door).latched = false
 	w.flags.erase("resting")
 	w.flags.erase("lit_street")
 	w.clock = 390.0
@@ -255,6 +287,21 @@ static func _stand_up(w: World) -> void:
 	w.player.pos = w.campus.open_near(BED + Vector2(34, -26))
 	w.player._prev = w.player.pos
 	w.player.face = Vector2.UP
+
+
+static func beckon(w: World) -> void:
+	## The key that calls the others: tonight only 揚塵家 comes along, and he answers.
+	w.cue("call", w.player.pos, {"home": false, "n": 1})
+	if not w.mates.has("yang") or not int(state(w).step) in [FETCH, BACK, MORNING]:
+		return
+	var m: Mate = w.mates.yang
+	m.enter("follow")
+	m.drop_path()
+	if m.pos.distance_to(w.player.pos) < 90.0:
+		m.turn_to(w.player.pos - m.pos, PI)
+		w.mutter(m, "yang_nod")
+	else:
+		w.say("yang", "yang_coming")
 
 
 static func _hold_in(w: World) -> void:
@@ -384,7 +431,7 @@ static func use(w: World, verb: String, arg: Variant) -> void:
 			_go(w, BACK)
 			w.note("eve_book")
 			w.cue("pick", p.pos, {"kind": "book", "id": "eve_book"})
-			w.talk("eve_book_got")
+			w.talk("eve_book_got" if w.mates.has("yang") and (w.mates.yang as Mate).pos.distance_to(p.pos) < 90.0 else "eve_book_alone")
 		"eve_no":
 			w.mutter(p, "eve_no_book")
 		"eve_sleep":
@@ -397,10 +444,13 @@ static func use(w: World, verb: String, arg: Variant) -> void:
 				if q[0] == arg:
 					w.talk(q[3])
 		"eve_mate":
-			w.talk("eve_" + String(arg))
+			var id := "eve_" + String(arg)
+			w.talk(id + "_night" if int(state(w).step) == AWAKE else id)
+		"eve_shut":
+			w.mutter(p, "eve_shut")
 		"eve_chat":
 			var q := w.passer(arg)
-			if q.job != "sleep" and q.job != "fever":
+			if not q.job in ["sleep", "night", "fever"]:
 				q.face = (p.pos - q.pos).normalized()
 			var id := "eve_" + ("net" if q.who == "net_head" else q.who)
 			if q.who == "washer":
@@ -410,6 +460,8 @@ static func use(w: World, verb: String, arg: Variant) -> void:
 			elif q.who == "warden_day":
 				_see(w, "s10", true)
 				id = "eve_s10"
+			if q.who in GOT and int(state(w).step) != FETCH:
+				id += "_got"
 			if q.who != "" and EveLines.TALK.has(id):
 				w.talk(id)
 			else:

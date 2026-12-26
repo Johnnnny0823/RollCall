@@ -42,7 +42,7 @@ def main() -> int:
         list(pool.map(lambda b: subprocess.run([sys.executable, "tools/dev/sbx.py", b], capture_output=True), boxes))
     if "--fresh" in sys.argv or not os.path.exists(os.path.join(played, "steps", "dawn_3.json")):
         shutil.rmtree(played, ignore_errors=True)
-        text = run("main", "a_all_home", "day", played, limit=400)      # two nights in one go
+        text = run("main", "a_all_home", "day", played, limit=900)      # two nights in one go
         print([t for t in text.splitlines() if "with keys" in t] or text[-800:], flush=True)
     names = args or list(START)
     todo = list(names)

@@ -95,6 +95,7 @@ const SLOT_LEFT := "還能做 {0} 件事"
 const SLOT_NONE := "時段用完，準備收攤"
 const DOOR_BROKEN := "{0}被撞開了"
 const DOOR_CRACK := "{0}裂開了"
+const NO_BOOK := "點名簿還在影印室"
 const SAVED := "已存檔"
 const SAVED_BAD := {
 	"unwritable": "沒存成，寫不進硬碟。上一份存檔還在，可以繼續玩。", "damaged": "沒存成，檢查沒過。上一份存檔還在，可以繼續玩。",
@@ -104,7 +105,7 @@ const LOADED_BACKUP := "最新的存檔壞了，改讀前一份。"
 const PLAN_DONE := "做完了：{0}"
 const STASHED := "{0} 份材料收進箱子"
 const WAVE := {"only": "有一群往教室過來了", "more": "一群往教室過來，後面還有 {0} 群", "last": "最後一群往教室過來了", "over": "門外的散了，先喘口氣", "held": "今晚的都散了，教室守住了"}
-const REST := {"line": "躺著等天亮", "day": "躺著等天黑", "up": "{move} 起身", "self": "先起來", "stop": "醒了，{0}"}
+const REST := {"eve": "睡著了……", "line": "躺著等天亮", "day": "躺著等天黑", "up": "{move} 起身", "self": "先起來", "stop": "醒了，{0}"}
 const PLAN_SET := "今天要做的事：{0}"
 const HORN_ON := "{0}的喇叭響了"
 const LATER := "+{0} 分鐘"
@@ -128,7 +129,7 @@ const CRADLE := {"calm": "安靜", "restless": "不安", "cry": "在哭"}
 
 # --- the bag ------------------------------------------------------------------------
 const BAG := {
-	"title": "背包", "first": "先回到教室，把兩扇門關好。|其他的等一下再說。", "empty": "背包是空的。|走近東西就能撿起來。", "bare": "這裡還沒有裝備。|撿到之後，在背包裡|選它就能換上。", "making": "動手做", "learning": "學到的事", "points": "可學 {0} 項",
+	"title": "背包", "first": "先回到教室，把兩扇門關好。|其他的等一下再說。", "eve": "明天校慶要用的東西|還沒領，背包先空著。", "empty": "背包是空的。|走近東西就能撿起來。", "bare": "這裡還沒有裝備。|撿到之後，在背包裡|選它就能換上。", "making": "動手做", "learning": "學到的事", "points": "可學 {0} 項",
 	"can_learn": "可以學了", "weapon": "武器", "body": "身上", "back": "背後", "no_weapon": "空手", "no_body": "沒有護具", "no_back": "沒有背包",
 	"no_guard": "沒有護具", "air": "體力上限", "tired": "累了", "food": "肚子", "hungry": "餓了", "level": "{0} 級", "dmg": "力道", "reach": "長度", "loud": "聲響",
 	"ready": "材料夠了", "toss": "{throw} 丟出去", "rank": "學了 {0}／{1}", "wear": "裝備", "shoulder": "揹上", "unwear": "收起來", "drop": "放下", "eat": "吃", "dress": "包紮", "make": "動手做", "learn": "學起來", "close": "闔上",
@@ -228,6 +229,8 @@ const PLAN := {
 const TASKS := {
 	"title": "抄下來的任務", "now": "現在", "last": "{0} 最後在{1}", "look": "看細節",
 	"day": "做完的會打勾。|想提早收攤，要回舞台邊的值班表。", "dawn": "做完的會打勾。|想改今天的計畫，回教室的黑板寫。", "night": "天亮點完名，|再把今天要做的事寫上黑板。",
+	"eve": "校慶是明天。|今晚拿到點名簿就可以睡了。", "eve_day": "校慶在西邊的校園，|跟著大家走。",
+	"fetch": "拿點名簿", "fetch_note": "忘在地下室的影印室", "fetch_done": "拿到了", "bed": "回房間睡覺", "bed_note": "三樓 306 室", "bed_done": "睡過了", "go": "去校慶", "go_note": "走出宿舍，往西邊的校園",
 }
 
 # --- zone broadcast -------------------------------------------------------------------------------------
@@ -271,7 +274,7 @@ const LOG := {
 	"finished_early": "還有時間，就先收攤了。", "home_early": "停電的時候，李晨恩已經在教室。", "home": "{0}回到教室。",
 	"cen_asked": "李晨恩說先別放副歌。", "chorus": "副歌在{0}響起來。", "storm": "風雨變大，蓋過了大部分聲音。",
 	"corridor_cleared": "保健室門外安靜下來了。", "evacuated": "保健室的門撐不住，李幹機帶大西瓜從側門離開。",
-	"three": "料子嫌、科承佑、尿沐風都沒事。他們說黃羌登那五個人在宿舍地下室。",
+	"three": "料子嫌、科承佑、尿沐風都沒事。他們說黃羌登那五個人昨晚躲在宿舍地下室，天亮前走了。",
 	"rested": "關好門，躺下來等天亮。", "slept": "雨停了，天亮了。", "used_kit": "用護理包包紮了傷口。", "got_key": "早餐袋下面壓著合作社側門的鑰匙。", "got_key_man": "大西瓜把合作社側門的鑰匙給了你。", "lab_after": "通訊實驗室的門壞了，裡面沒有人回答。", "breakfast": "{0}留了一袋早餐。",
 	"breakfast_none": "吃了一份口糧。", "plan_find": "決定去找{0}。", "plan_supplies": "決定去搬合作社的補給箱。",
 	"horn": "{0}的喇叭響了一次。", "found": "{0}回到教室，補點了名。", "done_end": "回頭看了這三天的紀錄。",
@@ -382,7 +385,7 @@ const MAP := {
 ## Shorter names for a small sketch.
 const MAP_SHORT := {
 	"teach": "教學大樓", "union": "活動中心", "biz": "商學院", "ee": "電學大樓", "lib": "圖書館", "sport": "體育中心", "old": "舊校區", "stadium": "大操場",
-	"avenue": "向陽大道", "pond": "鴨母池", "main_gate": "正門",
+	"avenue": "向陽大道", "pond": "鴨母池", "main_gate": "正門", "dorm": "洛克齋",
 }
 
 ## Things and recipes that Lines may not describe yet.

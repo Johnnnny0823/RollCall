@@ -157,7 +157,7 @@ static func _photo(who: String) -> Texture2D:
 	## Head and shoulders cut from the walking sprite, doubled, until portraits exist.
 	var path := "res://assets/art/char_%s.png" % who
 	if not ResourceLoader.exists(path):
-		path = "res://assets/art/crowd_%s.png" % who
+		path = "res://assets/art/crowd_%s.png" % UiLook.SAME_LOOK.get(who, who)
 	var c := UiCanvas.new(48, 48)
 	if not ResourceLoader.exists(path):
 		_shape(c)

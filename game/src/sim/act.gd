@@ -21,7 +21,10 @@ static func step(w: World, o: Orders) -> void:
 			p.vel = Vector2.ZERO
 			return
 		p.latch = o.toggle_grab
+		p.stamina_max = p.air_max()
 		p.stamina = p.stamina_max
+		if o.call_tap or o.call_hold:
+			Eve.beckon(w)
 		_focus(w, p, o)
 		_use(w, p, o)
 		_work(w, p, o)

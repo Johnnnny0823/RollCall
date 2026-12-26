@@ -107,7 +107,7 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 				Story.knocked(w, id)
 		"friend":
 			Friends.meet(w, f.arg)
-		"eve_book", "eve_no", "eve_sleep", "eve_sign", "eve_mate", "eve_chat":
+		"eve_book", "eve_no", "eve_sleep", "eve_sign", "eve_mate", "eve_chat", "eve_shut":
 			Eve.use(w, verb, f.arg)
 		# --- people ---
 		"meet":

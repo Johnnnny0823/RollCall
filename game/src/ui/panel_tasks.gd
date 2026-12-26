@@ -24,6 +24,14 @@ func press(s: Dictionary) -> void:
 
 func _rows() -> Array:
 	var out := []
+	if w.phase == "eve":
+		var step := int(Eve.state(w).step)
+		var b := Words.TASKS
+		out.append(["eve:book", b.fetch, b.fetch_done if step != Eve.FETCH else b.fetch_note, step == Eve.FETCH, "db_copy"])
+		out.append(["eve:bed", b.bed, b.bed_done if step >= Eve.MORNING else b.bed_note, step < Eve.MORNING, "d306"])
+		if step >= Eve.MORNING:
+			out.append(["eve:go", b.go, b.go_note, true, "avenue"])
+		return out
 	if w.phase == "day":
 		for j: Array in Words.JOBS:
 			var done := w.is_set("did_" + String(j[0]))
@@ -52,4 +60,7 @@ func _head(pen: UiPen, x: int, y: int) -> void:
 
 
 func _side(pen: UiPen, x: int, y: int) -> void:
+	if w.phase == "eve":
+		pen.hand_lines(UiLook.block(Words.TASKS.eve_day if int(Eve.state(w).step) >= Eve.MORNING else Words.TASKS.eve, 172, 14), x, y, UiLook.CHALK1, 14, 18)
+		return
 	pen.hand_lines(UiLook.block(Words.TASKS.dawn if w.phase == "dawn" and w.is_set("rolled") else (Words.TASKS.day if w.phase == "day" else Words.TASKS.night), 172, 14), x, y, UiLook.CHALK1, 14, 18)

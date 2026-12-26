@@ -467,6 +467,16 @@ func look_mutters() -> void:
 		if some.size() < 3:
 			some.append(q)
 	var keys := Lines.MUTTER.keys()
+	for k: String in EveLines.FEW:
+		keys.append("eve_" + k)
+	for i in EveLines.MORNING.size():
+		keys.append("eve_m%d" % i)
+	for k: String in EveLines.SEEN:
+		keys.append("sign_" + k)
+	for k: String in EveLines.LIFE:
+		for i in (EveLines.LIFE[k] as Array).size():
+			keys.append("life_%s_%d" % [k, i])
+	var texts := keys.map(func(k: String) -> String: return Lines.mutter(k))
 	for tone: String in ["mutter", "wail", "scream"]:
 		for i in range(0, keys.size(), 3):
 			hud.mutter.clear()
@@ -475,7 +485,7 @@ func look_mutters() -> void:
 				hud.mutter.hear(w, some[k].id, keys[mini(i + k, keys.size() - 1)], tone)
 			run(w, 0.3)
 			where = "%s %s" % [tone, keys[i]]
-			judge((await shoot(0)).filter(func(t: Array) -> bool: return t[0] in Lines.MUTTER.values()))
+			judge((await shoot(0)).filter(func(t: Array) -> bool: return t[0] in texts))
 	hud.mutter.clear()
 
 

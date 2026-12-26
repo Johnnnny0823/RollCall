@@ -112,6 +112,8 @@ static func _day(w: World) -> void:
 	var sp := w.speaker()
 	var cen: Mate = w.mates.cen
 	if w.phase_t > 1.2 and _once(w, "intro"):
+		if w.flags.has("signs"):              # they came here at half past six; it is four now
+			w.talk("eve_gap")
 		if (w.flags.get("signs", {}) as Dictionary).size() >= 4:      # what the player told them last night has not been for nothing
 			(w.things.battery_spare as Thing).charge = Tune.SPARE * 3.0
 			w.things["cloth_eve"] = Items.spawn(w, "cloth", w.campus.open_near(w.player.pos + Vector2(12, 14)), 1, "cloth_eve")

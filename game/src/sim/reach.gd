@@ -235,6 +235,8 @@ static func _doors(w: World, out: Array[Dictionary]) -> void:
 					_add(w, out, d.id, c, far, bias, "pick_lock", "pick_door" if Items.at_hand(w, "pick") > 0 else "locked", "", "", Locks.pins(w, "door:" + d.id))
 				"zhe":
 					_add(w, out, d.id, c, far, bias, "knock", "knock")
+				"":                     # the front doors of the dormitory after midnight
+					_add(w, out, d.id, c, far, bias, "eve_shut", "locked")
 				"chain":
 					_add(w, out, d.id, c, far, bias, "locked", "locked")
 				"key":

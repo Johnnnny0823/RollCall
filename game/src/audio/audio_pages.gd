@@ -9,7 +9,7 @@ const NO := ["back", "close", "no", "resume", "cancel"]
 ## The conversation box: how high each speaker's letters are written, and how many go by per dab.
 const SPEAK := {"player": 1.0, "cen": 1.12, "you": 0.96, "man": 1.24, "guard": 0.74, "girl": 1.30, "zhe": 0.87, "stu_a": 1.18, "stu_b": 0.82, "stu_c": 1.27, "voice": 0.78, "suit": 0.80,
 	"huang": 0.92, "qian": 1.22, "wei": 0.86, "su": 1.14, "zhan": 0.76, "liao": 0.88, "ke": 1.06, "niao": 1.20, "jiahao": 0.79, "manga": 1.17, "believer": 0.83,
-	"warden": 0.72, "teacher": 0.90, "yandere": 1.32, "magician": 0.94, "net_head": 1.02, "washer": 1.15}
+	"warden": 0.72, "teacher": 0.90, "yandere": 1.32, "magician": 0.94, "net_head": 1.02, "washer": 1.15, "viewer": 1.04, "sick206": 0.84, "guard_day": 0.70}
 const DAB := 4
 const SILENT := "，、。？！…：「」 "
 

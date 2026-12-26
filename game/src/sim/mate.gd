@@ -24,6 +24,7 @@ var said: Array = []
 var hide_at := Vector2.ZERO
 var brace := ""              ## door of the classroom they are leaning on (mode "hold")
 
+var _stair := Vector2(-999, -999)     ## the landing they are making for, or the one the player left by
 var _wait_t := 0.0
 var _lost_t := 0.0
 var _threat := Vector2.ZERO

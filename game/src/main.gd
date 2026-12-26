@@ -7,6 +7,7 @@ extends Node
 
 const LONGEST := 0.1             ## a hitch slows the game down instead of skipping ahead
 const BUDGET_US := 9000          ## most time per frame spent on ticks
+const HURRY_US := 14000          ## the same while time is being skipped: one frame of sixty, nearly all of it
 const REST_SPEED := 14.0         ## how much faster the night passes for someone lying down
 const HURRY := 6.0               ## the same for a player holding the hurry key while nothing can happen
 const LISTEN := 2.6              ## seconds at normal speed after somebody speaks
@@ -196,7 +197,7 @@ func _run(dt: float) -> void:
 		pace = HURRY
 	hud.set("hurried", pace == HURRY)
 	_acc += dt * pace
-	var end := Time.get_ticks_usec() + BUDGET_US
+	var end := Time.get_ticks_usec() + (HURRY_US if pace == HURRY else BUDGET_US)
 	while _acc >= Tune.DT:
 		_acc -= Tune.DT
 		world.tick(orders if playing else _idle)

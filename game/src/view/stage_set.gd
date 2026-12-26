@@ -706,7 +706,7 @@ func reset(w: World) -> void:
 	for k: String in leaves:
 		(leaves[k] as Leaf).door = w.doors[k]
 	for id: String in _names:
-		_names[id].text = (w.mates[id] as Mate).title
+		_names[id].text = (w.mates[id] as Mate).title if w.mates.has(id) else ""
 	for r in _roofs:
 		r.clear = 1.0
 	for l: Leaf in leaves.values():

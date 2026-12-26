@@ -1150,3 +1150,69 @@ func _log_a_day() -> void:
 		d.merge(q[1])
 		w.log_book.append(d)
 		c += 3.0
+
+
+func shot_eve() -> void:
+	## The evening before: the sheets have their own words, and nobody is called a voice behind a door.
+	teach()
+	use(World.eve(4))
+	await play(0.4)
+	hud._talks.clear()
+	hud._drop_panel()
+	await still(0.4)
+	hud.toggle_book()
+	await still(0.5)
+	await snap("eve_nobook")
+	for q: String in ["tasks", "bag", "map"]:
+		hud._toggle(q)
+		await still(0.9)
+		await snap("eve_" + q)
+		if q == "map":
+			hud.panel.call("turn", 0)
+			await still(0.3)
+			await snap("eve_map0")
+		hud._drop_panel()
+	w.player.pos = Vector2(233.0, 88.0) * 16.0
+	await play(14.0)
+	await snap("eve_talk")
+	Eve.state(w).step = Eve.BACK
+	hud._toggle("map")
+	await still(0.9)
+	await snap("eve_map3")
+	hud._drop_panel()
+	w.flags.resting = true
+	await still(1.2)
+	await snap("eve_rest")
+	w.flags.erase("resting")
+	for id: String in ["eve_s1", "eve_s7", "eve_s10"]:
+		await _talk(id)
+		(hud.panel as UiPage).call("forward")
+		(hud.panel as UiPage).call("forward")
+		await still(1.8)
+		await snap("eve_say_" + id)
+		hud._drop_panel()
+	w = World.eve(4)
+	Eve._wake(w)
+	w.player.pos = Vector2(238.0, 186.0) * 16.0
+	Eve.state(w).t = 9.0
+	use(w)
+	await play(1.0)
+	hud._drop_panel()
+	hud._talks.clear()
+	await still(0.6)
+	w.mutter(w.player, "eve_shut")
+	await play(0.6)
+	await snap("eve_abed")
+	w.player.pos = Vector2(320.0, 193.5) * 16.0
+	use(w)
+	await play(1.0)
+	await snap("eve_steel")
+	Eve._rise(w)
+	w.player.pos = Vector2(147.5, 206.0) * 16.0
+	use(w)
+	await play(2.0)
+	await snap("eve_206")
+	hud._toggle("tasks")
+	await still(0.9)
+	await snap("eve_tasks_day")
+	hud._drop_panel()

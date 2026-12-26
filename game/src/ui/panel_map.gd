@@ -114,12 +114,28 @@ func _rooms() -> void:
 			var rooms: Dictionary = _notes[place].rooms
 			if not rooms.has(at.level):
 				rooms[at.level] = []
-			rooms[at.level].append(name)
+			rooms[at.level].append(name.trim_prefix("地下室") if at.level == 0 else name)
 		var room := r.size.x * UiMapArt.NEAR - 6.0
 		var lines := PackedStringArray([name])
 		if UiLook.hand_width(name, 12) > room and r.size.y * UiMapArt.NEAR > 32.0:
 			lines = UiLook.block(name, int(maxf(room, 26.0)), 12)
 		_names.append([lines, r.get_center(), at.level, r])
+
+
+static func gathered(rooms: Array) -> Array:
+	## 301 寢室, 302 寢室 ... in one word, so that a storey of a dormitory fits on the slip; what is not a bedroom follows.
+	var beds := PackedStringArray()
+	var out := []
+	for s: String in rooms:
+		if s.ends_with(" 寢室") and s.left(3).is_valid_int():
+			beds.append(s.left(3))
+		elif s != "":
+			out.append(s)
+	if beds.is_empty():
+		return rooms
+	beds.sort()
+	out.push_front("%s–%s 寢室" % [beds[0], beds[-1]] if beds.size() > 1 else beds[0] + " 寢室")
+	return out
 
 
 static func r_of(z: Dictionary) -> Rect2i:
@@ -564,7 +580,7 @@ func _side(pen: UiPen, x: int, y: int) -> void:
 			pen.hand(Words.MAP.no_cellar if _level == 0 else Words.fill(Words.MAP.single, _level), x, top, UiLook.INK4, 13)
 			top += 16
 		elif not rooms.is_empty():
-			for s in UiLook.roll(rooms, WIDE - 4, 12).slice(0, 5):
+			for s in UiLook.roll(gathered(rooms), WIDE - 4, 12).slice(0, 7 if int(n.all) == 0 and n.shut.is_empty() else 5):
 				pen.hand(s, x, top, UiLook.INK2, 12)
 				top += 15
 		if int(n.all) > 0:

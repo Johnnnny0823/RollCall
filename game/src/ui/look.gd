@@ -363,9 +363,15 @@ static func sprite(name: String) -> Array:
 	return _spr[name]
 
 
+## People who speak once: whose portrait, or whose walking sprite, they are shown with.
+const SAME_FACE := {"guard_day": "guard"}
+const SAME_LOOK := {"viewer": "c4", "sick206": "c21"}
+
+
 static func portrait(who: String, mood: String) -> Array:
 	## The face for a line of talk. A mood nobody has drawn falls back on the calm face, and a
 	## person nobody has drawn on their walking sprite or a plain shape. Empty only for no name at all.
+	who = SAME_FACE.get(who, who)
 	for name: String in [who + "_" + mood, who + "_calm"]:
 		if Art.portraits.has(name):
 			return sprite(name)

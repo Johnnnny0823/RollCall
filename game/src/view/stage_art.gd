@@ -79,6 +79,8 @@ func bit(n: String) -> Dictionary:
 			_bits[n] = {"tex": _shards(n.hash()), "rect": Rect2(0, 0, 34, 14), "pivot": Vector2(17, 7)}
 		elif n.begins_with("powder"):
 			_bits[n] = {"tex": _dusting(n.hash()), "rect": Rect2(0, 0, 30, 16), "pivot": Vector2(15, 8)}
+		elif n.begins_with("puddle"):
+			_bits[n] = {"tex": _puddle(n.hash()), "rect": Rect2(0, 0, 26, 12), "pivot": Vector2(13, 6)}
 		elif n.begins_with("lantern"):
 			_bits[n] = {"tex": _lantern(n == "lantern1"), "rect": Rect2(0, 0, 9, 14), "pivot": Vector2(4, 14)}
 	if not _bits.has(n):
@@ -166,6 +168,20 @@ static func _dusting(salt: int) -> ImageTexture:
 	return ImageTexture.create_from_image(im)
 
 
+static func _puddle(salt: int) -> ImageTexture:
+	## Water on a floor: a ragged pool with a light rim on one side, and a few drops.
+	var im := Image.create(26, 12, false, Image.FORMAT_RGBA8)
+	for y in 12:
+		for x in 26:
+			var p := Vector2((x + 0.5) / 13.0 - 1.0, (y + 0.5) / 6.0 - 1.0)
+			var edge := 0.72 + 0.12 * sin(p.angle() * 3.0 + salt % 7) + 0.07 * sin(p.angle() * 5.0 + salt % 5)
+			if p.length() < edge:
+				im.set_pixel(x, y, Color(0.72, 0.88, 0.94, 0.85) if p.length() > edge - 0.17 and p.y < 0.0 else Color(0.42, 0.62, 0.74, 0.62))
+	for i in 3:
+		im.fill_rect(Rect2i(1 + (salt / (i + 1)) % 23, [0, 10, 11][i], 2, 1), Color(0.55, 0.75, 0.84, 0.8))
+	return ImageTexture.create_from_image(im)
+
+
 static func _lantern(lit: bool) -> ImageTexture:
 	## The camping lantern in the base classroom: k frame, m tin, h shine, g glass, f flame.
 	var rows := ["...kkk...", "..k...k..", "..k...k..", ".kmmmmmk.", ".kmhhmmk.", "..kkkkk..", "..kgggk..", ".kggfggk.", ".kgfffgk.", ".kggfggk.", "..kgggk..", ".kkkkkkk.", ".kmhmmmk.", ".kkkkkkk."]
@@ -184,7 +200,7 @@ static func _lantern(lit: bool) -> ImageTexture:
 func _stand_in(n: String) -> Dictionary:
 	var im: Image
 	var pivot := Vector2(-1, -1)
-	if n.begins_with("door_metal_v") and Art.extras.has(n.replace("metal", "slide")):
+	if (n.begins_with("door_metal_v") or n.begins_with("door_metal_h2")) and Art.extras.has(n.replace("metal", "slide")):
 		return _iron(n)
 	if n.begins_with("blood") or n == "drag_mark":
 		im = _stain(n)
@@ -209,7 +225,7 @@ func _stand_in(n: String) -> Dictionary:
 
 
 func _iron(n: String) -> Dictionary:
-	## The steel doors of the big campus seen from the side: the classroom door in the red of the other steel doors.
+	## The steel doors of the big campus seen from the side, and the narrow ones of the dormitory: the classroom door in the red of the other steel doors.
 	var from := bit(n.replace("metal", "slide"))
 	var im := (from.tex as Texture2D).get_image()
 	if im.is_compressed():

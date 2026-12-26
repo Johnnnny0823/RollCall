@@ -3,7 +3,7 @@ extends RefCounted
 ## Every word the player reads. Keys are stable, text is Traditional Chinese (Taiwan).
 ## {0} is filled in by the caller.
 
-const NAMES := {"cen": "李晨恩", "you": "李幹機", "man": "大西瓜", "player": "雪諾", "yang": "揚塵家", "huang": "黃羌登", "qian": "千咚咚", "wei": "阿偉", "su": "蘇同學", "zhan": "老詹", "liao": "料子嫌", "ke": "科承佑", "niao": "尿沐風", "jiahao": "嘉豪", "manga": "漫畫通", "believer": "發傳單的人", "warden": "舍監", "teacher": "班導", "yandere": "常幫忙的同學", "magician": "魔術社社長", "net_head": "資訊社社長", "washer": "洗手的人", "pa": "校園廣播", "guard": "林伯", "girl": "黃外套女生", "zhe": "阿哲", "stu_a": "阿妤", "stu_b": "阿凱", "stu_c": "小昀", "voice": "門後的聲音", "suit": "許先生"}
+const NAMES := {"cen": "李晨恩", "you": "李幹機", "man": "大西瓜", "player": "雪諾", "yang": "揚塵家", "huang": "黃羌登", "qian": "千咚咚", "wei": "阿偉", "su": "蘇同學", "zhan": "老詹", "liao": "料子嫌", "ke": "科承佑", "niao": "尿沐風", "jiahao": "嘉豪", "manga": "漫畫通", "believer": "發傳單的人", "warden": "舍監", "teacher": "班導", "yandere": "常幫忙的同學", "magician": "魔術社社長", "net_head": "資訊社社長", "washer": "洗手的人", "viewer": "看電視的同學", "sick206": "發燒的同學", "guard_day": "警衛", "pa": "校園廣播", "guard": "林伯", "girl": "黃外套女生", "zhe": "阿哲", "stu_a": "阿妤", "stu_b": "阿凱", "stu_c": "小昀", "voice": "門後的聲音", "suit": "許先生"}
 
 const SAY := {
 	"door_worn": "教室的門被撞鬆了。天黑前要釘木板，或用桌子擋住。",
@@ -17,6 +17,8 @@ const SAY := {
 	"yang_seat0": "（寫：你睡，我看門。我不怕吵。）", "yang_seat1": "（寫：他們聽聲音，我看他們。公平。）",
 	"yang_dawn0": "（寫：今天走哪邊？我走前面，你看我的手。）", "yang_dawn1": "（遞給你一張紙，畫著昨晚他們站過的位置。）",
 	"yang_met": "（拍拍胸口，指指你：一起。）",
+	"yang_lost_you": "（訊息）看不到你了。我在原地等。", "yang_coming": "（訊息）我看到你往哪走了，等我一下。", "yang_at_door": "（從門上的玻璃看到你們，伸手開門。）", "yang_holding": "（訊息）前面有人，我等一下再過。",
+	"yang_blocked_table": "（訊息）桌子擋著，我過不去。", "yang_blocked_board": "（訊息）門釘死了，我過不去。", "yang_blocked_sick": "（訊息）路上有他們，我繞一下。", "yang_blocked_way": "（訊息）這邊走不通。",
 	# --- afternoon ---
 	"cen_intro": "音箱交給你推。電源有兩個，舞台前一個，中庭一個，你挑。",
 	"cen_wheel": "不急，慢慢推。",
@@ -230,6 +232,7 @@ const SKILL := {
 
 ## Words over somebody's head. A key that ends in a number is one of several to pick from.
 const MUTTER := {
+	"yang_nod": "（抬頭看你，點點頭。）",
 	"tap_n": "（拍你的肩膀，指向上面）", "tap_s": "（拍你的肩膀，指向下面）", "tap_w": "（拍你的肩膀，指向左邊）", "tap_e": "（拍你的肩膀，指向右邊）", "tap_crowd": "（盯著人群。大家突然都往同一邊看。）",
 	"what0": "他們在跑什麼？", "what1": "在拍片喔？", "what2": "欸，那邊怎麼了？", "what3": "有明星嗎？", "what4": "是不是失火了？", "what5": "大家在跑，要跟嗎？",
 	"run0": "快跑！", "run1": "不要停！", "run2": "他咬人！", "run3": "往側門！", "run4": "不要拍了，走啊！",

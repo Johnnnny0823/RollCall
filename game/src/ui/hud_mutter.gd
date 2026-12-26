@@ -105,7 +105,9 @@ func hear(w: World, who: String, key: String, tone: String, at := Vector2.INF, t
 		if body == null and at.is_finite():       # behind a door, and nobody there
 			body = Body.new()
 			body.pos = at + Vector2(0, HEAD + 6.0)      # the words belong on the door, not over a head
-	var words := Lines.mutter(key) if Lines.MUTTER.has(key) else ""
+	var words := Lines.mutter(key)
+	if words == key:                              # nobody wrote that one
+		words = ""
 	if body == null or words == "":
 		return
 	for b in bits:

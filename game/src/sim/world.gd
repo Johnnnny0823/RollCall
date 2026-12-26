@@ -273,6 +273,9 @@ func climb() -> void:
 	if s.is_empty():
 		return
 	player.pos = s.at
+	for m: Mate in mates.values():       # whoever comes along goes the same way
+		if m.mode == "follow" and campus.region_of(m.pos) == campus.region_of(s.at):
+			m._stair = s.at
 	hop(player)
 	player.vel = Vector2.ZERO
 	player.face = Vector2.DOWN       # out of the stairs, not back into them
@@ -308,13 +311,13 @@ func mark(kind: String, at: Vector2) -> void:
 	flags.marks = list
 
 
-func apart(a: Vector2, b: Vector2) -> float:
+func apart(a: Vector2, b: Vector2, stair := Vector2(-999, -999)) -> float:
 	## How far one has to go, roughly, stairs included.
 	var ra := campus.region_of(a)
 	var rb := campus.region_of(b)
 	if ra == rb:
 		return a.distance_to(b)
-	var way := campus.way(ra, rb)
+	var way := campus.way_near(ra, rb, a, stair)
 	return 9999.0 if not way.is_finite() else a.distance_to(way) + 48.0
 
 

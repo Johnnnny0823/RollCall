@@ -37,16 +37,34 @@ func _init() -> void:
 		run(0.6)
 		ok(Eve.state(w).signs.has(q[0]), "sign %s is noticed there" % q[0])
 	ok((w.mates.yang as Mate).pos.distance_to(w.player.pos) < 160.0 if w.mates.has("yang") else true, "the friend has come along")
+	ok(w.player.stamina_max == Tune.STAMINA, "running tonight costs nothing: %.0f" % w.player.stamina_max)
+	_escape()
 	ok(walk(Eve.BED + Vector2(0, -22), 200.0), "back upstairs")
 	ok(Eve.state(w).signs.has("s2"), "the ambulances are heard on the third floor")
 	use_at("eve_bed", true)
 	ok(w.is_set("resting"), "lies down")
 	run(40.0)
 	ok(int(Eve.state(w).step) == Eve.AWAKE and "eve_wake" in talks, "woken in the middle of the night")
+	var abed := w.crowd.filter(func(q: Passer) -> bool: return q.job == "night" and not q.gone).size()
+	ok(abed > 25, "the others are in their beds: %d" % abed)
+	ok(w.crowd.all(func(q: Passer) -> bool: return q.job in ["night", "fever"]), "and nobody else is about")
+	ok((w.doors.dorm_s as Door).latched and (w.doors.dorm_w as Door).latched, "the front doors are locked")
+	for id: String in ["you", "cen", "man", "yang"]:
+		ok(EveLines.TALK.has("eve_%s_night" % id), "%s has something to say at this hour" % id)
 	ok(walk(Eve.BED + Vector2(0, -22), 20.0), "back to bed")
 	use_at("eve_bed", true)
 	run(32.0)
 	ok(int(Eve.state(w).step) == Eve.MORNING, "morning")
+	ok(not (w.doors.dorm_s as Door).latched and not (w.doors.dorm_w as Door).latched, "the doors are open again")
+	ok(w.crowd.any(func(q: Passer) -> bool: return q.job == "sleep" and not q.gone), "some are still asleep")
+	var looks := {}
+	var twins := 0
+	for q in w.crowd:
+		if q.job == "morning":
+			var key := "%s %d" % [q.room, q.look]
+			twins += 1 if looks.has(key) else 0
+			looks[key] = true
+	ok(twins == 0, "no two alike in one place (%d are)" % twins)
 	ok(walk(Vector2(265.6, 115.0) * 16.0, 200.0), "out of the building")
 	run(0.6)
 	ok(Eve.state(w).signs.has("s10"), "the ring of people is noticed")
@@ -56,6 +74,28 @@ func _init() -> void:
 	ok(next.phase == "day" and next.flags.signs.size() >= 8 and next.noted("sign_s1"), "the festival knows about %d signs" % next.flags.signs.size())
 	print("eve: %s  (%.0f s)" % ["all ok" if bad == 0 else "%d FAILED" % bad, (Time.get_ticks_msec() - t0) / 1000.0])
 	quit(1 if bad else 0)
+
+
+func _escape() -> void:
+	## Up and down the fire stairs in the east as fast as the keys allow; 揚塵家 has to be there at the end.
+	var y: Mate = w.mates.yang
+	var steps := [Vector2(5180, 1412), Vector2(3344, 3240), Vector2(5180, 1412), Vector2(3344, 3240), Vector2(5168, 3240)]
+	for q: Vector2 in steps:
+		walk(q, 60.0)
+	ok(w.campus.region_of(w.player.pos) == w.campus.region_of(steps[-1]), "up the fire stairs, down, up, down and up again")
+	run(6.0)
+	ok(y.mode == "follow" and y.pos.distance_to(w.player.pos) < 60.0, "the friend is still there: %s, %.0f px" % [y.mode, y.pos.distance_to(w.player.pos)])
+	run(1.0)
+	walk(Vector2(224, 194) * 16.0, 60.0)          # the far end of the corridor
+	run(4.0)
+	ok(y.mode == "follow" and y.pos.distance_to(w.player.pos) < 60.0, "and after a run down the corridor: %s, %.0f px" % [y.mode, y.pos.distance_to(w.player.pos)])
+	y.enter("wait")                                # an evening saved by an older build
+	run(0.2)
+	ok(y.mode == "follow", "he never stays behind")
+	o.call_tap = true
+	w.tick(o)
+	ok(w.events.any(func(e: Dictionary) -> bool: return e.e == "call") and w.events.any(func(e: Dictionary) -> bool: return e.e == "mutter" and e.key == "yang_nod"), "and answers when he is called")
+	_hear()
 
 
 func ok(yes: bool, text: String) -> void:
