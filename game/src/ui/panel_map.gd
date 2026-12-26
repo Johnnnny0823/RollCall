@@ -96,7 +96,7 @@ func _rooms() -> void:
 	var done := {}
 	for z: Dictionary in w.campus.zones:
 		var id: String = z.id
-		if done.has(id) or id.ends_with("_yard") or id in ["city_w", "yard", "lane_w", "lane_e", "stadium", "lib_square"]:
+		if done.has(id) or id.ends_with("_yard") or id in ["city_w", "city_e", "yard", "lane_w", "lane_e", "stadium", "lib_square"]:
 			continue
 		done[id] = true
 		var at := UiFacts.on_plan(w, id)
@@ -464,7 +464,7 @@ func _chip(pen: UiPen, id: String, p: Vector2, sure: bool) -> void:
 	pen.box(p.x - 6, p.y - 6, 14, 1, tone[1])
 	pen.text(Words.name_of(id).right(1), p.x - 5, p.y - 5, tone[3])
 	if not sure:
-		pen.rimmed("？", p.x + 7, p.y - 11, UiLook.RED, UiLook.PAPER)
+		pen.rimmed("？", p.x + 7, p.y - 9, UiLook.RED, UiLook.PAPER)
 
 
 func _pin(pen: UiPen, p: Vector2) -> void:

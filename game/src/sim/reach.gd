@@ -172,6 +172,19 @@ static func wedge_on(w: World, door_id: String) -> bool:
 	return false
 
 
+static func _heading(p: Player, d: Door, far: float) -> bool:
+	## On the way through this door, also at a slant or sliding along the wall beside it.
+	if p.vel.length_squared() < 900.0:
+		return false
+	for dir: Vector2 in [p.vel.normalized(), p.face]:
+		if dir.dot((d._mid - p.pos).normalized()) > 0.6:
+			return true
+		var at := p.pos + dir * (far + 5.0)
+		if Campus.circle_rect(at, p.r + 2.0, d._rect) != Vector2.ZERO:
+			return true
+	return false
+
+
 static func _doors(w: World, out: Array[Dictionary]) -> void:
 	var p := w.player
 	for d: Door in w.doors.values():
@@ -180,7 +193,19 @@ static func _doors(w: World, out: Array[Dictionary]) -> void:
 		var q := d._rect
 		var c := Vector2(clampf(p.pos.x, q.position.x, q.end.x), clampf(p.pos.y, q.position.y, q.end.y))
 		var far := c.distance_to(p.pos)
-		if far > 21.0:
+		var came := d.open and p._came == d.id and p._came_t > 0.0
+		var towards := d.open and _heading(p, d, far)
+		if far > (Tune.DOOR_BACK_FAR if came else (Tune.DOOR_AHEAD if towards and p.running else 26.0)):
+			continue
+		var hurry := p.running or (w.phase != "day" and w.danger_near(d._mid, 130.0))
+		if came and not hurry and far > 26.0:
+			continue
+		if d.open and ((came and hurry) or towards):
+			# on the run: whichever way they look, this is the door they mean
+			var early := not came or towards or Act.in_doorway(p, d)
+			if came and not early and not w.sees(p.pos, c, false):
+				continue
+			out.append({"id": d.id, "pos": c, "score": -30.0 + far * 0.1, "tap": "shut_after" if early else "shut", "text": "shut_soon" if p._behind == d.id else ("shut_after" if early else "shut"), "hold": "", "text2": "", "arg": ""})
 			continue
 		if d.open and far < 5.5:
 			continue           # standing in the doorway
@@ -189,6 +214,7 @@ static func _doors(w: World, out: Array[Dictionary]) -> void:
 			bias = -8.0        # with something outside, the door is what matters
 		if d.open:
 			_add(w, out, d.id, c, far, bias, "shut", "shut")
+			out.back().score = minf(out.back().score, far + bias)          # it can be behind one's back
 		elif d.latched:
 			match d._latch:
 				"clinic":
@@ -235,7 +261,7 @@ static func _spots(w: World, out: Array[Dictionary]) -> void:
 			if d < 31.0 and Items.in_front(w, id):
 				var pins := Items.lock_of(w, id)
 				if pins == 0:
-					_add(w, out, "s_" + id, at, d, 4.0, "search", "search")
+					_add(w, out, "s_" + id, at, d, 4.0, "search", "tear" if id in ["bed_a", "bed_b"] else "search")
 				else:
 					_add(w, out, "s_" + id, at, d, 4.0, "pick_lock", "pick_lock" if Items.at_hand(w, "pick") > 0 else "need_pick", "", "", pins)
 	for q: Dictionary in w.campus.looks:

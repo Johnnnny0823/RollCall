@@ -172,6 +172,11 @@ fill(6, 47, 1, 80, NEW, "x")
 fill(0, 79, 7, 1, NEW, "x")
 fill(0, 100, 7, 1, NEW, "x")
 
+# city street outside the east gate: it comes down from the town, off the northern edge of the map, and that is
+# where they come from. It ends in the south at the backs of the houses.
+carve(82, 1, 10, 23, "s", 0)
+carve(88, 24, 4, 4, "s", 0)
+
 # the way out of the old quad: three rows of hedge and trees with a gate in them
 fill(0, 47, 88, 3, VOID, "x")
 fill(18, 46, 3, 1, LOW, "x")
@@ -373,7 +378,7 @@ door("main_gate", "正門", "v", 6, 88, 3, latch="chain", kind="gate", hp=260)
 for _z in (("teach_yard", "教學大樓前", 7, 56, 66, 27), ("union_yard", "活動中心前", 73, 56, 60, 27), ("north_road", "環校北路", 7, 47, 198, 9),
            ("avenue", "椰林大道", 7, 83, 137, 14), ("lib_square", "圖書館前廣場", 134, 56, 71, 48), ("sport_yard", "體育中心前", 94, 0, 53, 50),
            ("biz_yard", "商學院外", 7, 97, 66, 25), ("ee_yard", "電學大樓外", 73, 97, 66, 25), ("south_road", "環校南路", 7, 104, 198, 23),
-           ("city_w", "校外", 0, 79, 7, 22)):
+           ("city_w", "校外", 0, 79, 7, 22), ("city_e", "東校門外的街", 82, 0, 10, 28)):
     zone(*_z)
 
 # --------------------------------------------------------------------------

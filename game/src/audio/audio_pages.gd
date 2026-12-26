@@ -3,7 +3,7 @@ extends Node
 ## Sounds of menus and panels. It watches the pages themselves, so no page has to know about
 ## sound: anything in the tree with a `chosen` signal and a focus index `at` counts as one.
 
-const OPEN := {"panel_book": "page", "panel_recap": "page", "panel_duty": "magnet", "panel_plan": "chalk", "panel_clue": "phone",
+const OPEN := {"panel_book": "page", "panel_recap": "page", "panel_duty": "magnet", "panel_plan": "chalk", "panel_tasks": "page", "panel_clue": "phone",
 	"panel_breakfast": "put_down", "panel_intercom": "switch"}
 const NO := ["back", "close", "no", "resume", "cancel"]
 ## The conversation box: how high each speaker's letters are written, and how many go by per dab.

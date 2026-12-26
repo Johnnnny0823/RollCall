@@ -26,6 +26,11 @@ const SHOVE_KNOCK := 175.0
 const IFRAMES := 1.6
 const THROW_MAX := 176.0
 const THROW_SPEED := 230.0
+const DOOR_BACK := 1.1        ## seconds a hand still finds the door one has just come through, without turning round
+const DOOR_BACK_FAR := 124.0
+const DOOR_AHEAD := 40.0       ## how far before a door the key already counts for somebody running at it
+const DOOR_WAIT := 2.0        ## and how long the door is held for a companion who is right behind
+const DOOR_KEEP := 0.7        ## seconds after that in which the key does not open it again
 const REACH := 25.0
 
 # --- things that move with you ------------------------------------------------
@@ -46,7 +51,7 @@ const MATE_WALK := 68.0
 const MATE_RUN := 98.0
 const MATE_CART := 60.0
 const MATE_HP := 3
-const MATE_SAFE := 1.5         ## seconds after a bite before the next one can land
+const MATE_SAFE := 2.6         ## seconds after a bite before the next one can land: time to turn round and shove
 const BLEED := 70.0            ## seconds somebody who went down holds on
 const REVIVE := 2.2            ## with something to dress the wound
 const REVIVE_BARE := 5.0
@@ -61,6 +66,7 @@ const SICK_DRIFT := 18.0
 const SICK_SEEK := 45.0
 const SICK_CHASE := 83.0
 const SICK_LUNGE := 172.0
+const SICK_CARRY := 52.0      ## as much of the target's own speed as a lunge takes along: enough for hands that drag something, not for running
 const SIGHT_NIGHT := 104.0
 const SIGHT_DAY := 92.0
 const SIGHT_NEAR := 24.0
@@ -112,7 +118,7 @@ const RAIN_FLOOR := 2.2
 const SONG := [
 	["前奏", 0.0, 4.0, 13.0],
 	["安靜段", 4.0, 13.0, 21.0],
-	["副歌", 13.0, 26.0, 44.0],
+	["副歌", 13.0, 26.0, 57.0],      ## from the stage it just reaches the canopy, 50 tiles away as sound goes
 	["尾奏", 26.0, 30.0, 16.0],
 ]
 const SONG_LEN := 30.0
@@ -142,6 +148,7 @@ const STORM_FULL := 340.0      ## seconds from blackout until rain covers most s
 const SHELTER_RAIN := 0.36     ## rain level at which infected start looking for a roof
 const SHELTER_SPEED := 36.0
 const L_COOK := 13.0
+const L_PHONE := 12.0
 
 # --- hunger: starts the first time the classroom is safe --------------------------
 const FOOD := 100.0

@@ -721,14 +721,9 @@ def houses(im: Img, x0: int, y0: int, w: int, h: int, seed: str) -> None:
 
 def surroundings(im: Img) -> None:
     # east of the old quad: the lane outside the school gate ends at the wall of the sports ground
-    houses(im, 88, 0, 5, 14, "ne")
     houses(im, 88, 28, 5, 19, "se")
     p = Pad(88 * T, 14 * T, 5 * T, 14 * T)
     im.a[p.cut][..., :3] = np.clip(F.city(p), 0, 255).astype(np.uint8)
-    for x, y, w, h in ((88, 13, 5, 1),):
-        im.rect(x * T, y * T, w * T, h * T, rgb("#3b3344"))
-        im.rect(x * T, y * T, w * T, 6, rgb("#625969"))
-        im.hl(x * T, y * T, w * T, rgb("#8f848c"))
     im.rect(88 * T, 14 * T, 5 * T, 5, rgb("#b8ae9e"))      # pavement and kerb
     im.hl(88 * T, 14 * T + 5, 5 * T, rgb("#6b6470"))
     im.rect(92 * T, 14 * T, 16, 14 * T, rgb("#aba196"))
@@ -736,8 +731,6 @@ def surroundings(im: Img) -> None:
         im.hl(92 * T, y, 16, rgb("#847b7b"))
     im.vl(92 * T, 14 * T, 14 * T, rgb("#cdc3b2"))
     im.vl(92 * T - 1, 14 * T, 14 * T, rgb("#4a4656"))
-    for y in range(15 * T, 27 * T, 26):
-        im.rect(90 * T + 4, y, 3, 14, rgb("#c9a24a"))
     im.rect(88 * T, 28 * T - 4, 5 * T, 4, rgb("#1e1a28"))
     for y0, y1 in ((0, 44),):                              # wall between city and sports ground
         WL.lay(im, 93 * T, y0 * T, np.tile(np.array(rgb("#625969"), np.float32), ((y1 - y0) * T, T, 1)))
@@ -1164,6 +1157,36 @@ def paste_old(im: Img, suns: dict, wet: np.ndarray) -> None:
     wet[y0:y0 + h, x0:x0 + w] = part
 
 
+def east_street(im: Img, wet: np.ndarray) -> None:
+    """The street outside the east gate, up to the edge of the map, where it is lost in the dark. Goes over the old picture."""
+    X0, X1, Y1 = 82 * T, 92 * T, 14 * T
+    p = Pad(X0, 0, X1 - X0, Y1 + 8)
+    im.a[p.cut][..., :3] = np.clip(F.city(p), 0, 255).astype(np.uint8)
+    p = Pad(88 * T, Y1, 4 * T, 8)
+    im.a[p.cut][..., :3] = np.clip(F.city(p), 0, 255).astype(np.uint8)
+    im.rect(X0, 0, 13, Y1 + 20, rgb("#a79d92"))                    # pavement along the wall of the school
+    for y in range(0, Y1 + 20, 12):
+        im.hl(X0, y, 13, rgb("#847b7b"))
+    im.vl(X0 + 12, 0, Y1 + 20, rgb("#cdc3b2"))
+    im.vl(X0 + 13, 0, Y1 + 20, rgb("#4a4656"))
+    im.rect(X1, 0, 16, Y1 + 6, rgb("#aba196"))                     # and along the houses that are no longer there
+    for y in range(0, Y1 + 6, 12):
+        im.hl(X1, y, 16, rgb("#847b7b"))
+    im.vl(X1, 0, Y1 + 6, rgb("#cdc3b2"))
+    im.vl(X1 - 1, 0, Y1 + 6, rgb("#4a4656"))
+    for x in (85.1, 88.9):
+        im.blend(int(x * T), 0, 7, 24 * T, rgb("#454252"), 0.22)
+    for y in range(2, 23 * T, 26):
+        im.rect(int(87.1 * T), y, 3, 14, rgb("#c9a24a"))
+    # what the bus left behind when it went sideways
+    for k in range(2):
+        for i in range(120):
+            im.blend(int(86.2 * T + k * 20 + 14 * np.sin(i / 38.0)), 5 * T + i, 4, 1, rgb("#1e1b26"), 0.55)
+    for i in range(40):                                            # the town beyond, where nothing burns any more
+        im.blend(X0, i, X1 - X0 + 16, 1, rgb("#0d0b14"), 0.92 * (1 - i / 40.0))
+    wet[:Y1 + 8, X0:X1] = np.maximum(wet[:Y1 + 8, X0:X1], 0.55)
+
+
 def save(name: str, a: np.ndarray, mode: str) -> None:
     Image.fromarray(a, mode).save(os.path.join(ART, name), compress_level=9)
 
@@ -1172,7 +1195,11 @@ def build() -> None:
     im = paint()
     suns = {"day": sun_mask(0.9, 0.5, True), "dawn": sun_mask(-1.25, 0.42, False)}
     wet = wet_mask()
+    street = {k: s[:28 * T, 82 * T:93 * T].copy() for k, s in suns.items()}
     paste_old(im, suns, wet)
+    east_street(im, wet)
+    for k, s in street.items():
+        suns[k][:28 * T, 82 * T:93 * T] = s
     save("ground.png", im.a[:, :, :3].copy(), "RGB")
     for k, s in suns.items():
         save(f"sun_{k}.png", (np.clip(s, 0, 1) * 255).astype(np.uint8), "L")

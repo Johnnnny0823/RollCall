@@ -808,6 +808,38 @@ static func hurry(b: Bot) -> void:
 	b._hand("hurry", false)
 
 
+static func run_in(b: Bot) -> void:
+	## Shift held down all the way: one press of E in passing shuts the door behind them, and they never turn round.
+	var w := b.w
+	var d: Door = w.doors.base_e
+	b.check(d.open, "the front door stands open in the afternoon")
+	for when: String in ["before", "in", "after"]:
+		if not d.open:
+			Gear.swing(w, d, true, false, "test")
+			await b.wait(0.6)
+		if not await b.go(d._mid + Vector2(74, 0), 5.0):
+			return
+		await b.wait(0.3)
+		b.o.run = true
+		b.o.move = Vector2.LEFT
+		var pressed := false
+		var turned := false
+		for _i in 110:
+			await b.ticked
+			var past := d._mid.x - w.player.pos.x
+			turned = turned or (pressed and w.player.face.x > 0.2)
+			b.o.use_hit = false
+			if not pressed and past > {"before": -20.0, "in": -2.0, "after": 34.0}[when]:
+				pressed = true
+				b.o.use_hit = true
+			if past > 110.0:
+				b.o.move = Vector2.ZERO
+		b.o.run = false
+		b.halt()
+		await b.wait(0.4)
+		b.check(pressed and d.blocks() and not turned, "E pressed %s the doorway shuts it behind them" % when, "%.0f px inside" % (d._mid.x - w.player.pos.x))
+
+
 # --------------------------------------------------------------------------
 # For measuring, not for passing
 # --------------------------------------------------------------------------

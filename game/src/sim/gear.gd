@@ -287,6 +287,34 @@ static func turn_table(w: World, p: Player, th: Thing) -> void:
 	w.cue("no_room", th.pos)
 
 
+static func wedge_spot(w: World, d: Door, side: float) -> Vector2:
+	## Where a table across this door stands. Seen from above, the front of a wall hides whatever is in a deep
+	## doorway behind it, so there the table stands in the room, right before the opening.
+	if d._axis != "h":
+		return d._mid + Vector2(side * 11.6, 0)
+	var y := d._mid.y + side * 11.6
+	if side < 0.0:
+		var c := w.campus
+		var row := int(y / 16.0)
+		while row > 1 and int(d._mid.y / 16.0) - row < 4 and c.cells[c.cell_index(Vector2(d._rect.position.x - 8.0, row * 16.0 + 8.0))] in [Campus.WALL, Campus.FACE]:
+			row -= 1
+		if row < int(y / 16.0):
+			y = row * 16.0 + 8.0
+	return Vector2(d._mid.x, y)
+
+
+static func show_tables(w: World) -> void:
+	## Saves from before 0.3.1 have them inside the doorway, where nobody can see them.
+	for th: Thing in w.things.values():
+		var d: Door = w.doors.get(th.wedge) if th.kind == "table" and th.wedge != "" else null
+		if d == null or d._axis != "h" or th.pos.y > d._mid.y:
+			continue
+		var at := wedge_spot(w, d, -1.0)
+		if absf(at.y - th.pos.y) > 4.0 and table_fits(w, th, Rect2(at - Vector2(15, 7), Vector2(30, 14))):
+			th.pos = at
+			th._prev = at
+
+
 static func _snap_table(w: World, p: Player, th: Thing) -> void:
 	## Let go of a table beside a doorway and it drops squarely across it.
 	th.wedge = ""
@@ -294,9 +322,12 @@ static func _snap_table(w: World, p: Player, th: Thing) -> void:
 		var side := signf(p.pos.y - d._mid.y) if d._axis == "h" else signf(p.pos.x - d._mid.x)
 		if side == 0.0:
 			side = 1.0
-		var at := d._mid + (Vector2(0, side * 11.6) if d._axis == "h" else Vector2(side * 11.6, 0))
-		if th.pos.distance_to(at) > 25.0:
+		var at := wedge_spot(w, d, side)
+		var deep := d._mid + (Vector2(0, side * 11.6) if d._axis == "h" else Vector2(side * 11.6, 0))
+		if minf(th.pos.distance_to(at), th.pos.distance_to(deep)) > 25.0:
 			continue
+		if at != deep and (p.pos.y - th.pos.y) * side < 0.0:
+			continue          # they stand between the table and the door, and would shut themselves in
 		var v := 0 if d._axis == "h" else 1
 		var half := Vector2(15, 7) if v == 0 else Vector2(7, 15)
 		if not table_fits(w, th, Rect2(at - half, half * 2.0)):
@@ -384,6 +415,10 @@ static func step(w: World) -> void:
 			var sec := Tune.section(sp.song)
 			if sec != was:
 				w.cue("section", sp.pos, {"sec": sec})
+				if sec == 1:
+					w.flags.erase("song_got")
+				elif sec == 3:
+					Sound.too_far(w)
 			sp._roll += dt
 			if sp._roll >= 0.8 or sec != was:
 				sp._roll = 0.0
@@ -472,6 +507,11 @@ static func _door(w: World, d: Door, dt: float) -> void:
 				if d.slide <= 0.62:
 					d.open = true
 					w.cue("door_blocked", d._mid, {"id": d.id})
+					var p := w.player
+					if p._shut_t > 0.0 and p._came == d.id and b is Mate:       # it is pulled to again once they are out of the way
+						p._behind = d.id
+						p._behind_t = Tune.DOOR_WAIT
+						p._behind_in = true
 					return
 				d.slide = maxf(0.62, d.slide - dt / 0.4)
 				return

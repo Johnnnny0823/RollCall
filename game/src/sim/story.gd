@@ -21,8 +21,17 @@ static func step(w: World, o: Orders) -> void:
 			Outbreak.step(w)
 		"night":
 			_night(w)
+			Dread.step(w)
+			_street_end(w)
 		"dawn":
 			_dawn(w)
+			_street_end(w)
+
+
+static func _street_end(w: World) -> void:
+	## The street outside the east gate goes on, off the map. This is as far as anybody gets for now.
+	if w.tick_n % 20 == 0 and w.player.pos.y < 6.5 * 16.0 and w.campus.in_zone(w.player.pos, "city_e") and _once(w, "street_%s%d" % [w.phase, w.day]):
+		w.mutter(w.player, "street_dark" if w.phase == "night" else "street_day")
 
 
 static func _hunger(w: World) -> void:
@@ -247,6 +256,8 @@ static func _blackout(w: World) -> void:
 	w.phase = "night"
 	w.phase_t = 0.0
 	w.clock = 1080.0
+	for x: float in [1338.0, 1384.0, 1431.0]:          # the bus out in the street has lost its windows
+		w.mark("glass", Vector2(x, 112.0 + fmod(x, 17.0)))
 	w.mains = false
 	var sp := w.speaker()
 	if sp.playing:
@@ -465,7 +476,9 @@ static func can_sleep(w: World) -> String:
 	for s in w.sick:
 		if s.delay > 0.0 or s.group == "street" or s.tag != "":
 			continue
-		if w.campus.in_zone(s.pos, "base") or (s.mode == "bang" and s.door in ["base_e", "base_s"]) or (s.mode == "chase" and s.pos.distance_to(w.player.pos) < 240.0):
+		if w.campus.in_zone(s.pos, "base"):
+			return "inside"
+		if (s.mode == "bang" and s.door in ["base_e", "base_s"]) or (s.mode == "chase" and s.pos.distance_to(w.player.pos) < 240.0):
 			return "danger"
 	return ""
 

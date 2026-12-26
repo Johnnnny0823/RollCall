@@ -45,11 +45,11 @@ const ZONES := {
 	"lockers": ["tiled", {"showers": 0.5}, 0.4], "showers": ["tiled", {"showers": 1.0}, 0.0],
 	"stadium": ["none", {}, 0.0], "pond": ["none", {"pond": 1.0}, 0.0], "teach_yard": ["street", {"pond": 0.2}, 0.0], "union_yard": ["street", {"palms": 0.2}, 0.0],
 	"avenue": ["none", {"palms": 1.0}, 0.0], "lib_square": ["none", {"palms": 0.45, "pond": 0.15}, 0.0], "north_road": ["none", {"palms": 0.3}, 0.0],
-	"south_road": ["none", {"palms": 0.35}, 0.0], "city_w": ["street", {}, 0.0], "sport_yard": ["none", {"palms": 0.2}, 0.0],
+	"south_road": ["none", {"palms": 0.35}, 0.0], "city_w": ["street", {}, 0.0], "city_e": ["street", {}, 0.0], "sport_yard": ["none", {"palms": 0.2}, 0.0],
 	"biz_yard": ["street", {"palms": 0.25}, 0.0], "ee_yard": ["street", {"palms": 0.25}, 0.0],
 }
 ## The city behind the wall, by day, before anything has happened. Elsewhere outside: 0.25.
-const CITY := {"city_w": 1.3, "avenue": 0.8, "south_road": 1.0, "north_road": 0.9, "lane_w": 0.6, "stadium": 0.5, "terrace": 0.7, "courtyard": 0.0, "stage": 0.0, "canopy": 0.0}
+const CITY := {"city_w": 1.3, "city_e": 1.3, "avenue": 0.8, "south_road": 1.0, "north_road": 0.9, "lane_w": 0.6, "stadium": 0.5, "terrace": 0.7, "courtyard": 0.0, "stage": 0.0, "canopy": 0.0}
 
 var beds := {}
 var guitar: AudioSpot          ## or the metronome, when nobody is there to play

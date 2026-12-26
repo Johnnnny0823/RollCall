@@ -50,7 +50,7 @@ const TAPES := {
 const KEYS := {
 	"move_up": "W", "move_down": "S", "move_left": "A", "move_right": "D", "run": "Shift", "sneak": "Ctrl", "use": "E",
 	"strike": "左鍵", "shove": "V", "bag": "B", "heal": "H", "throw": "右鍵", "call": "Q", "remote": "空白鍵", "volume_up": "滾輪上", "volume_down": "滾輪下",
-	"rotate": "R", "next_target": "F", "drop": "G", "book": "Tab", "map": "M", "pause": "Esc", "dev_overlay": "F3", "quick_save": "F5",
+	"rotate": "R", "next_target": "F", "drop": "G", "book": "Tab", "map": "M", "tasks": "J", "pause": "Esc", "dev_overlay": "F3", "quick_save": "F5",
 }
 
 static var u := 2

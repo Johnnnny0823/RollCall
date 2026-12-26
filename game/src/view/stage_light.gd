@@ -123,6 +123,7 @@ var _alone_t := 0.0
 var _door_state := 0
 var _door_sum := -1.0
 var _lamps := {}
+var _stutter := 0.0               ## seconds the lamp in the room goes on failing
 var _bake: Array[SubViewport] = []
 var _fixed: Array[Fixed] = []
 var _window := Rect2()            ## what the painted lamps cover, world pixels
@@ -654,6 +655,8 @@ func event(e: Dictionary) -> void:
 		"blackout":
 			_flick = -1.0
 			_shock = 0.0
+		"lamp_stutter":
+			_stutter = 2.4
 		"nightfall":
 			_fall = FALL
 			_fall_from = [env.open_air, env.indoors, env.grade]
@@ -891,12 +894,21 @@ func _rooms(w: World, middle: Vector2) -> void:
 	var clinic := w.is_set("clinic_lamp") and not w.mains
 	var base := w.is_set("base_lamp")
 	var quiver := 1.0 + 0.02 * sin(_t * 9.0) + 0.015 * sin(_t * 23.0)
+	if _stutter > 0.0:
+		_stutter -= _dt
+		var v := 1.0
+		for q: Array in [[2.3, 0.25], [2.1, 0.9], [1.75, 0.1], [1.6, 0.7], [1.45, 0.0], [0.85, 0.35], [0.7, 0.0], [0.4, 0.6], [0.2, 1.0]]:
+			if _stutter < float(q[0]):
+				v = q[1]
+		quiver *= lerpf(0.55, v, clampf(Settings.num("flash"), 0.0, 1.0))
 	var warm := Color(1.0, 0.72, 0.38)
 	var spots := {"clinic": w.anchor("clinic_lamp") + Vector2(2, 2), "base": w.anchor("base_lamp") + Vector2(2, 2)}
 	var day := 1.0 if w.phase == "night" else lerpf(0.4, 1.0, night)
 	_lamp("clinic", spots.clinic, 210.0, 62.0, warm * (1.5 * quiver * day if clinic else 0.0), Vector3(0, 1, 0), w)
 	_lamp("base", spots.base, 230.0, 66.0, warm * (1.45 * quiver * day if base else 0.0), Vector3(0, 1, 0), w)
 	_lamp("cook", w.anchor("cooker") + Vector2(0, 3), 44.0, 14.0, Color(1.0, 0.42, 0.18) * (0.7 if w.is_set("cooking") else 0.0), Vector3.ZERO, w)
+	var hazard := 1.0 if fposmod(_t, 1.1) < 0.5 else 0.0          # the bus outside: its battery lasts until the morning
+	_lamp("bus", Vector2(1352, 74), 132.0, 30.0, Color(1.0, 0.50, 0.10) * (1.1 * hazard if w.day <= 1 and w.phase in ["siren", "night"] else 0.0), Vector3.ZERO, w)
 	_someone_home(w)
 	room_power = 0.0
 	if home > 0.05 and StageSet.LANTERN.distance_to(middle) < 560.0:

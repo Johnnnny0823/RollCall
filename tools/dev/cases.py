@@ -16,7 +16,7 @@ OUT = r"D:\AI-Workspace\test-output\RollCall\cases"
 START = {
     "save_push": "day", "save_cart": "crisis", "save_song": "crisis", "save_dawn": "dawn", "replay_keeps": "dawn", "down_retry": "crisis",
     "pause_focus": "day", "rebind": "day", "hold_toggle": "day", "cart_jam": "crisis", "table_wall": "day", "hands": "day",
-    "flat_battery": "crisis", "with_nothing": "day", "left_alone": "crisis", "hurry": "day",
+    "flat_battery": "crisis", "with_nothing": "day", "left_alone": "crisis", "hurry": "day", "run_in": "day",
     "bag_page": "day", "fight": "crisis", "shelter": "day",
     # the days after, game/tests/play_days.gd
     "talk_box": "day", "pages": "day", "scene_gate": "day", "scene_safe": "day", "lockers": "dawn", "stash_box": "dawn", "stairs": "dawn",

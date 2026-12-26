@@ -173,7 +173,7 @@ static func hear(w: World, s: Sick, v: Wave, level: float) -> void:
 	s.mem = Tune.MEMORY + minf(4.0, value * 0.12)
 	s.ear = v.kind
 	s.follow_t = 0.0
-	if value > 3.0:
+	if value > 3.0 and s.group != "wave":
 		s.calm_post = ""       # whatever was behind that door is forgotten
 	if same:
 		return
@@ -337,8 +337,9 @@ static func _act(w: World, s: Sick, dt: float) -> void:
 		"chase":
 			_chase(w, s)
 		"windup":
-			s.vel = s.vel.move_toward(Vector2.ZERO, 11.0)
 			var b := w.person(s.tgt)
+			# somebody who is slowly getting away is followed while the arms go up
+			s.vel = s.vel.move_toward(s.face * minf(_leaving(b, s.face), Tune.SICK_CARRY) if b != null and s._sees else Vector2.ZERO, 11.0)
 			if s.t < Tune.WINDUP * 0.7 and b != null and s._sees:
 				s.turn_to(b.pos - s.pos, 0.09)
 			if s.t >= Tune.WINDUP:
@@ -475,8 +476,8 @@ static func _chase(w: World, s: Sick) -> void:
 	if s._sees and w.nav.clear(w.nav.claw, s.pos, s.seen):
 		var dir := (s.seen - s.pos).normalized()
 		var speed := top
-		if d < 34.0:
-			speed *= 0.5      # waiting for an opening rather than piling on
+		if d < 34.0:          # waiting for an opening rather than piling on, but nobody gets away by walking
+			speed = clampf(_leaving(b, dir) + 10.0, speed * 0.5, speed)
 		s.vel = s.vel.lerp(dir * speed, 0.16)
 		s.turn_to(dir, 0.2)
 		s.drop_path()
@@ -489,6 +490,11 @@ static func _chase(w: World, s: Sick) -> void:
 			return
 	if s.unseen > (Tune.DAY_MEMORY if w.phase == "dawn" else Tune.MEMORY):
 		_search(w, s)
+
+
+static func _leaving(b: Body, dir: Vector2) -> float:
+	## How fast somebody is getting away along dir.
+	return maxf(0.0, b.vel.dot(dir))
 
 
 static func _tire(w: World, s: Sick, dt: float) -> void:

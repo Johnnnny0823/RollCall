@@ -149,10 +149,10 @@ static func _sick(w: World, group: String, at: Vector2) -> Sick:
 static func night_wave(w: World) -> void:
 	## The school gate gives way. Whoever was beating on it comes through first and the rest
 	## follow from the street. Those with the longest way are in front, so that they are past the
-	## canopy by the time a player who waited sets out. Nobody appears inside.
+	## canopy by the time a player who waited sets out. Nobody appears inside, and nobody in the street
+	## either: they come out of the dark at the town end, behind the bus.
 	var d := w.campus.data.sick as Dictionary
 	var posts: Array = d.corridor
-	var road := [Vector2(84.8, 14.9) * 16.0, Vector2(84.8, 22.4) * 16.0]      # both ends of the street outside
 	var front: Array[Sick] = []
 	for s in w.sick:
 		if s.group == "street":
@@ -163,7 +163,7 @@ static func night_wave(w: World) -> void:
 	var n := posts.size()
 	for i in n:       # the door the voices come through first, the far end of the corridor last
 		var k := n - 1 - i
-		var s: Sick = front[i] if i < front.size() else _sick(w, "corridor", road[i % 2] + _jit(w, 10.0))
+		var s: Sick = front[i] if i < front.size() else _sick(w, "corridor", town(w, i))
 		s.group = "corridor"
 		s.home = Vector2(posts[k][0], posts[k][1]) * 16.0 + _jit(w, 12.0)
 		s.calm_post = ""
@@ -178,12 +178,12 @@ static func night_wave(w: World) -> void:
 			s.beat = 0.0
 			s.heat = 0.0
 		else:
-			s.delay = 6.0 + (i - front.size()) * 1.2
+			s.delay = 2.4 + (i - front.size()) * 1.2      # the street takes them another four seconds
 	var k := 0
 	for q: Array in d.courtyard:
-		var s := _sick(w, "courtyard", road[k % 2] + _jit(w, 10.0))
+		var s := _sick(w, "courtyard", town(w, k))
 		s.home = Vector2(q[0], q[1]) * 16.0 + _jit(w, 20.0)
-		s.delay = 5.0 + k * 1.2
+		s.delay = 1.4 + k * 1.2
 		k += 1
 	var skip := w.rng.randi() % 3
 	k = 0
@@ -194,9 +194,9 @@ static func night_wave(w: World) -> void:
 				m += 1
 				continue
 			m += 1 if g == "field" else 0
-			var s := _sick(w, g, road[k % 2] + _jit(w, 10.0))
+			var s := _sick(w, g, town(w, k))
 			s.home = Vector2(q[0], q[1]) * 16.0 + _jit(w, 14.0 if g == "field" else 4.0)
-			s.delay = 0.4 + k * 0.5
+			s.delay = 0.1 + k * 0.5
 			k += 1
 	for i in 6:        # the main gate, at the other end of the campus, does not hold either
 		var s := _sick(w, "far", Vector2(3.2, 86.0 + i * 1.4) * 16.0)
@@ -217,6 +217,11 @@ static func night_wave(w: World) -> void:
 		s.group = last.group
 		s.home = last.home
 		w.sick.erase(last)
+
+
+static func town(w: World, i: int) -> Vector2:
+	## The far end of the street outside the east gate, where the light no longer reaches.
+	return Vector2(83.6 + 1.5 * (i % 6), 2.1) * 16.0 + _jit(w, 6.0)
 
 
 static func _jit(w: World, r: float) -> Vector2:

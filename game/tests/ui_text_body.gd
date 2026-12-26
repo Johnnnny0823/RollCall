@@ -145,7 +145,7 @@ func judge(list: Array, sheet := Rect2()) -> void:
 	for i in list.size():
 		for j in i:
 			var both: Rect2 = (list[i][1] as Rect2).intersection(list[j][1])
-			if both.size.x > 2.0 and both.size.y > 3.0:
+			if both.size.x > 2.0 and both.size.y > 2.0:
 				wrong("\"%s\" and \"%s\" overlap by %.0fx%.0f" % [list[j][0], list[i][0], both.size.x, both.size.y])
 
 
@@ -247,7 +247,7 @@ func open(w: World, name: String, who := "") -> void:
 
 func look_sheets() -> void:
 	var away := hard([])
-	for name: String in ["book", "plan", "recap", "duty", "intercom"]:
+	for name: String in ["book", "plan", "tasks", "recap", "duty", "intercom"]:
 		open(away, name)
 		if name == "book":
 			for page: int in hud.panel._pages.size():
@@ -270,7 +270,7 @@ func look_sheets() -> void:
 		judge(await shoot(), sheet_of(hud.panel))
 	var together := hard(["cen", "you", "man"])
 	together.flags.has_key = true
-	for name: String in ["book", "plan", "recap", "intercom"]:
+	for name: String in ["book", "plan", "tasks", "recap", "intercom"]:
 		open(together, name)
 		where += " all home"
 		judge(await shoot(), sheet_of(hud.panel))

@@ -214,6 +214,7 @@ func cases() -> Dictionary:
 		"bitten": [{"who": "guard"}], "turned_one": [{"n": 1, "who": "guard"}], "panic": [{"n": 12}], "bell": [{"_flags": {"bell": true}}],
 		"cut_start": [{"id": "t102"}], "cut_move": [{"id": "t102", "how": "cut"}, {"id": "t102", "how": "pan"}], "cut_end": [{"id": "t102"}], "caption": [{"key": "t102"}],
 		"knocking": [{"id": "t102", "kind": "person"}, {"id": "t102", "kind": "sick"}, {"id": "gate", "kind": "person"}, {"id": "lib_w", "kind": "person"}, {"id": "lib_w", "kind": "sick"}],
+		"far_scream": [{"sex": "f"}, {"sex": "m"}], "pa_breath": [{}], "lamp_stutter": [{"id": "base"}], "slap": [{}], "phone_ring": [{}],
 		"phone": [{}], "drip": [{}], "trays": [{}], "gate_down": [{}], "scene_dark": [{}],
 		"dialog": [{"id": "strange"}], "mutter": _mutters(),
 		"stairs": [{"who": "player", "from": 0, "up": true}, {"who": "cen", "from": 0, "up": false}], "stairs_no": [{"why": "wheels"}], "look_on": [{"id": "terrace_e"}], "look_off": [{"id": "terrace_e"}],

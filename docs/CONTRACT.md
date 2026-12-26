@@ -350,3 +350,92 @@ long braid and a grey hoodie. Names in `Lines.NAMES`.
 - **Breakfast.** The event `panel` with `name: "breakfast"` carries `who`; `man_again`, `you_hurt` and `you_again` are the same person with other words, so take `who.get_slice("_", 0)` for the hand that wrote it.
 - **Who somebody is.** Students of 102 are called by their look until `met_<id>` (or `met_stu` for `stu_a`) is set. New people need an entry in `Words.WHO` and a line in which they say their name.
 - **Scenes elsewhere** only play when the doors are shut, nothing is after the player and the hands are empty; each leaves its result in the world even when it is cut short (`Cuts.stop`).
+
+## 8. Version 0.3.1: what the play-test of 0.3.0 changed
+
+- **Where they come from.** The infected of the evening start on the street outside the east gate (`Setup.town`), next to a bus that has crashed; props marked `late` in `campusdress.py` are hidden while `phase == "day"`. Nothing may start in a cell that is not joined to the campus: `sim_night:street` walks one from there to the classroom.
+- **What the song reaches.** The chorus is 57 (was 44): from the stage it just gets to the canopy of the clinic. When it reaches none of the infected close by, the player says so once a day (`mutter`, key `song_far`). A group that is on its way to the classroom (`group == "wave"`) can be led away, but goes back to its door afterwards.
+- **Nobody gets away by walking.** An infected that is near keeps up with whoever is slowly getting away, also while its arms go up, at most `Tune.SICK_CARRY`. Running still gets away.
+- **Doors on the run.** `player._came` is the open door one has just come through; for `Tune.DOOR_BACK` seconds `Reach` offers it first whichever way one looks, as long as something is near or one is running. Pressed too early (running towards it, or standing in it) the verb is `shut_after`: `player._behind` pulls it shut once one is through. A door somebody else stands in still waits for them.
+- **Dread** (`sim/dread.gd`) runs at night only, never during a scene, a rest or a chase, with dice of its own, so it cannot change the course of a game except through the noise of the phone. Its waiting parts are in `flags.dread_q` and are saved.
+- **Tables** never stay inside a deep doorway: `Gear.wedge_spot` puts them in the room in front of it, and `Gear.show_tables` moves the ones of older saves there on loading.
+- **Tasks page** (`ui/panel_tasks.gd`, action `tasks`, J) is `panel_plan.gd` with `carried = true`: read only, whatever the phase.
+- **Resting** says `inside` when one of them is in the classroom, `danger` when one is at the door or after the player.
+
+| e | extra | meaning |
+|---|---|---|
+| `far_scream` | sex | somebody, a long way off |
+| `pa_breath` | | the loudspeakers of the school switch on by themselves; `mutter` `pa_ghost*` follows |
+| `lamp_stutter` | id | a lamp of that room fails for a moment |
+| `slap` | | a hand on a pane; `World.mark("hand", …)` leaves the print |
+| `phone_ring` | | a phone lying about; it is heard by them too (`Tune.L_PHONE`) |
+| `mutter` | tone `left`, through | what an infected still says; `through` = heard through a door |
+
+## 9. Version 0.4: the day of the fair
+
+What the player goes through: `docs/M2.md`, first half. The user's words behind it: the campus is empty, nobody lies there afterwards, one cannot tell who turned; it should be loud and
+panicked; car alarms, fire, extinguishers one can use; infected that grow stronger from day to day; a crying baby that draws them all away; the ugly side of people.
+Taste: frightening by what is left out. No open wounds, no children among the dead or the infected (`child` never gets caught, they are always carried off or hide), nothing is ever shown to happen to the baby.
+
+### 9.1 Ownership for this version
+
+As in 7.1, with these differences: **place** (one owner) writes `tools/art/place.py`, `tools/art/campuspaint.py`, `tools/art/campusdress.py` and their outputs (`place.png`, `place.json`, `ground.png`, `sun_day.png`,
+`sun_dawn.png`, `wet.png`, `map.json`). `tools/art/campusdef.py` stays with the lead; the place owner may read it and ask for changes. Everybody else as before (people, ui, view, audio, lead).
+
+### 9.2 New keys of map.json (place owner)
+
+| Key | Entry | At least |
+|---|---|---|
+| `cars` | `{id, x, y, bw, bh, s}` every parked car as an object of its own (foot centre in px like a prop, `s` = sprite). They stay in `props` as well, so that they are solid and drawn; `id` = `car_0`… and the same `id` on the prop | 14: the two in the east street, a car park near the main gate or the south road, some along the avenue |
+| `ext` | `{id, x, y}` px, where the red box hangs (`ext_box` on a wall face); the cell below it is open floor | 12, of these 3 in the old quad: corridor near the classroom, near the clinic, at the store |
+| `burn` | `{id, x, y, w, h}` px, what can catch fire: stalls, tents, hedges next to them. `id` `stall_*`, `tent_*` | 10, of these all stalls of the courtyard |
+| `fair_stand` | `[tx, ty, dir, kind]` where somebody stands: at a stall, in a queue, on the bleachers, round the stage, on benches; kind `any parent child elder vendor band alumni athlete press mascot` | 110, spread over courtyard, stage, avenue, field, main gate, fronts of the buildings; a `child` always within 2 tiles of a `parent` |
+| `fair_paths` | `[[tx, ty], …]` closed loops to stroll along, reachable on foot | 8 |
+
+None of it may block a way that is open now, narrow the corridor, or stand on one of the anchors; `python tools/art/campuscheck.py` stays without problems. The old quad may get more dressing for the afternoon only as things that lie flat or
+are already solid (balloons, bunting, posters, signs), because the first night is balanced on its floor plan.
+
+### 9.3 What the world says
+
+- `Passer.look` 0..5 are the old sheets. New: 6 mother, 7 father, 8 grandmother, 9 grandfather, 10 boy, 11 girl (small), 12 stall keeper, 13 marching band, 14 track athlete, 15 mascot suit, 16 alumnus with sash, 17 photographer.
+  Sheets `crowd_c6.png` … `crowd_c17.png`; `sick_c6.png` … `sick_c17.png` except 10 and 11. Role `suit` = the man with the pram (about 45, dark suit, name tag, sweating).
+- `w.lying: Array[Passer]` people who will not get up: drawn with the last frame of `down`; `q.covered` = somebody has laid a sheet over them (`body_cover`). Some of them do get up later in the night: then a `Sick` in mode `rise` takes the place.
+- `Passer.mode` new: `trip` (0.9 s, falls and gets up; anim `fall`), `hide` (crouches behind something, anim `cower`).
+- `Sick.kind`: `""`, `runner`, `wailer`, `breaker`. Sheets `sick_runner.png`, `sick_wailer.png`, `sick_breaker.png`. New modes `wail` (2.2 s, stands with the head thrown back), `pant` (3 s, bent over, out of breath).
+  `Sick.burn` seconds they are still on fire (0 = not), `Sick.blind` seconds they see nothing (white powder on them).
+- `w.fires: Array` of `Fire` `{id, pos, size 0..1, t}`; `w.is_set("burnt_<id>")` = scorched for good. Rain makes them smaller.
+- `w.flags.alarms: {car_id: seconds left}`, `w.flags.alarm_used: {car_id: n}`.
+- Things: kind `ext` (extinguisher; `charge` 0..1; worn in the weapon slot), kind `pram` (id `pram`). `w.flags.ext_open: {box id: true}`.
+- `player.spraying: bool`, `player.cradle: bool` (the baby is in the arms: animation `carry` with `baby_held` on top). `Orders.spray` = attack key held down.
+- `w.flags.baby`: `{state, hush}`; state `wait` (nobody has heard it yet), `cry`, `held`, `home`, `gone`; `hush` 0..1 how calm it is.
+
+### 9.4 New events
+
+| e | extra | meaning |
+|---|---|---|
+| `crash` | | a car runs into the wall of the east street, pos = where |
+| `car_alarm` | id, on | an alarm starts or stops; it lasts 20 s |
+| `car_dead` | id | hit again, but its battery is flat |
+| `trip` | who | somebody running falls over |
+| `fire_start` `fire_spread` `fire_out` | id | also when put out by hand (`by: "ext"`) or by the rain (`by: "rain"`) |
+| `sick_fire` | n | one of them has caught fire |
+| `burn` | who | somebody was burnt (player or companion) |
+| `ext_take` | id | an extinguisher comes out of its box |
+| `spray_on` `spray_off` `spray_empty` | | the extinguisher; `sick_blind` n = one got it in the face |
+| `wail` | n | the scream of a `wailer`, much louder than a person's |
+| `sprint` | n | a `runner` sets off; `pant` n = is out of breath |
+| `slam` | id, n | a `breaker` runs into a door |
+| `baby_cry` | | every few seconds while it cries, pos = where |
+| `baby_hush` | | it has calmed down |
+| `baby_take` `baby_home` `baby_gone` | | picked up / laid down in the classroom / the crying has stopped and nobody knows why |
+| `cover` | who | a sheet is laid over somebody |
+| `fair_pa` | key | the loudspeakers of the afternoon and of the panic, text `Lines.PA[key]` |
+
+### 9.5 Names of new sprites in `place.png`
+
+`ext_box` `ext_box_open` (14x18, red box on a wall), `thing_ext`, `item_ext` (24x24 icon), `fire_a` … `fire_f` (24x32, one burning loop, foot at the bottom), `fire_low_a` … `fire_low_d` (24x16, small flames), `scorch_a` `scorch_b` (flat, 40x20),
+`stall_burnt`, `tent_burnt` (what is left of them), `car_v_open` (alarm: lights on), `car_a_on` `car_b_on` (same), `car_crash` (58x40, bonnet in the wall), `pram` (24x26), `pram_empty` (same, blanket hanging out), `baby_held` (12x10, a bundle), `item_baby` (24x24),
+`body_cover` (flat, 34x16, a white cloth over somebody), `balloon_a` `balloon_b` `balloon_c` (10x26), `balloon_pop`, `bunting_h` (64x14, hangs), `queue_rope` (32x18), `fair_sign_a` `fair_sign_b` (24x30), `game_stall` `food_stall` `drink_stall` (52x48), `gas_bottle` (12x20),
+`stage_drum` (24x24), `flag_stand` (20x60), `lost_hat`, `lost_cane`, `lost_balloon`, `lost_sash` (flat, small).
+
+**Portraits**: `suit` calm, tense, glad. **Name**: `Lines.NAMES.suit` = 許先生.

@@ -147,6 +147,21 @@ static func _grow(w: World, v: Wave, upto: int) -> void:
 	v.dist = dist
 
 
+static func too_far(w: World) -> void:
+	## The chorus is over and not one of those around the player has heard any of it. Say so, once a day.
+	var key := "song_far_%d" % w.day
+	var sp := w.speaker()
+	if w.is_set(key) or w.is_set("song_got") or w.phase != "night" or w.flags.has("cut") or sp.pos.distance_to(w.player.pos) < 200.0:
+		return
+	var near := 0
+	for s in w.sick:
+		if s.delay <= 0.0 and s.group != "street" and s.pos.distance_squared_to(w.player.pos) < 200.0 * 200.0:
+			near += 1
+	if near >= 2:
+		w.flags[key] = true
+		w.mutter(w.player, "song_far")
+
+
 static func _deliver(w: World, v: Wave) -> void:
 	var c := w.campus
 	for s in w.sick:
@@ -161,6 +176,8 @@ static func _deliver(w: World, v: Wave) -> void:
 				var level := v.loud - q / 4.0 - hush
 				if level > 0.25:
 					Infected.hear(w, s, v, level)
+					if v.kind == "song" and s.pos.distance_squared_to(w.player.pos) < 200.0 * 200.0:
+						w.flags.song_got = true
 	if not v.told.has(-1):
 		var q := v.dist[c.cell_index(w.player.pos)]
 		if q < v.cur or v.done:

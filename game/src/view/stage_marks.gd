@@ -6,7 +6,7 @@ extends RefCounted
 
 const MOST := 90                  ## the oldest go first
 const NEAR := 11.0                ## the same kind closer than this is the same mark
-const LOOKS := {"blood": ["blood_a", "blood_b", "blood_c"], "drag": ["drag_mark"], "papers": ["papers_a", "papers_b"], "glass": ["glass_bits"], "bag": ["bag_lost"], "shoe": ["shoe_lost"], "phone": ["phone_lost"]}
+const LOOKS := {"blood": ["blood_a", "blood_b", "blood_c"], "drag": ["drag_mark"], "papers": ["papers_a", "papers_b"], "glass": ["glass_bits"], "bag": ["bag_lost"], "shoe": ["shoe_lost"], "phone": ["phone_lost"], "hand": ["hand_print"]}
 const STAINS := ["blood", "drag"]
 
 var _art: StageArt

@@ -6,7 +6,7 @@ const MOST := 4
 ## icon, weight (higher pushes others out), seconds on screen, also shown when the source is in view
 const KIND := {
 	"crash": ["ui_snd_bang", 9, 2.6, true], "bang": ["ui_snd_bang", 7, 1.9, true], "scratch": ["ui_snd_door", 5, 1.9, true],
-	"horn": ["ui_snd_horn", 6, 2.0, true], "can": ["ui_snd_can", 6, 1.7, true], "knock": ["ui_snd_door", 4, 1.4, true],
+	"horn": ["ui_snd_horn", 6, 2.0, true], "can": ["ui_snd_can", 6, 1.7, true], "knock": ["ui_snd_door", 4, 1.4, true], "slap": ["ui_snd_door", 5, 1.6, true],
 	"door": ["ui_snd_door", 3, 1.3, false], "voice": ["ui_snd_voice", 3, 1.4, false], "bump": ["ui_snd_cart", 2, 1.2, false],
 	"cart": ["ui_snd_cart", 2, 1.4, false], "table": ["ui_snd_cart", 2, 1.4, false], "run": ["ui_snd_step", 2, 1.3, false],
 	"step": ["ui_snd_step", 1, 1.3, false], "song": ["ui_snd_song", 4, 1.6, false], "siren": ["ui_snd_horn", 8, 3.2, true],

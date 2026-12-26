@@ -191,6 +191,8 @@ func _pick(w: World) -> String:
 		"dawn":
 			if w.campus.in_zone(p.pos, "base"):
 				return _new("stash") if Items.open(w) and _loose(w) >= 6 else ""
+			if w.is_set("planned") and not learned.has("tasks"):
+				return "tasks"
 			if not learned.has("map"):
 				return "map"
 			if p.hp < Tune.HP_MAX and (w.held("bandage") != null or w.held("kit") != null):

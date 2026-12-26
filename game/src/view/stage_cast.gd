@@ -626,6 +626,8 @@ func _sick(w: World, s: Sick, alpha: float) -> void:
 	var going := _step(a, s, alpha)
 	if (_tick + s.n) % 6 == 0 or a.t == 0.0 or new:
 		_look(w, s, a)
+		if s.pos.y < 66.0 and w.campus.in_zone(s.pos, "city_e"):        # out of the dark at the end of the street
+			a.want = minf(a.want, smoothstep(18.0, 62.0, s.pos.y))
 	if new and (not _popping or s.role != "" or s.mode == "rise" or w.flags.has("cut")):
 		# the picture came to them and they were there all the time, or somebody turned in plain sight
 		a.clear = a.want

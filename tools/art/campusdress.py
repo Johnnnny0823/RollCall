@@ -965,6 +965,12 @@ put("bus", 62.0, 55.7)
 put("bench", 58.0, 57.4)
 for _x in (45.0, 100.0):
     put("bins", _x, 57.6, True)
+# the street outside the east gate. The bus was not there in the afternoon (late).
+put("bus", 87.7, 5.0, late=True)
+put("car_v", 90.6, 11.4)
+put("car_v", 90.6, 18.6)
+put("barricade_a", 84.2, 26.8, True)
+put("bins", 90.9, 24.6, True)
 # south road
 for _x0, _on in ((14, (0, 3)), (108, (1, 2, 4)), (152, (0, 3, 4))):
     for _i in _on:

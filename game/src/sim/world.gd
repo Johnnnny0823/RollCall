@@ -71,6 +71,8 @@ func _after_load() -> void:
 	player.id = "player"
 	_dirty = true
 	settle()
+	Gear.show_tables(self)
+	settle()
 	for b in bodies():
 		b._prev = b.pos
 	for th: Thing in things.values():

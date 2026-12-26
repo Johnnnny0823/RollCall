@@ -26,6 +26,7 @@ import files
 import objects
 import people                                               # registers its sounds in objects.BOOK
 import belongings                                           # so does this one, later: older sounds keep their place in the banks
+import dread                                                # what 0.3.1 added, again in a bank of its own
 import outbreak                                             # and this one, into two banks of its own
 import places
 import song
@@ -64,7 +65,7 @@ PIECES = {
     **places.PIECES,
 }
 MOST = 1.5             # dB; the files peak at -3 dBFS, so nothing is ever mixed above -1.5
-BANKS = ["steps", "gear", "doors", "body", "sick", "voice", "desk", "scene", "cry"]
+BANKS = ["steps", "gear", "doors", "body", "sick", "voice", "desk", "dread", "scene", "cry"]
 
 
 def make_piece(name: str) -> dict:

@@ -66,6 +66,8 @@ func _process(dt: float) -> void:
 			hud.toggle_bag()
 		elif Input.is_action_just_pressed("map"):
 			hud.toggle_map()
+		elif Input.is_action_just_pressed("tasks"):
+			hud.toggle_tasks()
 	var blocked := hud.blocks_game()
 	if blocked != _was:
 		_was = blocked
@@ -558,7 +560,7 @@ func test_map() -> void:
 	await key(KEY_ESCAPE)
 	await shut("the map after Esc")
 	# from sheet to sheet without closing in between
-	for q: Array in [[KEY_TAB, "book"], [KEY_B, "bag"], [KEY_M, "map"], [KEY_TAB, "book"]]:
+	for q: Array in [[KEY_TAB, "book"], [KEY_B, "bag"], [KEY_M, "map"], [KEY_J, "tasks"], [KEY_TAB, "book"]]:
 		await key(q[0])
 		await wait(0.12)
 		check(hud.panel_name == q[1], "one key, one page: " + q[1])

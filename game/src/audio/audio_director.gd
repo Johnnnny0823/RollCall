@@ -61,6 +61,7 @@ var _still := 0.0              ## seconds since the world last moved
 var _moving := 0.0             ## seconds it has moved while a menu is up: that is the title
 var _speed := {}               ## thing -> smoothed px/s
 var _breath := 0.0
+var _beat := 0.0               ## seconds until the heart is heard again
 var _in := true
 var _moan := {}
 var _tread := {}
@@ -171,6 +172,7 @@ func frame(w: World, _view: Node, dt: float) -> void:
 		_working(w, dt)
 		_breathe(w, dt)
 		_infected(w, dt)
+		_heart(w, dt)
 		_waiting(w, dt)
 		_running(w, dt)
 		_laboratory(w, dt)
@@ -717,6 +719,17 @@ func _begins(e: Dictionary, w: World, at: Vector2) -> bool:
 			_later(2.3, func() -> void: away(w, "scream_short_f", at + Vector2(-90, 30), 60.0, 0.0, 0.95, 0.25))
 		"bell":
 			places.ring(at)
+		"slap":
+			away(w, "slap", at, 26.0, 0.0, 1.0, 0.25)
+		"phone_ring":
+			away(w, "phone", at, 24.0, 2.0, 1.0, 0.12)
+		"far_scream":
+			away(w, "scream_long_" + String(e.get("sex", "f")), at, 90.0, -3.0, 0.97, 0.14)
+		"pa_breath":
+			own("pa_breath", -3.0)
+		"lamp_stutter":
+			own("lamp_off", -8.0, 1.25)
+			_later(0.7, func() -> void: own("lamp_off", -11.0, 1.4))
 		"knocking":
 			_knocking(e, w, at)
 		"phone":
@@ -797,7 +810,12 @@ func _mutter(w: World, e: Dictionary, at: Vector2) -> void:
 	var tone: String = e.get("tone", "mutter")
 	var sex := voice_of(w, who)
 	var high := height_of(who)
-	if tone == "scream" or key.begins_with("scream"):
+	if tone == "left":
+		for s in w.sick:
+			if s.id == who:
+				sex = "f" if s.look % 6 in WOMEN else "m"
+		away(w, "left_" + sex, at, 15.0, 0.0, high, 0.3 if e.get("through", false) else 0.0)
+	elif tone == "scream" or key.begins_with("scream"):
 		if Time.get_ticks_msec() - int(_cried.get(who, -9999)) > 1200:
 			_scream(w, who, "short", at)
 	elif key.begins_with("breath"):
@@ -1017,6 +1035,19 @@ func _breathe(w: World, dt: float) -> void:
 		own("breath_in" if _in else "breath_out", gain, lerpf(0.96, 1.05, need))
 		_breath = lerpf(0.95, 0.44, need) * (0.9 if _in else 1.15)
 		_in = not _in
+
+
+func _heart(w: World, dt: float) -> void:
+	## Their own heart, when somebody is close who should not be. Faster the closer they are.
+	_beat -= dt
+	if _beat > 0.0:
+		return
+	var f := Dread.fear(w)
+	if f < 0.25:
+		_beat = 0.25
+		return
+	_beat = lerpf(1.15, 0.52, smoothstep(0.25, 1.0, f))
+	own("heart", lerpf(-9.0, 1.0, smoothstep(0.25, 0.9, f)))
 
 
 func _infected(w: World, dt: float) -> void:

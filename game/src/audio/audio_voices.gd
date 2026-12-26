@@ -26,6 +26,7 @@ const RULE := {
 	"pant_f": [0.7, 2, 3], "pant_m": [0.7, 2, 3], "held_f": [0.8, 1, 7], "held_m": [0.8, 1, 7], "shout_f": [0.22, 3, 6], "shout_m": [0.22, 3, 6],
 	"ask_f": [0.4, 2, 4], "ask_m": [0.4, 2, 4], "plead_f": [0.8, 1, 7], "plead_m": [0.8, 1, 7],
 	# how it begins
+	"heart": [0.3, 2, 6], "slap": [0.5, 1, 8], "pa_breath": [2.0, 1, 8], "left_f": [0.8, 2, 6], "left_m": [0.8, 2, 6],
 	"odd_1": [1.0, 1, 9], "odd_2": [1.0, 1, 9], "odd_3": [1.0, 1, 9], "odd_far": [1.0, 1, 9], "gate_open": [0.5, 1, 8], "gate_down": [0.5, 1, 9], "bitten": [0.15, 2, 8],
 	"turned_one": [0.8, 2, 8], "knock_wood": [0.3, 1, 8], "knock_metal": [0.3, 1, 8], "knock_bars": [0.3, 1, 8], "knock_sick_wood": [0.3, 2, 8], "knock_sick_metal": [0.3, 2, 8],
 	"let_in": [0.4, 1, 8], "let_in_metal": [0.4, 1, 8], "drip": [0.12, 2, 5], "phone_tile": [1.0, 1, 8], "lab_off": [0.5, 1, 8], "genny_off": [0.5, 1, 8], "relay": [0.3, 1, 3], "scene_dark": [1.0, 1, 9],

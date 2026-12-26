@@ -410,10 +410,21 @@ static func _walk(w: World, m: Mate, goal: Vector2, speed: float, near: float) -
 
 static func _pull_shut(w: World, m: Mate) -> void:
 	## Closes the door they opened behind them, and keeps at it if somebody was in the way.
-	if m._shut == "" or not m.mode in ["home", "seat", "flee", "scene", "stay", "care"]:
+	if m._shut == "" or not m.mode in ["home", "seat", "flee", "scene", "stay", "care", "follow"]:
 		return
 	var d: Door = w.doors[m._shut]
 	var far := d._mid.distance_to(m.pos)
+	if m.mode == "follow":           # nobody leaves a door open behind them at night with something on their heels
+		if w.phase != "night" or d.broken or far > 90.0 or (not d.open and d.slide <= 0.0):
+			m._shut = ""
+		elif d.open and far > 15.0 and (w.tick_n + m.id.hash()) % 6 == 0 and w.danger_near(d._mid, 200.0) and Act.side(d, m.pos) == Act.side(d, w.player.pos):
+			var own := [w.player]
+			own.append_array(w.mates.values())
+			for b: Body in own:
+				if Campus.circle_rect(b.pos, b.r + 3.0, d._rect) != Vector2.ZERO or (b != m and b is Mate and (b as Mate).mode == "follow" and Act.side(d, b.pos) != Act.side(d, m.pos) and b.pos.distance_to(d._mid) < 70.0):
+					return
+			Gear.swing(w, d, false, false, m.id)
+		return
 	if d.broken or far > 74.0 or (not d.open and d.slide <= 0.0):
 		m._shut = ""
 	elif d.open and far > 21.0 and w.tick_n % 15 == 0:

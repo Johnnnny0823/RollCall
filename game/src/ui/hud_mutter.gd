@@ -22,17 +22,19 @@ class Say extends UiBit:
 	var high := 17
 	var glance := 0.0          ## seconds until the line of sight is tried again
 	var clear_view := true
+	var through := false       ## it comes through a door, so nobody has to be seen
 	var lift := 0.0
 	var beat := 0
 
 	func load_line(id: String, words: String, how: String) -> void:
 		who = id
 		text = words
-		tone = how if how in ["wail", "scream"] else "mutter"
+		tone = how if how in ["wail", "scream", "left"] else "mutter"
+		through = false
 		t = 0.0
 		glance = 0.0
 		lift = 0.0
-		life = clampf(1.2 + text.length() * 0.12, 1.6, 2.6) if tone != "scream" else clampf(0.9 + text.length() * 0.06, 1.0, 1.4)
+		life = 3.2 if tone == "left" else clampf(1.2 + text.length() * 0.12, 1.6, 2.6) if tone != "scream" else clampf(0.9 + text.length() * 0.06, 1.0, 1.4)
 		wide = UiLook.width(text, 2 if tone == "scream" else 1) + (22 if tone == "scream" else 12)
 		high = 30 if tone == "scream" else 17
 		_said = ""
@@ -55,6 +57,12 @@ class Say extends UiBit:
 					var ch := text[i]
 					pen.text(ch, at, -high + 3 + [0, 1, 0, -1][(i * 3 + beat) % 4], Color("bcd6f2"))
 					at += UiLook.width(ch)
+			"left":                  # hardly there, and no two letters at the same height
+				pen.box(x + 2, -high + 2, wide - 4, high - 5, Color(UiLook.INK1, 0.55))
+				var at := x + 6
+				for i in text.length():
+					pen.text(text[i], at, -high + 3 + [0, 1, 1, 0, 2, 0][(i * 5 + beat / 3) % 6], Color("8fa39a") if (i * 7 + beat / 2) % 5 else Color("c9d8c4"))
+					at += UiLook.width(text[i])
 			_:
 				pen.box(x + 1, -high + 2, wide - 2, high - 5, Color(UiLook.INK1, 0.7))
 				pen.box(x + 2, -high + 1, wide - 4, high - 3, Color(UiLook.INK1, 0.4))
@@ -88,8 +96,15 @@ func clear() -> void:
 	bits.clear()
 
 
-func hear(w: World, who: String, key: String, tone: String) -> void:
+func hear(w: World, who: String, key: String, tone: String, at := Vector2.INF, through := false) -> void:
 	var body := w.person(who)
+	if body == null and tone == "left":
+		for s in w.sick:
+			if s.id == who:
+				body = s
+		if body == null and at.is_finite():       # behind a door, and nobody there
+			body = Body.new()
+			body.pos = at + Vector2(0, HEAD + 6.0)      # the words belong on the door, not over a head
 	var words := Lines.mutter(key)
 	if body == null or words == "":
 		return
@@ -113,6 +128,7 @@ func hear(w: World, who: String, key: String, tone: String) -> void:
 		n = _pool.pop_back()
 	n.body = body
 	n.load_line(who, words, tone)
+	n.through = through
 	n.shown = 0.0
 	bits.append(n)
 
@@ -153,7 +169,7 @@ func frame(w: World, view: Node, dt: float, busy: Array[Rect2]) -> void:
 		b.glance -= dt
 		if b.glance <= 0.0:
 			b.glance = LOOK_EVERY
-			b.clear_view = w.campus.region_of(b.body.pos) == home and (eye.is_finite() or w.sees(w.player.pos, b.body.pos, false))
+			b.clear_view = w.campus.region_of(b.body.pos) == home and (b.through or eye.is_finite() or w.sees(w.player.pos, b.body.pos, false))
 		var head: Vector2 = view.to_screen(b.body.pos)
 		var seen := b.clear_view and win.has_point(head)
 		b.want = 1.0 if seen and b.t < b.life else 0.0
@@ -161,9 +177,9 @@ func frame(w: World, view: Node, dt: float, busy: Array[Rect2]) -> void:
 		b.fade(dt)
 		if b.shown <= 0.0:
 			continue
-		if b.tone == "wail":
+		if b.tone in ["wail", "left"]:
 			b.beat = int(b.t * 9.0)
-		b.says("%s %s %d" % [b.text, b.tone, b.beat if b.tone == "wail" else 0])
+		b.says("%s %s %d" % [b.text, b.tone, b.beat if b.tone in ["wail", "left"] else 0])
 		var at := head / u - Vector2(0, HEAD * zoom / u + 2.0 + minf(b.t * 5.0, 4.0))
 		var half := b.wide / 2.0 + 6.0
 		at.x = clampf(at.x, half + 4.0, UiLook.size.x - half - 4.0)

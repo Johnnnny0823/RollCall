@@ -22,7 +22,8 @@ func all() -> Dictionary:
 		"swing": swing, "swing_mop": swing.bind("mop"), "thrust": swing.bind("spear"), "windup": windup, "fallen": fallen, "mate_down": mate_down, "boarded": boarded, "floor_items": floor_items, "gate_down": gate_down, "search": search, "soaked": soaked, "ringing": ringing,
 		"avenue": avenue, "avenue_night": avenue_night, "teach_night": teach_night, "storey_day": storey_day, "storey_night": storey_night, "storey_lit": storey_lit, "terrace": terrace, "terrace_night": terrace_night,
 		"stairs": stairs, "scene": scene, "scene_lab": scene_lab, "scene_gate": scene_gate, "look": look, "look_day": look_day, "dusk2": dusk2, "noon2": noon2, "morning2": morning2, "union_day": union_day, "library": library,
-		"gym": gym, "field": field, "scene_showers": scene_showers, "scene_dark": scene_dark, "biz_day": biz_day, "ee_day": ee_day, "main_gate": main_gate, "hold": hold, "panic": panic, "marks": marks, "people": people}
+		"gym": gym, "field": field, "scene_showers": scene_showers, "scene_dark": scene_dark, "biz_day": biz_day, "ee_day": ee_day, "main_gate": main_gate, "hold": hold, "panic": panic, "marks": marks, "people": people,
+		"street": street, "street_noon": street.bind(true), "canopy": canopy, "canopy_dark": canopy.bind(false), "print": hand_print}
 
 
 func pose(n: String) -> void:
@@ -954,6 +955,53 @@ func marks() -> void:
 		w.mark(k, Vector2(480 + (i % 5) * 46, 560 + i / 5 * 40))
 		i += 1
 	play(0.6)
+
+
+func street(noon := false) -> void:
+	## The street outside the east gate, and those who come down it.
+	if noon:
+		bind(_day_world(985.0))
+	else:
+		bind(Scenes.night(5, "a", false, 20.0))
+	view.camera_lock = Vector2(1330, 190)
+	place(w.player, Vector2(1335, 330), Vector2.UP)
+	if not noon:
+		var spots := [Vector2(1332, 34), Vector2(1352, 46), Vector2(1330, 58), Vector2(1340, 110), Vector2(1370, 150), Vector2(1335, 210)]
+		for i in spots.size():
+			w.sick[i].delay = 0.0
+			w.sick[i].tag = "pose"
+			place(w.sick[i], spots[i], Vector2.DOWN)
+			w.sick[i].enter("idle")
+	play(1.2)
+
+
+func canopy(lamp := true) -> void:
+	## Behind the clinic's side door with a crowd on the other side.
+	bind(Scenes.night(5, "a", false, 12.0))
+	var d: Door = w.doors.clinic_s
+	d.open = false
+	d.slide = 0.0
+	if lamp:
+		var b: Thing = w.things.battery_spare
+		b.at = "clinic"
+		b.charge = 20.0
+		w.flags.clinic_lamp = true
+	w.settle()
+	place(w.player, d._mid + Vector2(0, -52), Vector2.DOWN)
+	for i in 8:
+		w.sick[i].delay = 0.0
+		w.sick[i].tag = "pose"
+		place(w.sick[i], d._mid + Vector2(-46 + 13 * i, 18 + 9 * (i % 3)), Vector2.UP)
+		w.sick[i].enter("idle")
+	play(1.6)
+
+
+func hand_print() -> void:
+	## Somebody was at the classroom window.
+	siege()
+	for x: float in [104.0, 232.0]:
+		w.mark("hand", Vector2(x, 278.0))
+	play(1.6)
 
 
 func people() -> void:

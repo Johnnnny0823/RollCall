@@ -54,6 +54,7 @@ const HINT := {
 	"drop": "{drop} 放下手上的東西",
 	"turn": "{rotate} 把桌子轉個方向",
 	"hurry": "按住 {hurry} 讓時間走快一點",
+	"tasks": "{tasks} 隨時看抄下來的任務",
 	"map": "{map} 打開校園地圖，看自己走到哪裡",
 	"lock": "指針轉進缺口的時候按 {use}",
 	"stash": "材料可以留在箱子裡，做東西時不用帶在身上",
@@ -64,7 +65,7 @@ const HEARD := {
 	"bang": "撞門聲", "scratch": "抓門聲", "crash": "門破了", "door": "開關門", "knock": "敲門聲", "can": "罐子落地",
 	"growl": "低吼聲", "cook": "鍋子滾了", "step": "腳步聲", "run": "奔跑聲", "voice": "說話聲", "cart": "推車聲", "roll": "輪子聲", "table": "拖桌聲",
 	"bump": "碰撞聲", "shove": "推撞聲", "hit": "打鬥聲", "fall": "有東西倒下", "ring": "鬧鐘響了", "put": "放東西", "horn": "分區廣播", "song": "音樂", "siren": "警報聲", "phone": "手機震動",
-	"scream": "尖叫聲", "bell": "火警鈴", "drip": "滴水聲", "odd": "奇怪的聲音",
+	"scream": "尖叫聲", "slap": "有人拍窗戶", "bell": "火警鈴", "drip": "滴水聲", "odd": "奇怪的聲音",
 }
 const SECTION := ["前奏", "安靜段", "副歌", "尾奏"]
 
@@ -119,7 +120,13 @@ const BAG := {
 }
 const STASH := {
 	"title": "箱子", "all": "收進去", "all_verb": "材料收進箱子", "out": "拿出來", "none": "材料可以留在這裡", "empty": "材料放進箱子裡，做東西時會自己拿來用。|繃帶、食物和武器留在背包。",
-	"count": "箱子裡有 {0} 份", "nothing": "背包裡沒有材料", "make_body": "自己做", "armour": "護具撿不到，只能自己做。|塑膠護片要去體育中心找。", "lack": "還缺 {0}", "raw": "只能拿來做護具",
+	"count": "箱子裡有 {0} 份", "nothing": "背包裡沒有材料", "make_body": "自己做", "armour": "護具撿不到，只能自己做。|塑膠護片要去體育中心找。", "lack": "缺{0} {1}", "nowhere": "附近都翻過了", "raw": "只能拿來做護具",
+}
+## What a place to search is called. The rest are a cupboard or a locker in some building.
+const SPOT := {
+	"base_shelf": "教室的置物架", "base_cab": "教室的櫃子", "med": "保健室的藥櫃", "bed_a": "保健室的床單", "bed_b": "保健室的床單", "desk": "保健室的辦公桌",
+	"rack": "廣播台的架子", "tools": "器材庫的工具架", "crates": "器材庫的木箱", "coop_shelf": "合作社的架子", "snack": "合作社的零食櫃", "bins": "走廊的垃圾桶",
+	"case": "雨棚南邊的器材箱", "bins_big": "後勤通道的垃圾桶", "stack": "後勤通道的木箱", "stall0": "中庭左邊的攤位", "stall3": "中庭右邊的攤位", "bikes": "合作社旁的腳踏車", "tent": "操場邊的帳篷",
 }
 const GOT := "找到{0}"
 const MADE := "做好了：{0}"
@@ -198,6 +205,11 @@ const PLAN := {
 	"supplies_far": "後勤通道繞過去", "supplies_out": "箱子已經搬出來了，還在路上", "supplies_done": "已經搬回教室了",
 	"end": "回顧這三天", "end_note": "看完還可以繼續留下來", "again": "再看一次那三天的紀錄",
 	"close": "再想想", "full": "大家都在，沒有人要找", "today": "今天",
+}
+
+const TASKS := {
+	"title": "抄下來的任務", "now": "現在", "last": "{0} 最後在{1}", "look": "看細節",
+	"day": "做完的會打勾。|想提早收攤，要回舞台邊的值班表。", "dawn": "做完的會打勾。|想改今天的計畫，回教室的黑板寫。", "night": "天亮點完名，|再把今天要做的事寫上黑板。",
 }
 
 # --- zone broadcast -------------------------------------------------------------------------------------
@@ -309,7 +321,7 @@ const ACTION := [
 	["move_up", "往上走"], ["move_down", "往下走"], ["move_left", "往左走"], ["move_right", "往右走"], ["run", "跑"], ["sneak", "潛行"],
 	["use", "互動、推拉"], ["next_target", "換目標"], ["strike", "攻擊"], ["shove", "推開"], ["throw", "投擲"], ["bag", "背包"], ["heal", "包紮"],
 	["drop", "放下"], ["rotate", "桌子轉向"],
-	["call", "呼叫同伴"], ["remote", "遙控音箱"], ["volume_up", "音量調大"], ["volume_down", "音量調小"], ["book", "點名簿"], ["map", "校園地圖"], ["pause", "暫停"],
+	["call", "呼叫同伴"], ["remote", "遙控音箱"], ["volume_up", "音量調大"], ["volume_down", "音量調小"], ["book", "點名簿"], ["map", "校園地圖"], ["tasks", "任務"], ["pause", "暫停"],
 	["quick_save", "快速存檔"], ["hurry", "快轉空檔"],
 ]
 const OTHER_ACTION := "別的功能"

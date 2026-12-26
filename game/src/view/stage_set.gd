@@ -111,6 +111,7 @@ var _in_view: Array[Vector2i] = []
 var _states: Array[State] = []
 var _roofs: Array[Roof] = []
 var _awnings: Array[Roof] = []
+var _late: Array = []             ## what only stands there after it has happened
 var _props := {}                  ## id or name -> Sprite2D, for outlines and animation
 var _tall := {}                   ## square -> [[sprite, foot]] of props that throw a readable shadow
 var _covers := {}                 ## square -> furniture big enough to hide somebody
@@ -288,13 +289,16 @@ func _furnish() -> void:
 		var key := _square(at)
 		var s := _put(n, at, _part(_flat if n in FLAT else _stage, at), mat_prop)
 		var size: Vector2 = (art.bit(n).rect as Rect2).size
+		var under: Sprite2D
 		if p.bw > 0 and p.bw < 90 and n != "clinic_bed":
-			var under := spot(at + Vector2(0, -2), int(p.bw) + 8, 7, 0.30)
+			under = spot(at + Vector2(0, -2), int(p.bw) + 8, 7, 0.30)
 			under.reparent(_part(_flat, at), false)
 		var mirror: Sprite2D
 		if campus.roof[campus.cell_index(at + Vector2(0, 6))] == 0:
 			mirror = _reflect(n, at)
 			mirror.reparent(_part(_wet, at), false)
+		if p.get("late", false):         # it was not there in the afternoon
+			_late.append_array([s, mirror, under].filter(func(q: Sprite2D) -> bool: return q != null))
 		var id: String = p.get("id", n)
 		if not _props.has(id):
 			_props[id] = s
@@ -934,6 +938,8 @@ func _show_roofs(w: World, dt: float) -> void:
 		if r.sway > 0.0:
 			r.node.position.x = r.base.x + roundf(sin(_t * 0.8 + r.base.x) * r.sway * (0.5 + w.rain))
 	_props.sign_queue.modulate.a = _awnings[2].clear
+	for q: Sprite2D in _late:
+		q.visible = w.phase != "day"
 	for i in _bulbs.size():
 		_bulbs[i].visible = _awnings[i / 6].clear > 0.8
 	for k: String in leaves:

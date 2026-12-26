@@ -6,6 +6,8 @@ const MAP_X := 380
 var w: World
 var who := ""
 var _row := 34
+var top := 54                  ## where the first line stands
+var carried := false           ## the copy that is read on the way
 
 
 func _init() -> void:
@@ -14,10 +16,10 @@ func _init() -> void:
 
 func layout() -> void:
 	var rows := _rows()
-	_row = clampi(236 / maxi(1, rows.size()), 22, 36)
+	_row = clampi((290 - top) / maxi(1, rows.size()), 22, 36)
 	for i in rows.size():
 		var r: Array = rows[i]
-		spot(r[0], 26, 54 + i * _row, 338, _row - 4, "note", {"on": r[3], "title": r[1], "more": r[2], "place": r[4]})
+		spot(r[0], 26, top + i * _row, 338, _row - 4, "note", {"on": r[3], "title": r[1], "more": r[2], "place": r[4]})
 	spot("close", 466, 264, 90, 21)
 
 
@@ -36,7 +38,7 @@ func _draw() -> void:
 	var y := base.y
 	pen.box(x + 5, y + 8, extent.x, extent.y, Color(UiLook.INK, 0.45))
 	pen.tex(UiLook.made("plan", func() -> Texture2D: return UiArt.board(580, 318, 12).tex()), x, y)
-	pen.hand(Words.PLAN.title, x + 26, y + 19, UiLook.CHALK, 24)
+	_head(pen, x, y)
 	pen.right(Lines.clock(w.clock), x + 554, y + 28, UiLook.CHALK1)
 	var now: String = w.flags.get("plan", "")
 	for i in spots.size():
@@ -53,8 +55,10 @@ func _draw() -> void:
 		var by := r.position.y + (r.size.y - 13) / 2
 		pen.edge(bx, by, 13, 13, ink)
 		var chosen_now: bool = s.id == "plan:" + now
-		if chosen_now or not s.on:
+		if not s.on or (chosen_now and not carried):
 			_tick(pen, bx, by)
+		elif chosen_now:                # meant to be done today, but not done yet
+			pen.box(bx + 4, by + 4, 5, 5, UiLook.YELLOW)
 		var px := 20 if _row >= 32 else 17
 		var ty := r.position.y + (r.size.y - px) / 2 - 1
 		var x1 := bx + 23 + pen.hand(s.title, bx + 23, ty, ink, px) + 9
@@ -64,10 +68,24 @@ func _draw() -> void:
 	if at < spots.size() and spots[at].kind == "note":         # the whole note, for whoever is choosing it
 		pen.hand(spots[at].title, x + MAP_X + 2, y + 172, UiLook.YELLOW, 16)
 		pen.hand_lines(UiLook.block(spots[at].more, 172, 14), x + MAP_X + 2, y + 193, UiLook.CHALK, 14, 18)
+	elif carried:
+		_side(pen, x + MAP_X + 2, y + 174)
 	elif w.home_mates().size() == 3:
 		pen.hand(Words.PLAN.full, x + MAP_X + 2, y + 174, UiLook.CHALK1, 14)
-	tab(pen, find("close"), Words.PLAN.close, "cream", 7)
-	foot(pen, [["use", Words.MENU.yes], ["pause", Words.PLAN.close]])
+	if carried:
+		tab(pen, find("close"), Words.BOOK.close, "cream", 7)
+		foot(pen, [["=↑ ↓", Words.TASKS.look], ["tasks", Words.BOOK.close]])
+	else:
+		tab(pen, find("close"), Words.PLAN.close, "cream", 7)
+		foot(pen, [["use", Words.MENU.yes], ["pause", Words.PLAN.close]])
+
+
+func _head(pen: UiPen, x: int, y: int) -> void:
+	pen.hand(Words.PLAN.title, x + 26, y + 19, UiLook.CHALK, 24)
+
+
+func _side(_pen: UiPen, _x: int, _y: int) -> void:
+	pass
 
 
 static func _fit_in(s: String, room: int, px: int) -> String:

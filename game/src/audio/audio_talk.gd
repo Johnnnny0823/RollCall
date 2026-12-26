@@ -51,6 +51,7 @@ func murmur(who: String, voice: String, text: String, pitch := 1.0) -> void:
 func announce(key: String) -> void:
 	## Four notes, a breath, then the loudspeakers of the whole campus.
 	_drop("pa")
+	_chime.pitch_scale = 0.62 if key.begins_with("pa_ghost") else 1.0
 	_chime.play()
 	busy = maxf(busy, 2.6)
 	_line("pa", Lines.say(key), 2.7, false)

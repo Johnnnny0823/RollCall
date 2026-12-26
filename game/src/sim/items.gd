@@ -38,6 +38,8 @@ const SPOTS := {
 	"base_shelf": [3.5, 4.0, ["cloth", "bread", "tape", "scrap"]],
 	"base_cab": [19.25, 4.0, ["tape", "cloth", "scrap", "wood"]],
 	"med": [74.0, 4.0, ["bandage", "cloth", "cloth", "tape"]],
+	"bed_a": [65.0, 5.4, ["cloth", "cloth", "bandage", "cloth"]],       ## the sheets
+	"bed_b": [68.0, 5.4, ["cloth", "cloth", "bread", "cloth"]],
 	"desk": [78.0, 6.0, ["cloth", "tape", "bandage", "scrap"]],
 	"rack": [35.0, 4.0, ["scrap", "tape", "scrap", "tape"]],
 	"tools": [76.0, 29.0, ["scrap", "tape", "wood", "scrap"]],
@@ -331,6 +333,24 @@ static func spots(w: World) -> Dictionary:
 
 static func spot_at(id: String) -> Vector2:
 	return _far[id].pos if _far.has(id) else Vector2(SPOTS[id][0], SPOTS[id][1]) * 16.0
+
+
+static func nearest(w: World, kind: String) -> String:
+	## The closest place nobody has gone through yet that is certain to hold some of it. A lock counts as a detour.
+	var from := w.campus.under(w.player.pos)
+	var best := ""
+	var least := INF
+	for id: String in spots(w):
+		var s: Dictionary = _far[id]
+		if s.pool[0] != kind or w.is_set("searched_" + id):
+			continue
+		var far: float = w.campus.under(s.pos).distance_to(from) + 480.0 * lock_of(w, id)
+		if w.campus.region_of(s.pos) != w.campus.region_of(w.player.pos):
+			far += 240.0
+		if far < least:
+			least = far
+			best = id
+	return best
 
 
 static func lock_of(w: World, id: String) -> int:

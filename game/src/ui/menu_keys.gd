@@ -2,7 +2,7 @@ extends UiPage
 ## Key bindings. Choose an action, press the new key. A key that was in use changes places
 ## with the old one, and the page says so.
 
-const ROW := 18
+const ROW := 17
 const WIDE := 250
 
 var _wait := ""            ## action waiting for a key
@@ -18,7 +18,7 @@ func _init() -> void:
 func layout() -> void:
 	var n := (Words.ACTION.size() + 1) / 2
 	for i in Words.ACTION.size():
-		spot(Words.ACTION[i][0], 20 + (i / n) * 266, 46 + (i % n) * ROW, WIDE, ROW - 1, "key", {"label": Words.ACTION[i][1]})
+		spot(Words.ACTION[i][0], 20 + (i / n) * 266, 44 + (i % n) * ROW, WIDE, ROW - 1, "key", {"label": Words.ACTION[i][1]})
 	spot("reset", 296, 268, 116, 21)
 	spot("back", 426, 268, 100, 21)
 

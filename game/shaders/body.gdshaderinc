@@ -50,6 +50,9 @@ void fragment() {
 		c = mix(c, raw, step(distance(raw, vec3(0.918, 0.965, 0.847)), 0.07) * eyes);
 	}
 	c = mix(c, mix(vec3(0.05, 0.045, 0.085), vec3(0.62, 0.42, 0.22), edge * 0.7), fx.y);
+	if (distance(t.rgb, vec3(0.918, 0.965, 0.847)) < 0.03) {      // the eyes of the infected keep a little light, behind glass too
+		c = max(c, vec3(0.50, 0.58, 0.40) * mix(0.75, 1.15, fx.y));
+	}
 	c = mix(c, vec3(0.86, 0.2, 0.18), fx.z);
 	c = mix(c, vec3(1.0, 0.97, 0.88), fx.x);
 #ifdef MOVER

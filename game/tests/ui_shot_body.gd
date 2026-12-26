@@ -318,6 +318,35 @@ func shot_canteen() -> void:
 	hud._drop_panel()
 
 
+func shot_left() -> void:
+	## What they still say, and somebody who is not there at all.
+	teach()
+	use(Scenes.night(5, "a", false, 12.0))
+	var d: Door = w.doors.clinic_s
+	d.open = false
+	d.slide = 0.0
+	w.settle()
+	w.player.pos = d._mid + Vector2(0, -52)
+	w.player._prev = w.player.pos
+	for i in 5:
+		var s := w.sick[i]
+		s.delay = 0.0
+		s.tag = "pose"
+		s.pos = d._mid + Vector2(-70 + 34 * i, 24 + 9 * (i % 3))
+		s._prev = s.pos
+		s.enter("idle")
+	await play(1.0)
+	for q: Array in [[0, "last0"], [4, "last3"]]:
+		w.events.append({"e": "mutter", "who": w.sick[q[0]].id, "key": q[1], "tone": "left", "through": true, "pos": w.sick[q[0]].pos})
+	await play(0.8)
+	await snap("left_canopy")
+	await play(3.0)
+	w.events.append({"e": "knocking", "id": "clinic_w", "kind": "person", "pos": (w.doors.clinic_w as Door)._mid})
+	w.events.append({"e": "mutter", "who": "", "key": "door2", "tone": "left", "through": true, "pos": (w.doors.clinic_w as Door)._mid + Vector2(-14, 0)})
+	await play(0.8)
+	await snap("left_door")
+
+
 func shot_mutter() -> void:
 	teach()
 	use(Scenes.day(3, "a", 1.0))
@@ -501,6 +530,9 @@ func shot_bag() -> void:
 	hud.panel.focus("make:spear")
 	await still(0.2)
 	await snap("bag_make")
+	hud.panel.focus("make:pad")
+	await still(0.2)
+	await snap("bag_lack")
 	hud.panel.focus("learn:hand")
 	await still(0.2)
 	await snap("bag_learn")
@@ -515,6 +547,14 @@ func shot_bag() -> void:
 	hud.panel.focus("stash:all")
 	await still(0.4)
 	await snap("box_empty")
+	var full: Array = w.player.bag.duplicate()      # everything is missing: each with its place
+	w.player.bag = []
+	hud.panel._refit()
+	hud.panel.focus("make:pad")
+	await still(0.3)
+	await snap("lack_three")
+	w.player.bag = full
+	hud.panel._refit()
 	Items.stow(w)
 	for k: String in ["plate", "wood", "tape"]:
 		var th := Items.spawn(w, k, w.anchor("stash"), 4)
@@ -757,6 +797,26 @@ func shot_breakfast() -> void:
 		await snap("breakfast_" + who)
 		hud.back()
 		await still(0.3)
+
+
+func shot_tasks() -> void:
+	teach()
+	_dawn(["you"])
+	w.flags.plan = "cen"
+	await _panel("tasks", "")
+	await snap("tasks_dawn")
+	hud.panel.focus(hud.panel.spots[1].id)
+	await still(0.3)
+	await snap("tasks_dawn_row")
+	hud._drop_panel()
+	w.phase = "night"
+	await _panel("tasks", "")
+	await snap("tasks_night")
+	hud._drop_panel()
+	w.phase = "day"
+	w.flags.did_clear = true
+	await _panel("tasks", "")
+	await snap("tasks_day")
 
 
 func shot_plan() -> void:

@@ -228,6 +228,8 @@ func _keys() -> void:
 		hud.toggle_bag()
 	elif Input.is_action_just_pressed("map") and hud.has_method("toggle_map"):
 		hud.call("toggle_map")
+	elif Input.is_action_just_pressed("tasks"):
+		hud.toggle_tasks()
 	elif Input.is_action_just_pressed("dev_overlay"):
 		view.dev_overlay = not view.dev_overlay
 	elif Input.is_action_just_pressed("quick_save") and world.player.hp > 0 and not hud.blocks_game() and not world.flags.has("cut"):

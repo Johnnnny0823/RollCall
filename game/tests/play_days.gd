@@ -51,7 +51,7 @@ static func talk_box(b: Bot) -> void:
 	b.tap_key("pause")
 	await C.frames(b, 30)
 	b.check(_talking(b) and not b.main.menu.is_open(), "and behind it the conversation is where it was")
-	for a: String in ["bag", "map", "book", "quick_save"]:
+	for a: String in ["bag", "map", "book", "tasks", "quick_save"]:
 		b.tap_key(a)
 		await C.frames(b, 8)
 		b.check(_talking(b) and not b.main.menu.is_open(), "the %s key does not end it" % a, b.main.hud.panel_name)
@@ -83,7 +83,7 @@ static func pages(b: Bot) -> void:
 	b.check(await _until_frame(b, func() -> bool: return b.main.hud.panel_name == "map" and b.main.hud.panel.t > 0.3, 60), "the map opens with its key", b.main.hud.panel_name)
 	await C.frames(b, 60)
 	b.check(w.time - t0 < 0.1, "the world waits meanwhile", "%.2f s" % (w.time - t0))
-	for a: String in ["bag", "book", "map"]:
+	for a: String in ["bag", "book", "tasks", "map"]:
 		b.tap_key(a)
 		b.check(await _until_frame(b, func() -> bool: return b.main.hud.panel_name == a and b.main.hud.panel.t > 0.2, 60), "%s takes the place of the page before" % a, b.main.hud.panel_name)
 	b.tap_key("pause")

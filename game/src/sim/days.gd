@@ -76,7 +76,11 @@ static func can_wait(w: World) -> String:
 	if not Story.sealed(w):
 		return "door"
 	for s in w.sick:
-		if s.delay <= 0.0 and (w.campus.in_zone(s.pos, "base") or (s.mode in ["chase", "bang"] and s.pos.distance_to(w.player.pos) < 240.0)):
+		if s.delay > 0.0:
+			continue
+		if w.campus.in_zone(s.pos, "base"):
+			return "inside"
+		if s.mode in ["chase", "bang"] and s.pos.distance_to(w.player.pos) < 240.0:
 			return "danger"
 	return ""
 
@@ -148,9 +152,8 @@ static func step_night(w: World) -> void:
 
 static func _send(w: World, n: int, many: int) -> void:
 	## Through the old school gate, like everybody before them, and straight for the voices.
-	var road := [Vector2(84.8, 14.9) * 16.0, Vector2(84.8, 22.4) * 16.0]
 	for i in many:
-		var s := Setup._sick(w, "wave", road[i % 2] + Setup._jit(w, 10.0))
+		var s := Setup._sick(w, "wave", Setup.town(w, i))
 		s.calm_post = "base_e" if i % 3 != 2 else "base_s"
 		s.home = (w.doors[s.calm_post] as Door)._mid + (Vector2(20, 0) if s.calm_post == "base_e" else Vector2(0, 20)) + Setup._jit(w, 9.0)
 		s.delay = 0.1 + i * 0.9 + n * 0.1

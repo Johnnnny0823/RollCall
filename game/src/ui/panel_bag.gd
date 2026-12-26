@@ -417,9 +417,20 @@ func _card(pen: UiPen, x: int, y: int, high: int) -> void:
 	if s.kind == "make":
 		var why := Items.why_not(w, s.make)
 		var say: String = Words.BAG.ready if why == "" else Lines.WHY.get(why, "")
-		if why == "mats":
-			say = Words.fill(Words.STASH.lack, "、".join(_lack(s.make)))
-		pen.lines(UiLook.block(say, 138), x + 11, top + 1, UiLook.RED0 if why != "" else UiLook.GREEN, 14)
+		if why != "mats":
+			pen.lines(UiLook.block(say, 138), x + 11, top + 1, UiLook.RED0 if why != "" else UiLook.GREEN, 14)
+			return
+		for q: Array in _lack(s.make):       # what is missing, and the nearest place that is certain to have it
+			if top + 14 > y + high - 5:
+				break
+			var word := Words.fill(Words.STASH.lack, q[0], q[1])
+			var beside := UiLook.width(word) + 6
+			pen.text(word, x + 11, top + 1, UiLook.RED0)
+			if q[2] != "" and beside + UiLook.width(q[2]) > 138 and top + 28 <= y + high - 5:
+				top += 13
+				beside = 10
+			pen.text(UiLook.block(q[2], 138 - beside)[0] if q[2] != "" else "", x + 11 + beside, top + 1, UiLook.BLUE)
+			top += 14
 		return
 	if s.kind == "learn":
 		var now := int(w.player.skill[s.learn])
@@ -444,15 +455,25 @@ func _sorry(pen: UiPen, x: int, y: int, high: int) -> void:
 		pen.middle(_no, x + 79, y + high - 21, UiLook.PAPER)
 
 
-func _lack(id: String) -> PackedStringArray:
-	## What is still missing for a recipe, with the box at home counted in.
-	var out := PackedStringArray()
+func _lack(id: String) -> Array:
+	## [name, how many, where] for all that is still missing for a recipe, with the box at home counted in.
+	var out: Array = []
 	var need: Dictionary = Items.recipe(id).need
 	for k: String in need:
 		var n := int(need[k]) - Items.at_hand(w, k)
-		if n > 0:
-			out.append("%s %d" % [Words.item(k)[0], n])
+		if n <= 0:
+			continue
+		var spot := Items.nearest(w, k) if k in Items.MATS + ["plate"] else ""
+		out.append([Words.item(k)[0], n, _spot_name(spot) if spot != "" else (Words.STASH.nowhere if k in Items.MATS + ["plate"] else "")])
 	return out
+
+
+func _spot_name(id: String) -> String:
+	if Words.SPOT.has(id):
+		return Words.SPOT[id]
+	var s: Dictionary = Items.spots(w)[id]
+	var said := w.campus.zone_name(w.campus.zone_id(s.pos)) + ("的置物櫃" if s.kind == "locker" else "的櫃子")
+	return said + "（上鎖）" if Items.lock_of(w, id) > 0 else said
 
 
 func _dots(pen: UiPen, x: int, y: int, label: String, k: float) -> void:

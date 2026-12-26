@@ -31,6 +31,13 @@ var food := Tune.FOOD
 var latch := true            ## a tap takes hold of things, another tap lets go
 
 var _focus := ""
+var _came := ""          ## the open door they have just come through
+var _came_t := 0.0       ## for how much longer a hand still reaches back to it
+var _behind := ""        ## the door to pull shut as soon as they are through
+var _behind_t := 0.0
+var _behind_still := 0.0 ## seconds they have not been moving towards it
+var _behind_in := false  ## and they have stood in it since
+var _shut_t := 0.0       ## since when they have pulled a door shut on the run: hammering the key must not open it again
 var _press_t := -1.0
 var _press_on := ""
 var _shove_dir := Vector2.DOWN

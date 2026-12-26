@@ -28,6 +28,7 @@ static func step(w: World, o: Orders) -> void:
 		Locks.step(w, o)
 		p.vel = Vector2.ZERO
 		return
+	_doorways(w, p)
 	_focus(w, p, o)
 	_use(w, p, o)
 	_strike(w, p, o)
@@ -360,6 +361,59 @@ static func hurt(w: World, from: Vector2) -> void:
 # --------------------------------------------------------------------------
 # Choosing a target and using it
 # --------------------------------------------------------------------------
+static func _doorways(w: World, p: Player) -> void:
+	## Getting inside with something at one's heels is no moment for turning round and taking aim: the door one comes through
+	## stays at hand for a while, and a hand that was early pulls it shut on the way.
+	p._came_t = maxf(0.0, p._came_t - Tune.DT)
+	p._behind_t = maxf(0.0, p._behind_t - Tune.DT)
+	p._shut_t = maxf(0.0, p._shut_t - Tune.DT)
+	for d: Door in w.doors.values():
+		if d.open and not d.broken and d._kind != "gate" and absf(d._mid.x - p.pos.x) < 48.0 and absf(d._mid.y - p.pos.y) < 48.0 and in_doorway(p, d):
+			p._came = d.id
+			p._came_t = Tune.DOOR_BACK
+			if p._behind == d.id:
+				p._behind_in = true
+	if p._behind == "":
+		return
+	var q: Door = w.doors.get(p._behind)
+	if q == null or not q.open or q.broken:
+		p._behind = ""
+	elif p._behind_in and not in_doorway(p, q):
+		if p._behind_t > 0.0 and coming(w, p, q):
+			return
+		p._behind = ""
+		p._shut_t = Tune.DOOR_KEEP
+		Gear.swing(w, q, false, p.sneak, "player")
+	elif p._behind_t <= 0.0:
+		p._behind = ""
+	elif not p._behind_in:          # they stopped short of it or turned away: then it is to be shut from this side
+		p._behind_still = 0.0 if p.vel.length_squared() > 400.0 and p.vel.dot(q._mid - p.pos) > 0.0 else p._behind_still + Tune.DT
+		if p._behind_still > 0.2:
+			p._behind = ""
+			Gear.swing(w, q, false, p.sneak, "player")
+
+
+static func coming(w: World, p: Player, d: Door) -> bool:
+	## A companion right behind, on the way through this door, with none of them any nearer to it.
+	for m: Mate in w.mates.values():
+		var to := d._mid - m.pos
+		var far := to.length()
+		var here := Campus.circle_rect(m.pos, m.r + 2.0, d._rect) != Vector2.ZERO
+		if far > 135.0 or m.mode in ["hide", "down", "dead"] or not (here or (m.vel.dot(to / maxf(far, 1.0)) > 20.0 and side(d, m.pos) != side(d, p.pos))):
+			continue
+		if here or not w.sick.any(func(s: Sick) -> bool: return s.delay <= 0.0 and s.pos.distance_to(d._mid) < far + 8.0 and side(d, s.pos) != side(d, p.pos)):
+			return true
+	return false
+
+
+static func side(d: Door, at: Vector2) -> bool:
+	return at.x > d._mid.x if d._axis == "v" else at.y > d._mid.y
+
+
+static func in_doorway(p: Player, d: Door) -> bool:
+	return Campus.circle_rect(p.pos, p.r + 2.0, d._rect) != Vector2.ZERO
+
+
 static func _focus(w: World, p: Player, o: Orders) -> void:
 	if p.grab != "" or p.busy != "" or p.brace != "":
 		return

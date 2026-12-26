@@ -59,7 +59,21 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 				w.cue("load", w.cart().pos, {"kind": th.kind})
 		# --- doors ---
 		"open", "shut":
+			if verb == "open" and id == p._came and p._shut_t > 0.0:
+				return
+			if verb == "shut" and id == p._came and p._came_t > 0.0:
+				if p._behind != id and Act.coming(w, p, w.doors[id]):       # held for them; a second press shuts it all the same
+					p._behind = id
+					p._behind_t = Tune.DOOR_WAIT
+					p._behind_in = true
+					return
+				p._shut_t = Tune.DOOR_KEEP
 			Gear.swing(w, w.doors[id], verb == "open", p.sneak, "player")
+		"shut_after":
+			p._behind = id
+			p._behind_t = Tune.DOOR_WAIT
+			p._behind_in = false
+			p._behind_still = 0.0
 		"unlatch":
 			Act.start_work(w, "unlatch", 0.45, id)
 		"pry":

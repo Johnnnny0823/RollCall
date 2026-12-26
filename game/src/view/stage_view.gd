@@ -37,6 +37,9 @@ var _slip := Vector2.ZERO          ## window pixels it is drawn off by
 var _glide := 0.0
 var _veil := 0.0                   ## fade through dark
 var _veil_hold := 0.0
+var _fear := 0.0                   ## how close they are, 0..1: the picture closes in
+var _fear_to := 0.0
+var _fear_t := 0.0
 
 
 # --------------------------------------------------------------------------
@@ -287,7 +290,12 @@ func _grade(w: World, dt: float) -> void:
 	_present.set_shader_parameter("lift", StageLight._v(g.lift))
 	_present.set_shader_parameter("contrast", g.contrast)
 	_present.set_shader_parameter("colorful", g.colorful)
-	_present.set_shader_parameter("vignette", g.vignette)
+	_fear_t -= dt
+	if _fear_t <= 0.0:
+		_fear_t = 0.2
+		_fear_to = Dread.fear(w)
+	_fear = move_toward(_fear, _fear_to, dt * (0.9 if _fear_to > _fear else 0.35))
+	_present.set_shader_parameter("vignette", g.vignette + 0.30 * _fear)      # it closes in when they are near
 	_present.set_shader_parameter("dark", maxf(_veil, _eye.dark))
 	_present.set_shader_parameter("far", _eye.far * lerpf(1.0, 0.45, _light.night))
 	_present.set_shader_parameter("hurt", _fx.hurt * 0.8)

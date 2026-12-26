@@ -125,7 +125,11 @@ static func night_rest(b: Bot) -> bool:
 	var end := w.time + 200.0
 	while Story.can_sleep(w) != "":
 		if w.time > end:
-			return b.fail("never quiet enough to sleep: %s, doors e %s s %s, %s" % [Story.can_sleep(w), w.doors.base_e.open, w.doors.base_s.open, b.state()])
+			var near := []
+			for s in w.sick:
+				if s.delay <= 0.0 and s.pos.distance_to(w.player.pos) < 240.0:
+					near.append("%d %s>%s at %s in %s door %s heat %.1f ear %s calm %s" % [s.n, s.mode, s.tgt, (s.pos / 16.0).snapped(Vector2(0.1, 0.1)), w.campus.zone_id(s.pos), s.door, s.heat, s.ear, s.calm_post])
+			return b.fail("never quiet enough to sleep: %s, doors e %s s %s, %s near %s" % [Story.can_sleep(w), w.doors.base_e.open, w.doors.base_s.open, b.state(), near])
 		if Story.can_sleep(w) == "door" and b.threats(200.0).is_empty():      # somebody ran out and left it open
 			await seal(b)
 			b.failed = ""
