@@ -21,6 +21,7 @@ var _mark_t := 99.0
 var quiet := false              ## the player is lying down: no objectives
 var fast := false               ## a safe wait runs faster while the key is held
 var shy := false                ## the player is at a window: only the clock
+var covered := false            ## the page of the roll call lies where the objective would be
 var goal_hold := false          ## keep the objective up (tutorial steps, pushing the speaker)
 
 
@@ -222,7 +223,9 @@ func frame(w: World, view: Node, dt: float) -> void:
 			_goal_t = 0.0
 	if g in ["place", "test"] and _goal_t > 24.0:
 		_goal_t = 0.0
-	_goal.want = 1.0 if g != "" and not quiet and not shy and (_goal_t < 6.0 or goal_hold or g in LASTING) and _card_t > 2.6 else 0.0
+	if covered:
+		_goal_t = 0.0
+	_goal.want = 1.0 if g != "" and not quiet and not shy and not covered and (_goal_t < 6.0 or goal_hold or g in LASTING) and _card_t > 2.6 else 0.0
 	if _goal.want > 0.0 and _goal.says(tag):
 		_goal.parts = UiLook.parts(Lines.GOAL.get(g, ""), arg)
 		_goal.w = UiLook.parts_width(_goal.parts) + 21

@@ -177,6 +177,7 @@ func frame(w: World, view: Node, dt: float) -> void:
 	top.quiet = w.is_set("resting")
 	top.shy = look
 	top.fast = hurried
+	top.covered = roll.active()
 	if hurried:
 		hint.done("hurry")
 	top.goal_hold = w.phase == "day" and w.player.grab == "speaker" and not w.is_set("tested")
