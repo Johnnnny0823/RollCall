@@ -3,7 +3,7 @@
   python tools/dev/frames.py [WIDTHxHEIGHT] [day] [night] [dawn] [walk] [siege]
 walk is the way across the big campus on the second day, siege the second night in the classroom.
 Run it alone: anything else that uses the computer spoils the numbers. The window is off screen,
-vertical sync is off, and sound goes to the Dummy driver. About two minutes, one part after the other.
+vertical sync is off, and sound goes to the Dummy driver. One part after the other: about ten minutes in all, the siege alone takes four.
 """
 import os
 import re
@@ -45,7 +45,7 @@ def main() -> int:
         shutil.copytree(os.path.join(CASES, "_played"), saves)
         if step:
             shutil.copy(os.path.join(saves, "steps", step + ".json"), os.path.join(saves, step.split("_")[0] + ".json"))
-        r = subprocess.run([sys.executable, "tools/dev/sbx.py", "main", *([] if name == "day" else ["--no-import"]), "--timeout", "150", "--", "--resolution", size, "--disable-vsync", "--audio-driver", "Dummy",
+        r = subprocess.run([sys.executable, "tools/dev/sbx.py", "main", *([] if name == "day" else ["--no-import"]), "--timeout", "330" if name == "siege" else "150", "--", "--resolution", size, "--disable-vsync", "--audio-driver", "Dummy",
                             "-s", "res://tests/play_keys.gd", "++", *args, "--saves", saves.replace("\\", "/"), "--unattended", "--times"], capture_output=True)
         going[0] = False
         out = r.stdout.decode("utf-8", "replace")

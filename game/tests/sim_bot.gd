@@ -407,7 +407,7 @@ func threats(dist: float, seen_only := true) -> Array[Sick]:
 	for s in w.sick:
 		if s.delay > 0.0 or s.group == "street" or s.pos.distance_to(w.player.pos) > dist:
 			continue
-		if seen_only and not w.shows(s):
+		if seen_only and not w.sees(w.player.pos, s.pos, false):      # a shape behind glass is nothing to hit at
 			continue
 		out.append(s)
 	return out

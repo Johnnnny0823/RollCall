@@ -160,7 +160,7 @@ static func arrive(w: World, s: Sick) -> void:
 	## At the classroom door. For a while it means it.
 	var d: Door = w.doors[s.calm_post]
 	s.goal = d._mid
-	s.heat = 16.0 + 5.0 * w.day
+	s.heat = 16.0 + 5.0 * w.day - 5.0 * maxi(0, 2 - w.home_mates().size())      # a quiet room is given up sooner
 	s.mem = 20.0
 	s.door = d.id
 	s.tgt = ""
