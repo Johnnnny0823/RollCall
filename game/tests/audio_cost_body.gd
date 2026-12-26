@@ -1,9 +1,15 @@
 extends Node
-## Started by audio_cost.gd.
+## Started by audio_cost.gd. The Dummy driver mixes 93 ms at a time and everybody who touches the
+## sound waits for it, so its worst frames say nothing about a real card. On a real driver
+## nothing gets out: the master bus is muted, what is left is turned down by 80 dB, and the
+## run stops the moment either is not so. Prove that first on the Dummy driver with ++ --as-real.
 
 const FRAMES := 480
 
 var audio: AudioDirector
+var _real := AudioServer.get_driver_name() != "Dummy" or "--as-real" in OS.get_cmdline_user_args()
+var _out := AudioEffectCapture.new()
+var _loudest := 0.0
 
 
 func _ready() -> void:
@@ -14,6 +20,13 @@ func _all() -> void:
 	Settings.path = "user://audio_cost_settings.json"
 	audio = AudioDirector.new()
 	add_child(audio)
+	if _real:
+		_out.buffer_length = 1.0
+		var hush := AudioEffectAmplify.new()
+		hush.volume_db = -80.0
+		AudioServer.add_bus_effect(0, hush)
+		AudioServer.add_bus_effect(0, _out)
+		AudioServer.set_bus_mute(0, true)
 	await get_tree().process_frame
 	await _look("day, among the stalls", Scenes.day(1, "b", 2.0))
 	var w := Scenes.day(4, "a", 1.0)
@@ -33,13 +46,28 @@ func _all() -> void:
 			n += 1
 	await _look("night, %d infected near" % n, w)
 	await _look("morning", Scenes.dawn(8, ["cen", "you", "man"], "a"))
+	print("driver %s, loudest sample left before the mute: %.6f of 1" % [AudioServer.get_driver_name(), _loudest])
 	get_tree().quit(0)
+
+
+func _silent() -> bool:
+	if not _real:
+		return true
+	for v in _out.get_buffer(_out.get_frames_available()):
+		_loudest = maxf(_loudest, absf(v.x) + absf(v.y))
+	if AudioServer.is_bus_mute(0) and _loudest < 0.002:
+		return true
+	print("stopped: the sound was not silenced any more")
+	get_tree().quit(1)
+	return false
 
 
 func _look(name: String, w: World) -> void:
 	audio.bind(w)
 	var all: Array[int] = []
 	for i in FRAMES:
+		if not _silent():
+			return
 		w.tick(Orders.new())
 		var ev := w.events.duplicate()
 		w.events.clear()

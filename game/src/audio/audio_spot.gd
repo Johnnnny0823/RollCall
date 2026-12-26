@@ -69,7 +69,7 @@ func moved() -> void:
 
 
 func position() -> float:
-	return p.get_playback_position() + AudioServer.get_time_since_last_mix()
+	return p.get_playback_position() + AudioClock.since()
 
 
 func step(w: World, dt: float) -> void:

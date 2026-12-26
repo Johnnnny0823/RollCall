@@ -90,6 +90,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	AudioClock.open()
 	AudioBank.shared().warm()
 	if not Settings.changed.is_connected(AudioBuses.volumes):          # one mixer, however many directors
 		Settings.changed.connect(AudioBuses.volumes)
@@ -103,6 +104,7 @@ func _exit_tree() -> void:
 		if n is AudioStreamPlayer or n is AudioStreamPlayer2D:
 			n.stop()
 	OS.delay_msec(int(AudioClock.lag() * 1000.0) + 40)
+	AudioClock.close()
 
 
 # --------------------------------------------------------------------------

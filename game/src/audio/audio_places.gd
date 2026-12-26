@@ -263,6 +263,7 @@ func turn(w: World) -> void:
 # Every frame
 # --------------------------------------------------------------------------
 func step(w: World, dt: float) -> void:
+	AudioBed.turn = true
 	turn(w)
 	_look -= dt
 	if _look <= 0.0:

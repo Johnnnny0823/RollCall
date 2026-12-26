@@ -2,6 +2,9 @@ class_name AudioBed
 extends RefCounted
 ## One long loop whose level is steered. It starts when it is wanted and stops when silent.
 
+## Starting in the middle of a file costs 3 to 7 ms of decoding, so only one bed does it per frame.
+static var turn := true
+
 var p := AudioStreamPlayer.new()
 var now := 0.0                 ## amplitude, 1 = as mixed
 var want := 0.0
@@ -30,7 +33,8 @@ func step(dt: float, most := INF) -> void:
 		now = want
 	if now > 0.0:
 		p.volume_db = linear_to_db(now) + trim
-		if not p.playing:
+		if not p.playing and (turn or not anywhere):
+			turn = turn and not anywhere
 			p.play(AudioBank.shared().rng.randf() * seconds * 0.98 if anywhere else 0.0)
 	elif p.playing:
 		p.stop()

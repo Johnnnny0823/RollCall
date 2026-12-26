@@ -89,7 +89,7 @@ func follow(w: World, dt: float, quiet: bool) -> void:
 # --------------------------------------------------------------------------
 func position() -> float:
 	## What is coming out of the loudspeakers right now.
-	return _decks[_cur].get_playback_position() + AudioServer.get_time_since_last_mix() - AudioClock.lag()
+	return _decks[_cur].get_playback_position() + AudioClock.since() - AudioClock.lag()
 
 
 func start(at: float) -> void:
