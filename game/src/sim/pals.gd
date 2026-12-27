@@ -109,6 +109,8 @@ static func outbreak(w: World) -> void:
 
 static func _fan(w: World) -> void:
 	var f: String = w.flags.get("fan", "")
+	if f == "dead" and w.phase == "night" and Story._once(w, "fan_left"):
+		_leave(w)
 	if f == "" or f == "dead":
 		return
 	var q := w.passer("f_manga")
@@ -155,7 +157,7 @@ static func _fan(w: World) -> void:
 				s.goal = q.pos
 				s.going = true
 				if s.pos.distance_to(q.pos) < 17.0 or t > 5.0 and s.pos.distance_to(q.pos) < 60.0:
-					s.tag = ""
+					s.tag = "fed"
 					s.going = false
 					Visitors.caught(w, q, s)
 					s.wait = STAYS             # it does not look up again before the player is gone
@@ -168,6 +170,18 @@ static func _fan(w: World) -> void:
 					s.enter("idle")
 				Visitors._unseen(w, q)
 				_fell(w, q)
+
+
+static func _leave(w: World) -> void:
+	## With the lights out it goes where all the others go. Left sitting there, it would get up in the way of the cart.
+	var s := Cuts.infected(w, "fed")
+	if s == null:
+		return
+	s.tag = ""
+	if s.mode == "feed":
+		s.enter("enter")
+		s.wait = 0.0
+		s.drop_path()
 
 
 static func _hunter(w: World, q: Passer) -> void:
