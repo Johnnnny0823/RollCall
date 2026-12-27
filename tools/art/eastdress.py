@@ -98,7 +98,7 @@ def dress(D) -> None:
 
 
 def names(D) -> None:
-    for text, x, y in (("游泳館", 484.6, 45), ("新教學樓", 372.5, 78), ("生命科學館", 429.4, 78), ("健康中心", 471.6, 78), ("共同大樓", 340.4, 100), ("文學院", 339.6, 117)):
+    for text, x, y in (("游泳館", 484.6, 45), ("新教學樓", 372.5, 78), ("生命科學館", 429.4, 78), ("健康中心", 474.4, 78), ("共同大樓", 340.4, 100), ("文學院", 339.6, 117)):
         D.words(text, x, y, True, 24 if len(text) < 5 and text not in ("共同大樓",) else 12)
     for text, x, y in (("麵", 374.0, 100), ("飲料", 381.0, 100), ("自助餐", 389.4, 100), ("鴨寮", 353.4, 14), ("溫室 1", 424.4, 98), ("溫室 2", 449.4, 98),
                        ("101", 387.4, 71), ("201", 357.4, 143), ("202", 379.4, 143), ("放映室", 340.0, 143), ("301", 344.4, 167), ("自學中心", 357.0, 167), ("廣播社", 380.0, 167),
@@ -324,7 +324,7 @@ def streets(D) -> None:
         put(n, x, 123.3, True)
     for x in (336, 352, 372, 412, 440, 462, 482, 502):
         lantern(D, x, 57.0)
-    put("roll_bell", E.BELL[0], E.BELL[1], True, id="roll_bell")
+    put("roll_bell", E.BELL[0], E.BELL[1], own="roll_bell", id="roll_bell")
     lantern(D, 395.0, 91.6), lantern(D, 406.0, 91.6)
     for n in E.CORN:                                # rows of corn: nobody bumps into them, a crouching person cannot be seen in them
         x, y, w, h = E.FIELDS[n]

@@ -110,8 +110,13 @@ static func east_pool(b: Bot) -> void:
 	var th: Thing = w.things.get("pole_1")
 	b.check(th != null and await b.travel(w.campus.open_near(th.pos), 12.0, 200.0), "round the pool to the pole", "hp %d" % w.player.hp)
 	b.check(await b.tap("pole_1") and await b.until(func() -> bool: return Items.worn(w, "weapon") == th or "pole_1" in w.player.bag, 3.0), "taken")
-	if Items.worn(w, "weapon") != th:
-		b.check(await b.choose("wear:pole_1"), "in the hand")
+	if Items.worn(w, "weapon") != th and await C._open_bag(b):
+		for s: Dictionary in b.main.hud.panel.spots.duplicate():
+			if s.get("thing", "") == "pole_1":
+				await b.click(s.id)
+				break
+		await C._shut_bag(b)
+		await C.ticks(b, 4)
 	b.check(Items.worn(w, "weapon") == th, "it is the weapon now", str(w.player.gear))
 	b.check(await b.travel(w.campus.open_near((w.doors.pool_s as Door)._mid + Vector2(0, 30)), 16.0, 200.0), "and out again", "hp %d" % w.player.hp)
 

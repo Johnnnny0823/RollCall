@@ -12,7 +12,8 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-OUT = r"D:\AI-Workspace\test-output\RollCall\cases"
+BOX = os.environ.get("RC_BOX", "main")          # another checkout takes boxes and results of its own
+OUT = r"D:\AI-Workspace\test-output\RollCall\cases" + ("" if BOX == "main" else "_" + BOX)
 START = {
     "save_push": "day", "save_cart": "crisis", "save_song": "crisis", "save_dawn": "dawn", "replay_keeps": "dawn", "down_retry": "crisis",
     "pause_focus": "day", "rebind": "day", "hold_toggle": "day", "cart_jam": "crisis", "table_wall": "day", "hands": "day",
@@ -40,12 +41,14 @@ def main() -> int:
     args = [a for a in sys.argv[1:] if a != "--fresh"]
     played = os.path.join(OUT, "_played")
     os.makedirs(OUT, exist_ok=True)
-    boxes = ("main", "main2", "main3", "main4")
+    boxes = (BOX, BOX + "2", BOX + "3", BOX + "4")
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda b: subprocess.run([sys.executable, "tools/dev/sbx.py", b], capture_output=True), boxes))
     if "--fresh" in sys.argv or not os.path.exists(os.path.join(played, "steps", "dawn_3.json")):
         shutil.rmtree(played, ignore_errors=True)
-        text = run("main", "a_all_home", "day", played, limit=900)      # two nights in one go
+        text = run(BOX, "a_all_home", "day", played, limit=900)      # two nights in one go
+        with open(os.path.join(OUT, "_played.txt"), "w", encoding="utf-8") as f:
+            f.write(text)
         print([t for t in text.splitlines() if "with keys" in t] or text[-800:], flush=True)
     names = args or list(START)
     todo = list(names)

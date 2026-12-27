@@ -17,6 +17,8 @@ func _init() -> void:
 func all() -> Dictionary:
 	return {"eve_room": eve_room, "eve_next": eve_next, "eve_lounge": eve_lounge, "eve_bath": eve_bath, "eve_games": eve_games, "eve_net": eve_net, "eve_corridor": eve_corridor, "eve_court": eve_court, "eve_fever": eve_fever, "eve_awake": eve_awake, "eve_dawn": eve_dawn, "eve_lobby": eve_lobby, "eve_window": eve_window, "eve_copy": eve_copy,
 		"sport_relay": sport.bind("relay", 21.0, Sports.lap(0.04)), "sport_hand": sport.bind("relay", 23.6, Sports.lap(0.5)), "sport_tug": sport.bind("tug", 20.0, Sports.TUG * 16.0 + Vector2(0, 60)), "sport_dash": sport.bind("dash", 17.6, Vector2(176, 36) * 16.0), "sport_wait": sport.bind("relay", 13.0, Sports.CAP * 16.0 + Vector2(0, 30), true), "sport_seven": sport_seven, "club_magic": club.bind(Vector2(51.5, 85.5)), "club_go": club.bind(Vector2(52.4, 94.0)), "club_dance": club.bind(Vector2(27.0, 31.5)), "club_map": club_map, "club_flash": club_flash, "club_net": club.bind(Vector2(78.4, 85.4)), "club_left": club_left, "net_room": net_room.bind(""), "net_run": net_room.bind("run"), "net_done": net_room.bind("done"),
+		"new_lake": new_day.bind(Vector2(382, 30)), "new_queue": new_day.bind(Vector2(471, 73.5)), "new_snack": new_day.bind(Vector2(379, 103.5)), "new_avenue": new_day.bind(Vector2(400.5, 78)), "new_pool": new_day.bind(Vector2(478, 32)),
+		"new_wade": new_two.bind("wade"), "new_bell": new_two.bind("bell"), "new_pole": new_two.bind("pole"), "new_cold": new_two.bind("cold"), "new_ward": new_two.bind("ward"), "new_pharm": new_two.bind("pharm"), "new_farm": new_two.bind("farm"), "new_prof": new_two.bind("prof"), "new_hall": new_two.bind("hall"),
 		"pal_home": pal_home, "pal_door": pal_home.bind(true), "pal_huang": pal_hiding.bind("huang"), "pal_qian": pal_hiding.bind("qian"), "pal_jiahao": pal_hiding.bind("jiahao"), "pal_su": pal_hiding.bind("su"), "pal_wei": pal_hiding.bind("wei"), "pal_zhan": pal_hiding.bind("zhan"), "pal_follow": pal_follow, "fan_run": fan.bind(1.9), "fan_book": fan.bind(6.0),
 		"day_stage": day_stage, "night_stage": night_stage, "dawn_base": dawn_base, "corridor": corridor, "clinic": clinic, "cart": cart, "barricade": barricade,
 		"home": home, "yard": yard, "stalls": stalls, "push": push, "shove": shove, "tell": tell, "hurt": hurt, "throw": throw_can, "flicker": flicker,
@@ -1546,3 +1548,52 @@ func net_room(how: String) -> void:
 		w.clock = 1000.0
 	place(w.player, w.campus.open_near(InfoClub.him(w).pos + Vector2(26, 14)), Vector2.LEFT)
 	play(1.5)
+
+
+func new_day(at: Vector2) -> void:
+	## The new campus on the afternoon of the festival.
+	bind(World.fresh(5))
+	place(w.player, w.campus.open_near(at * 16.0), Vector2.DOWN)
+	play(6.0)
+
+
+func new_two(what: String) -> void:
+	## And on the second day.
+	bind(Scenes.dawn(4, ["cen", "you", "man"], "a"))
+	w.day = 1
+	Days.morning(w)
+	w.phase = "dawn"
+	w.flags.rolled = true
+	w.flags.ate = true
+	w.clock = 640.0
+	var at: Vector2 = {"wade": Vector2(384, 40) * 16.0, "bell": w.anchor("roll_bell") + Vector2(-90, 70), "pole": w.anchor("pool_pole") + Vector2(0, 22), "cold": w.anchor("cold_log") + Vector2(0, 14),
+		"ward": Vector2(490, 67) * 16.0, "pharm": w.anchor("pharm_in"), "farm": w.anchor("yam_a"), "prof": w.anchor("prof_phone") + Vector2(0, 14), "hall": Vector2(346, 70) * 16.0}[what]
+	match what:
+		"wade":
+			for y: int in range(20, 46):
+				for x: int in range(350, 415):
+					if w.campus.ground(Vector2(x + 0.5, y + 0.5) * 16.0) == "z" and w.campus.ground(Vector2(x + 3.5, y + 0.5) * 16.0) == "z":
+						at = Vector2(x + 1.5, y + 0.5) * 16.0
+		"pole":
+			Items.wear(w, w.things.pole_1)
+			w.sick.clear()
+		"cold":
+			(w.doors.s_cold as Door).latched = false
+			(w.doors.s_cold as Door).open = true
+			w.sick.clear()
+		"ward":
+			(w.doors.drape2 as Door).open = true
+			w._dirty = true
+			w.sick = w.sick.filter(func(s: Sick) -> bool: return s.pos.distance_to(w.anchor("h_queue")) < 90.0)
+		"pharm", "farm", "prof", "hall":
+			w.sick.clear()
+	place(w.player, w.campus.open_near(at), Vector2.RIGHT if what in ["wade", "bell"] else Vector2.UP)
+	if what == "bell":
+		w.sick = w.sick.filter(func(s: Sick) -> bool: return East.here(w, s.pos))
+		for i in w.sick.size():
+			w.sick[i].pos = w.campus.open_near(w.anchor("roll_bell") + Vector2.from_angle(i * 0.7) * (150.0 + 9.0 * i))
+		East.ring(w)
+		place(w.player, w.campus.open_near(at), Vector2.RIGHT)
+		play(5.2)
+		return
+	play(1.4)

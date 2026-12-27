@@ -62,6 +62,7 @@ LOOSE = {"projector_screen", "stock_board", "menu_board", "switch_panel", "score
 # --------------------------------------------------------------------------
 # What has to stay free
 # --------------------------------------------------------------------------
+LEFT: list[str] = []                         # what soft pieces were left out, for whoever wonders
 KEEP: list[tuple] = []                       # (x0, y0, x1, y1, why) in px
 
 
@@ -123,15 +124,18 @@ def refusal(x: float, y: float, bw: int, bh: int, own: str = "") -> str:
     return ""
 
 
-def put(name: str, x: float, y: float, soft: bool = False, **kw) -> bool:
-    """One piece of furniture. soft = leave it out without a word when the place is taken (rows of desks)."""
+def put(name: str, x: float, y: float, soft: bool = False, own: str = "", **kw) -> bool:
+    """One piece of furniture. soft = leave it out without a word when the place is taken (rows of desks);
+    own = the anchor that belongs to this very thing."""
     if name in LOOSE:
         C.prop(name, x, y, 0, 0, False, **kw)
         return True
     bw, bh, tall = FOOT[name]
-    why = refusal(x, y, bw, bh)
+    why = refusal(x, y, bw, bh, own)
     if why:
-        if not soft:
+        if soft:
+            LEFT.append(f"{name} ({x:.1f}, {y:.1f}): {why}")
+        else:
             CLASHES.append(f"{name} at ({x}, {y}): {why}")
         return False
     C.prop(name, x, y, bw, bh, bool(tall), **kw)

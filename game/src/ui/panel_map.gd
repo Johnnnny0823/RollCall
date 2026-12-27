@@ -42,9 +42,9 @@ func open() -> void:
 	_read()
 	_level = _my_level
 	var start := _my_place
-	if not _goal.is_empty():
+	_page = UiMapArt.page_of(_me.x)          # where one stands; an arrow at the edge says where the goal is
+	if not _goal.is_empty() and UiMapArt.page_of((_goal.r as Rect2).get_center().x) == _page:
 		start = UiFacts.place_of(w, (_goal.r as Rect2).get_center() * 16.0)
-	_page = UiMapArt.page_of(_me.x if _goal.is_empty() else (_goal.r as Rect2).get_center().x)
 	super()
 	focus("place:" + start)
 	_kept = focused()
@@ -503,6 +503,8 @@ func _ring(pen: UiPen, o: Vector2, k: int) -> void:
 	var half := Vector2(clampf(r.size.x * k * 0.5 + 5.0, 13.0, 90.0), clampf(r.size.y * k * 0.5 + 4.0, 10.0, 60.0))
 	var win := Rect2(Vector2(base + SHOW.position), Vector2(SHOW.size))
 	if not win.grow(-4.0).intersects(Rect2(mid - half, half * 2.0)):
+		var q := mid.clamp(win.position + Vector2(11, 30), win.end - Vector2(11, 30))
+		pen.dart(q.x, q.y, mid - win.get_center(), UiLook.RED, UiLook.PAPER, 8.0 + absf(sin(t * 3.4)) * 1.5)
 		return
 	var pts := PackedVector2Array()
 	var far := TAU * 1.7 * clampf(t * 2.6 - 0.2, 0.0, 1.0)

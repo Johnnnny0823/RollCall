@@ -95,7 +95,7 @@ func _gate() -> void:
 		_check(w.phase == "night" and seen.has("bell") and seen.has("blackout"), "seed %d: bell, then the lights go out" % n)
 		_run(w, 25.0)
 		_check(not w.crowd.any(func(q: Passer) -> bool: return q.id == "guard"), "seed %d: the guard has risen" % n)
-		var on := w.sick.filter(func(s: Sick) -> bool: return s.group != "street" and s.group != "far").size()
+		var on := w.sick.filter(func(s: Sick) -> bool: return s.group != "street" and s.group != "far" and not East.here(w, s.pos)).size()
 		_check(on <= 24, "seed %d: not more of them in the old quad than before" % n, "%d, %d far, %d in the street" % [on, w.sick.filter(func(s: Sick) -> bool: return s.group == "far").size(), w.sick.filter(func(s: Sick) -> bool: return s.group == "street").size()])
 	# somebody who is far away hears it and is told
 	seen.clear()
