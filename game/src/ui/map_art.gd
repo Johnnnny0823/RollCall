@@ -10,6 +10,7 @@ extends RefCounted
 const FAR := 2                ## design pixels per tile on the whole plan
 const NEAR := 4               ## and when looking closely
 const LEVELS := 3
+const PAGE := 212            ## tiles on one page
 
 const FLOOR := {
 	"g": "cbdcab", "a": "ddd6c6", "i": "eadfc6", "b": "eadfc6", "y": "e6dcc0", "c": "e9e2d0", "s": "d2ccc4", "r": "e8ad92", "q": "a5cbd9",
@@ -57,6 +58,16 @@ static func drop() -> void:
 static func size(campus: Campus) -> Vector2i:
 	## The ground in tiles; everything below it on the sheet of tiles is an upper storey.
 	return Vector2i(campus.regions[0].w, campus.regions[0].h)
+
+
+static func page_of(x: float) -> int:
+	## The sheet is folded into three: the campus, the dormitories, what lies behind them.
+	return 0 if x <= 204.0 else (1 if x <= 325.0 else 2)
+
+
+static func page_from(campus: Campus, page: int) -> int:
+	## The first column of tiles on a page.
+	return [0, 116, size(campus).x - PAGE][page]
 
 
 static func _bake(campus: Campus) -> void:

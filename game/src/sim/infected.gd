@@ -416,7 +416,7 @@ static func _calm(w: World, s: Sick) -> void:
 static func _wants_roof(w: World, s: Sick) -> bool:
 	## Heavy rain sends them under cover. Nothing is spawned: the corridor fills up again
 	## with the same ones the song pulled out of it.
-	if w.phase != "night" or s.group in ["far", "wave"] or w.rain < Tune.SHELTER_RAIN + 0.045 * (s.n % 9) or s.group == "street" or w.campus.indoor(s.pos):
+	if w.phase != "night" or s.group in ["far", "wave", "east"] or w.rain < Tune.SHELTER_RAIN + 0.045 * (s.n % 9) or s.group == "street" or w.campus.indoor(s.pos):
 		return false
 	for q: Array in SHELTERS:
 		if s.pos.distance_squared_to(Vector2(q[0], q[1]) * 16.0) < 900.0:

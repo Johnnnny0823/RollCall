@@ -385,6 +385,8 @@ static func goal_zone(w: World) -> String:
 					return (w.mates[id] as Mate).last_place
 		"go_base", "hold", "hold_later", "hold_done", "go_sleep", "wave", "roll", "eat", "plan", "free", "rest", "dusk", "door":
 			return "base"
+		"pharm", "sci", "bell":
+			return Finds.place(g)
 		"supplies", "gear", "lab", "net", "pals":
 			for row: Array in Story.plans(w):
 				if row[0] == "plan:" + g:

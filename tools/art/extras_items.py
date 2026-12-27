@@ -23,6 +23,8 @@ ALLOY = (STEEL[5], STEEL[4], STEEL[2])
 ASH = (WOOD[4], WOOD[3], WOOD[2])                      # the heavier wood of a bat
 TAPE = (STEEL[4], STEEL[3], STEEL[1])
 BLADE = (STEEL[5], STEEL[4], STEEL[3])
+REDS = (RED[4], RED[2], RED[1])                        # bands on the pole
+SOIL = WOOD[1]
 COLLAR = (SKY[4], SKY[3], SKY[2])                      # plastic socket of a mop
 
 KEY = {
@@ -118,6 +120,37 @@ def rings(at: float, half: float, count: int) -> list:
 def thing_spear() -> Img:
     im = Img(32, 24)
     stick(im, 5, 16, 27, 5, [(0, 15, 1.1, 1.1, POLE), (15.5, 23, 2.4, 0.5, BLADE)] + rings(12, 1.8, 2))
+    return trimmed(inked(im))
+
+
+def thing_pole() -> Img:
+    """The life guards' pole: aluminium, a yellow hook that is round and soft."""
+    im = Img(44, 24)
+    stick(im, 3, 17, 34, 7, [(0, 33, 1.0, 1.0, ALLOY)] + [(u, u + 2.4, 1.2, 1.2, REDS) for u in (5, 12, 19)])
+    for x, y in ((34, 6), (35, 5), (36, 4), (37, 4), (38, 4), (39, 5), (40, 6), (40, 7), (39, 8), (38, 9)):
+        im.rect(x, y, 2, 2, AWN[3] if y < 7 else AWN[2])
+    return trimmed(inked(im))
+
+
+def thing_yam() -> Img:
+    im = Img(20, 16)
+    for x, y, a, b in ((7.2, 9.0, 5.2, 3.2), (12.4, 7.0, 4.6, 2.8)):
+        im.disc(x + 0.5, y + 0.5, a, b, RED[0])
+        im.disc(x, y, a - 0.4, b - 0.3, RED[1])
+        im.disc(x - 0.8, y - 0.9, a - 2.0, b - 1.6, SKIN[2])
+    im.put(2, 9, SOIL), im.put(16, 6, SOIL), im.put(9, 10, SOIL), im.put(13, 8, SOIL)
+    return trimmed(inked(im))
+
+
+def thing_alcohol() -> Img:
+    im = Img(14, 18)
+    im.rect(3, 6, 8, 10, SKY[4])
+    im.vl(3, 6, 10, SKY[5]), im.vl(10, 6, 10, SKY[2]), im.vl(9, 7, 9, SKY[3])
+    im.rect(4, 4, 6, 2, SKY[3])
+    im.rect(5, 1, 4, 3, DENIM[3])
+    im.vl(5, 1, 3, DENIM[4])
+    im.rect(4, 9, 6, 4, PLASTER[4])
+    im.rect(6, 9, 2, 4, RED[2]), im.rect(5, 10, 4, 2, RED[2])
     return trimmed(inked(im))
 
 
@@ -369,6 +402,41 @@ def item_spike() -> Img:
 def item_spear() -> Img:
     im = icon()
     stick(im, 3.2, 20.8, 22, 2, [(0, 15, 1.5, 1.5, POLE), (15, 26, 3.0, 0.4, BLADE)] + rings(10, 2.3, 3))
+    return inked(im)
+
+
+def item_pole() -> Img:
+    im = icon()
+    stick(im, 2.4, 21.6, 16, 7.4, [(0, 21, 1.4, 1.4, ALLOY)] + [(u, u + 2.6, 1.7, 1.7, REDS) for u in (3, 9)])
+    for x, y in ((14, 6), (14, 5), (14, 4), (15, 3), (16, 2), (17, 2), (18, 2), (19, 3), (20, 4), (20, 5), (20, 6), (19, 7), (18, 8)):
+        im.rect(x, y, 2, 2, AWN[4] if y < 4 else AWN[3] if y < 6 else AWN[2])
+    return inked(im)
+
+
+def item_yam() -> Img:
+    """Two of them, still with earth on."""
+    im = icon()
+    for x, y, a, b in ((14.4, 8.4, 6.8, 4.4), (9.4, 15.2, 6.8, 4.8)):
+        im.disc(x + 0.6, y + 0.7, a, b, RED[0])
+        im.disc(x, y, a - 0.5, b - 0.4, RED[1])
+        im.disc(x - 1.0, y - 1.2, a - 2.6, b - 2.2, SKIN[1])
+        im.disc(x - 2.0, y - 1.9, a - 4.6, 0.9, SKIN[2])
+    for x, y in ((3, 16), (3, 14), (20, 7), (20, 8), (12, 17), (6, 18), (17, 10), (13, 6), (5, 13)):
+        im.put(x, y, SOIL)
+    return inked(im)
+
+
+def item_alcohol() -> Img:
+    im = icon()
+    im.rect(6, 9, 12, 13, SKY[4])
+    im.vl(6, 9, 13, SKY[5]), im.vl(7, 10, 11, SKY[5]), im.vl(17, 9, 13, SKY[2]), im.vl(16, 10, 12, SKY[3])
+    im.hl(6, 21, 12, SKY[2])
+    im.rect(7, 7, 10, 2, SKY[3])
+    im.rect(9, 2, 6, 5, DENIM[3])
+    im.vl(9, 2, 5, DENIM[4]), im.vl(14, 2, 5, DENIM[1]), im.hl(9, 2, 6, DENIM[4])
+    im.rect(8, 11, 8, 8, PLASTER[4])
+    im.vl(15, 11, 8, PLASTER[2])
+    im.rect(11, 12, 2, 6, RED[2]), im.rect(9, 14, 6, 2, RED[2])
     return inked(im)
 
 
@@ -758,6 +826,13 @@ HELD: dict[str, list[str]] = {
         "m.........mmSmmmSmmSmmmm.",
         "............T...T..T.....",
     ],
+    "held_pole": [
+        "......................................YYY..",
+        ".....................................Yy..yY",
+        "TTPPTTTTTTPPTTTTTTTPPTTTTTTTTPPTTTTTTY....y",
+        "SSrrSSSSSSrrSSSSSSSrrSSSSSSSSrrSSSSSS.....y",
+        "..........................................y",
+    ],
     "held_spear": [
         "....................SsSs............",
         "nnnnlnnnnnnnlnnnnnnnTsTsTTTTTTTTTT..",
@@ -861,13 +936,13 @@ SEARCH = [
 def pieces() -> dict[str, tuple[Img, int | None, int, bool]]:
     """name -> (sprite, pivot x or None for the middle, pivot y, fills its record)"""
     out = {}
-    for f in (thing_mop, thing_bat, thing_spike, thing_spear, thing_wood, thing_tape):
+    for f in (thing_mop, thing_bat, thing_spike, thing_spear, thing_wood, thing_tape, thing_pole, thing_yam, thing_alcohol):
         im = f()
         out[f.__name__] = (im, None, im.h - 2, False)
     for name, rows in THINGS.items():
         im = art(rows, KEY)
         out[name] = (im, None, im.h - 2, False)
-    for f in (item_mop, item_bat, item_spike, item_spear, item_tape, item_wood, item_mend, item_board, item_bread):
+    for f in (item_mop, item_bat, item_spike, item_spear, item_tape, item_wood, item_mend, item_board, item_bread, item_pole, item_yam, item_alcohol):
         out[f.__name__] = (f(), None, 24, False)
     for name, rows in ITEMS.items():
         out[name] = (centred(rows), None, 24, False)

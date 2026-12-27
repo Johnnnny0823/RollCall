@@ -14,11 +14,13 @@ var _c: Campus
 var _g: AStarGrid2D
 var _todo := PackedInt32Array()
 var _at := 0
+var _doors: Array[Vector2] = []
+var _late: Array[Vector2i] = []        ## goals that count from some steps on: [cell, steps]
 var _shut := Rect2()
 var _open := {}          ## cells of the two gates that somebody opens the moment people begin to run
 
 
-func _init(w: World, goals: Array) -> void:
+func _init(w: World, goals: Array, head: Array) -> void:
 	_c = w.campus
 	_g = w.nav.walk
 	dist.resize(_c.w * _c.h)
@@ -29,9 +31,13 @@ func _init(w: World, goals: Array) -> void:
 	for id: String in ["main_gate", "gate_s"]:
 		for p: Vector2i in w.doors[id]._cells:
 			_open[p.y * _c.w + p.x] = true
-	for q: Vector2 in goals:
-		var m := w.nav.near_open(_g, q)
+	for k in goals.size():
+		var m := w.nav.near_open(_g, goals[k])
 		var i := m.y * _c.w + m.x
+		_doors.append(Vector2(m) * 16.0 + Vector2(8, 8))
+		if head[k] > 0:
+			_late.append(Vector2i(i, head[k]))
+			continue
 		dist[i] = 0
 		_todo.append(i)
 
@@ -42,6 +48,10 @@ func fill(many: int) -> void:
 	while many > 0 and _at < _todo.size():
 		many -= 1
 		var i := _todo[_at]
+		if not _late.is_empty() and dist[i] >= _late[0].y:
+			i = _late[0].x
+			dist[i] = mini(dist[i], _late.pop_front().y)
+			_at -= 1
 		_at += 1
 		var far := dist[i] + 1
 		for k: int in [i + 1, i - 1, i + gw, i - gw]:
@@ -52,6 +62,10 @@ func fill(many: int) -> void:
 	if _at >= _todo.size():
 		done = true
 		_todo = PackedInt32Array()
+
+
+func there(at: Vector2) -> bool:
+	return _doors.any(func(q: Vector2) -> bool: return q.distance_squared_to(at) < 40.0 * 40.0)
 
 
 func left(at: Vector2) -> int:

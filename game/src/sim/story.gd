@@ -837,5 +837,5 @@ static func goal(w: World) -> String:
 			var plan: String = w.flags.get("plan", "")
 			if plan == "":
 				return "plan" if not w.is_set("planned") else "free"
-			return plan if plan in ["supplies", "gear", "lab", "net", "pals", "door", "rest"] else "find_" + plan
+			return plan if plan in ["supplies", "gear", "lab", "net", "pals", "door", "rest", "pharm", "sci", "bell"] else "find_" + plan
 	return ""

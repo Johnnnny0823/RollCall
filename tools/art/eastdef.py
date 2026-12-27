@@ -325,7 +325,7 @@ def fixtures(C) -> None:
     c("ducks", "crates", 354.4, 10.2, 30, 16, ["cloth", "tape", "cloth", "wood"], False)
     c("glass", "tool_rack", 422.4, 91, 32, 8, ["scrap", "tape", "wood", "scrap"])
     for k, x, y in (("roll_bell", BELL[0], BELL[1] + 0.4), ("exam_desk", 480.6, 66.0), ("cold_log", 440.6, 134.7), ("duty_torn", 450.0, 134.7), ("pharm_in", 503.6, 68.2),
-                    ("pharm_out", 503.0, 74.2), ("pool_pole", 475.0, 6.8), ("h_queue", 473.0, 66.4), ("yam_a", 459.4, 114.6), ("yam_b", 496.6, 115.4), ("yam_c", 462.4, 117.6)):
+                    ("pharm_out", 503.0, 73.5), ("pool_pole", 475.0, 6.8), ("h_queue", 473.0, 66.4), ("yam_a", 459.4, 114.6), ("yam_b", 496.6, 115.4), ("yam_c", 462.4, 117.6), ("prof_phone", 374.6, 110.8)):
         C.anchor(k, x, y)
 
 

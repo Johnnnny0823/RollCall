@@ -341,6 +341,8 @@ static func plans(w: World) -> Array:
 	if w.noted("pals_where") and out.size() < 7:
 		var both := Pals.at_home(w, "huang") and Pals.at_home(w, "qian")
 		out.append(["plan:pals", p.pals, p.pals_done if both else p.pals_note, not both, "t301" if Pals.at_home(w, "huang") else "fitness"])
+	if w.day >= 2 and out.size() < 8:
+		out.append(Finds.line(w))
 	out.append(["plan:door", p.door, p.door_done if _boarded(w) else p.door_note, not _boarded(w), "base"])
 	if w.day >= LAST and not w.is_set("goal_done"):
 		out.append(["plan:end", p.end, p.end_note, true, "base"])
@@ -376,6 +378,10 @@ static func check(w: World) -> void:
 		return
 	if plan in w.mates and w.home(plan):
 		done(w, "find_" + plan)
+		return
+	if plan in Finds.LINES:
+		if Finds.finished(w, plan):
+			done(w, plan)
 		return
 	for row: Array in plans(w):
 		if row[0] == "plan:" + plan:

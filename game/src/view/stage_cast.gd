@@ -18,7 +18,7 @@ const FIST := {
 	"any": [[[-7, -9]], [[1, -10]]],
 }
 ## How a weapon is carried: its angle from the front, where up is -PI / 2, and from the side.
-const SLOPE := {"mop": [-1.96, -0.60], "bat": [-2.05, -0.72], "spike": [-2.05, -0.72], "spear": [-1.86, -0.34], "ext": [0.0, 0.0]}
+const SLOPE := {"mop": [-1.96, -0.60], "bat": [-2.05, -0.72], "spike": [-2.05, -0.72], "spear": [-1.86, -0.34], "pole": [-1.80, -0.30], "ext": [0.0, 0.0]}
 
 
 ## What to show when a sheet has no such movement: the next best one, and so on.
@@ -563,7 +563,7 @@ func _wield(w: World, a: Actor, alpha: float) -> void:
 		var arms := 0.0                 # how far they are stretched
 		var back: float = m.land * 0.62
 		var past: float = m.land + 0.05
-		if th.kind == "spear":
+		if th.kind in ["spear", "pole"]:
 			arms = lerpf(0.6, -0.4, clampf(e / back, 0.0, 1.0)) if e < back else lerpf(-0.4, 1.6, clampf((e - back) / (m.land - back), 0.0, 1.0))
 		elif e < back:
 			var k := sin(clampf(e / back, 0.0, 1.0) * PI * 0.5)
@@ -573,7 +573,7 @@ func _wield(w: World, a: Actor, alpha: float) -> void:
 			var k := clampf((e - back) / (past - back), 0.0, 1.0)
 			turn = lerpf(2.15, -1.2, k)
 			arms = lerpf(0.2, 1.0, minf(1.0, k * 1.6))
-		var out := Vector2(0, -12 if side else (-13 if a.dir == 1 else -10)) + d * Vector2(9, 8 if th.kind == "spear" else 4) * arms
+		var out := Vector2(0, -12 if side else (-13 if a.dir == 1 else -10)) + d * Vector2(9, 8 if th.kind in ["spear", "pole"] else 4) * arms
 		var home := maxf(1.0 - e / 0.06, smoothstep(m.time - 0.14, m.time, e))      # out of the way it is carried, and back
 		angle = lerp_angle(d.angle() + turn * turned(d), angle, home)
 		grip = out.lerp(grip, home)

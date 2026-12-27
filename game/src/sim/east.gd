@@ -20,6 +20,7 @@ static func here(w: World, p: Vector2) -> bool:
 
 static func step(w: World) -> void:
 	_bell(w)
+	Finds.step(w)
 
 
 # --------------------------------------------------------------------------
@@ -71,6 +72,7 @@ static func reach(w: World, out: Array[Dictionary]) -> void:
 				f.merge({"text": "drape_" + String(f.text), "hold": "", "text2": ""}, true)
 			elif roller(d):
 				f.text = "roller_" + String(f.text)
+	Finds.reach(w, out)
 	if not w.flags.has("bell_t"):
 		Reach._spot(w, out, "roll_bell", "roll_bell", "bell", "bell_tied" if rung(w) else "bell", "", 0.0, 26.0)
 

@@ -50,9 +50,8 @@ static func draw(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, 
 
 
 static func _all(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, ring: Dictionary) -> void:
-	var tiles := Vector2(UiMapArt.size(w.campus))
-	var left := tiles.x - 212.0 if (ring.r as Rect2).get_center().x > 204.0 else 0.0       # one page of the plan, as in the big one
-	tiles.x = 212.0
+	var left := float(UiMapArt.page_from(w.campus, UiMapArt.page_of((ring.r as Rect2).get_center().x)))       # one page of the plan, as in the big one
+	var tiles := Vector2(UiMapArt.PAGE, UiMapArt.size(w.campus).y)
 	var k := minf(SIZE.x / tiles.x, SIZE.y / tiles.y)
 	var o := Vector2(x - left * k, y) + ((Vector2(SIZE) - tiles * k) * 0.5).floor()
 	var home := Rect2i()          # the box the ringed place is in

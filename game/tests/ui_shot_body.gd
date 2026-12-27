@@ -421,7 +421,11 @@ func shot_east() -> void:
 	use(Scenes.dawn(3, ["you", "man"], "a"), Vector2(250, 180))
 	w.flags.rolled = true
 	await _panel("map", "")
-	hud.panel._east = true
+	hud.panel._page = 2
+	hud.panel._refit()
+	await still(0.3)
+	await snap("map_new")
+	hud.panel._page = 1
 	for k: int in [1, 0, 3]:
 		hud.panel.turn(k)
 		hud.panel._refit()

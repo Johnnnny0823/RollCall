@@ -790,7 +790,7 @@ func _sweep(at: Vector2, dir: Vector2, size: float) -> void:
 
 func _cut(at: Vector2, dir: Vector2, kind: String, size: float) -> void:
 	## What the eye keeps of a blow that has just gone through.
-	var thrust := kind == "spear"
+	var thrust := kind in ["spear", "pole"]
 	for i in 2 if thrust else 3:
 		var b := _take(true, "spark3", at + (dir * (22.0 + i * 8.0) if thrust else Vector2.ZERO))
 		var s := b.node

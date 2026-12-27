@@ -105,6 +105,7 @@ static func step(w: World) -> void:
 	if t > DARK:
 		w.flags.erase("bell")
 		Story._blackout(w)
+		EastLife.overnight(w)
 
 
 static func _let_in(w: World) -> void:
@@ -169,14 +170,17 @@ static func rise(w: World, q: Passer, late := false) -> bool:
 	if q.kind == "child":
 		return false
 	var last: Sick = null
+	var side := East.here(w, q.pos)          # the new campus and the old one do not lend each other anybody
 	for k in w.sick:
+		if side != East.here(w, k.pos):
+			continue
 		if k.delay > 0.0 and k.group != "street" and k.role == "" and (last == null or k.delay > last.delay):
 			last = k
 	if w.phase == "night" and last == null and q.role == "":
 		var far := 640.0 if late else 420.0
 		for k in w.sick:
 			var d := k.pos.distance_to(w.player.pos)
-			if k.group != "wave" and k.tgt == "" and k.tag == "" and k.role == "" and k.kind == "" and d > far and not w.shows(k):
+			if side == East.here(w, k.pos) and k.group != "wave" and k.tgt == "" and k.tag == "" and k.role == "" and k.kind == "" and d > far and not w.shows(k):
 				far = d
 				last = k
 		if last == null:

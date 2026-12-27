@@ -77,6 +77,7 @@ func _load() -> void:
 	lanes = (data.crowd_paths as Array).duplicate()
 	lanes.append_array(data.get("far_paths", []))
 	lanes.append_array(data.get("fair_paths", []))
+	lanes.append_array(data.get("east_paths", []))
 	zones = data.zones
 	doors = data.doors
 	_name_cells()

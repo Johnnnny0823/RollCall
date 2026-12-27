@@ -22,6 +22,8 @@ START = {
     "talk_box": "day", "pages": "day", "scene_gate": "day", "scene_safe": "day", "lockers": "dawn", "stash_box": "dawn", "stairs": "dawn",
     "sports_day": "day", "club_row": "day", "info_club": "dawn", "info_call": "dusk", "fan_book": "day", "bring_back": "dawn",
     "evening": "eve", "doze": "dawn", "night_two": "dusk", "down_later": "dusk", "third_morning": "third",
+    # the new campus, game/tests/play_east.gd
+    "east_lake": "dawn", "east_bell": "dawn", "east_pool": "dawn", "east_pharm": "dawn", "east_sci": "dawn",
 }
 # start -> the saves the played run had made by then (steps/SLOT_DAY.json), the first is loaded
 FROM = {"crisis": ["crisis_1"], "dawn": ["dawn_2", "crisis_1"], "dusk": ["crisis_2", "dawn_2"], "third": ["dawn_3", "crisis_2"]}

@@ -5,13 +5,14 @@ var w: World
 var o := Orders.new()
 var bad := 0
 var talks: Array[String] = []
+var said: Array[String] = []
 var cues := {}
 var loud := 0.0
 
 
 func _init() -> void:
 	var only := OS.get_cmdline_user_args()
-	for part: String in ["water", "bell", "floors", "doors", "saves"]:
+	for part: String in ["water", "bell", "floors", "doors", "saves", "finds", "crowd"]:
 		if only.is_empty() or part in only:
 			print("-- ", part)
 			call("_" + part)
@@ -251,6 +252,8 @@ func ok(yes: bool, text: String) -> void:
 func run(sec: float) -> void:
 	for _i in int(sec * 60.0):
 		w.tick(o)
+		o.use_hit = false            # as the program does it: a key counts for one tick
+		o.choose = ""
 		_hear()
 
 
@@ -259,6 +262,144 @@ func _hear() -> void:
 		cues[e.e] = int(cues.get(e.e, 0)) + 1
 		if e.e == "say":
 			talks.append(e.key)
+			said.append(e.key)
+		elif e.e == "dialog":
+			talks.append(e.id)
 		elif e.e == "noise" and e.src == "player":
 			loud = maxf(loud, e.loud)
 	w.events.clear()
+
+
+func _finds() -> void:
+	## What there is to fetch, and the two papers.
+	w = Scenes.dawn(3, ["cen", "you", "man"], "a")
+	w.day = 1
+	Days.morning(w)
+	w.phase = "dawn"
+	w.flags.rolled = true
+	w.flags.ate = true
+	w.flags.settled = true
+	var east := w.sick.filter(func(s: Sick) -> bool: return East.here(w, s.pos))
+	ok(east.size() >= 12 and east.size() <= 16, "%d of them in the new campus on the second day" % east.size())
+	ok(east.filter(func(s: Sick) -> bool: return s.pos.distance_to(w.anchor("h_queue")) < 90.0).size() >= 4, "four of them still in the queue for the doctor")
+	ok(east.all(func(s: Sick) -> bool: return w.fits(s.pos, s.r)), "all of them where one can stand")
+	w.sick.clear()
+	var th: Thing = w.things.get("pole_1")
+	ok(th != null and w.campus.in_zone(th.pos, "pool_hall"), "the pole is by the pool")
+	place(w.player, th.pos)
+	Act.take(w, th)
+	Items.wear(w, th)
+	ok(Items.worn(w, "weapon") == th, "and can be used")
+	for k: String in Finds.YAMS:
+		place(w.player, w.anchor(k))
+		run(0.1)
+		o.use_hit = true
+		o.use = true
+		run(3.0)
+		o.use = false
+	ok(Items.have(w, "yam") >= 2, "%d sweet potatoes in the bag" % Items.have(w, "yam"))
+	var id: String = w.player.bag.filter(func(k: String) -> bool: return (w.things[k] as Thing).kind == "yam")[0]
+	w.player.food = 10.0
+	o.choose = "use:" + id
+	run(2.0)
+	ok(w.player.food > 10.0 + Tune.BREAD * 0.7, "one eaten: %.0f" % w.player.food)
+	# the pharmacy
+	var row := Days.plans(w).filter(func(r: Array) -> bool: return r[0] == "plan:pharm")
+	ok(row.size() == 1 and row[0][3], "the board knows about it")
+	o.choose = "plan:pharm"
+	run(0.1)
+	ok(Story.goal(w) == "pharm" and UiFacts.goal_zone(w) == "h_1f", "it can be the plan: %s %s" % [Story.goal(w), UiFacts.goal_zone(w)])
+	place(w.player, w.anchor("exam_desk"))
+	run(0.1)
+	_tap()
+	ok(w.is_set("pharm_key"), "the key is in the desk")
+	place(w.player, w.anchor("pharm_out"))
+	run(0.1)
+	_tap()
+	run(1.2)
+	ok(not (w.doors.h_pharm as Door).latched and w.noted("pharm_open"), "and opens it")
+	run(1.0)
+	ok(w.flags.plan == "" and w.noted("plan_pharm_2"), "done")
+	ok(Days.plans(w).any(func(r: Array) -> bool: return r[0] == "plan:sci"), "then the science hall is on the board")
+	# the cold room
+	for k: String in w.player.bag.duplicate():
+		w.player.bag.erase(k)
+		w.things.erase(k)
+	for k: String in ["alcohol", "cloth", "cloth"]:
+		Items.give(w, k, 1)
+	ok(Items.why_not(w, "kit") == "", "alcohol and two cloths make a kit (%s)" % Items.why_not(w, "kit"))
+	var d: Door = w.doors.s_cold
+	place(w.player, d._mid + Vector2(0, 16))
+	run(0.1)
+	_tap()
+	ok(d.latched and "card_dead" in said, "no power, no door")
+	var b := Items.spawn(w, "battery", w.player.pos)
+	b.charge = 30.0
+	Act.take(w, b)
+	run(0.1)
+	_tap()
+	run(2.0)
+	ok(not d.latched and d.open and absf(b.charge - (30.0 - Finds.COLD)) < 0.1, "open for %.0f s of the battery" % (30.0 - b.charge))
+	var n: int = cues.get("cold_beep", 0)
+	run(10.0)
+	var more: int = cues.get("cold_beep", 0)
+	ok(more - n >= 3, "it beeps while it is open: %d in ten seconds" % (more - n))
+	d.open = false
+	w._dirty = true
+	run(0.6)
+	n = cues.get("cold_beep", 0)
+	run(6.0)
+	ok(int(cues.get("cold_beep", 0)) == n, "and not when it is shut")
+	place(w.player, w.anchor("cold_log"))
+	run(0.1)
+	_tap()
+	ok("cold_log" in talks and w.is_set("clue_cold"), "the book by the door")
+	place(w.player, (w.doors.s_office as Door)._mid + Vector2(0, 16))
+	run(0.1)
+	_tap()
+	run(1.0)
+	ok(not (w.doors.s_office as Door).latched, "and the key of the office next to it")
+	place(w.player, w.anchor("duty_torn"))
+	run(0.1)
+	_tap()
+	ok("duty_torn" in talks and w.is_set("clue_duty"), "the roster with a piece missing")
+	run(1.0)
+	ok("sci_truth" in talks and not "sci_bear" in talks, "together they say who")
+	place(w.player, w.anchor("prof_phone"))
+	run(0.1)
+	_tap()
+	ok("prof_phone" in talks and w.noted("prof_room"), "the room it was done from")
+	w.flags.net_file = true
+	run(1.0)
+	ok("sci_bear" in talks, "and with what Brown Bear read, when")
+	ok(Days.plans(w).any(func(r: Array) -> bool: return r[0] == "plan:bell"), "last on the board: the bell")
+
+
+func _tap() -> void:
+	o.use_hit = true
+	o.use = true
+	run(0.1)
+	o.use = false
+	run(0.1)
+
+
+func _crowd() -> void:
+	## The afternoon and the evening of the first day over there.
+	w = World.fresh(5)
+	var them := w.crowd.filter(func(q: Passer) -> bool: return q.id.begins_with("east_"))
+	ok(them.size() >= 45 and them.all(func(q: Passer) -> bool: return w.fits(q.pos, q.r)), "%d people, everybody somewhere one can stand" % them.size())
+	run(20.0)
+	ok(them.filter(func(q: Passer) -> bool: return q.walked > 60.0).size() >= 12, "%d of them walk" % them.filter(func(q: Passer) -> bool: return q.walked > 60.0).size())
+	Outbreak.panic(w)
+	run(10.0)
+	var early := them.filter(func(q: Passer) -> bool: return q.mode in ["gape", "flee"]).size()
+	run(12.0)
+	var late := them.filter(func(q: Passer) -> bool: return q.gone or q.mode in ["gape", "flee", "trip"]).size()
+	ok(early <= 3 and late > them.size() / 3, "after ten seconds %d are uneasy, after twenty-two %d" % [early, late])
+	run(80.0)
+	var left := them.filter(func(q: Passer) -> bool: return not q.gone).size()
+	ok(left < them.size() / 2, "%d are still there after 100 s" % left)
+	var east := w.sick.filter(func(s: Sick) -> bool: return s.delay <= 0.0 and East.here(w, s.pos)).size()
+	ok(w.phase == "night" and east >= 8, "%d infected over there on the first evening (%s)" % [east, w.phase])
+	var f := w.way_out()
+	ok(f.left(Vector2(318, 53) * 16.0) > 180 and f.left(Vector2(4, 89.5) * 16.0) < 200, "both ways out: %d steps from the dormitories, %d from the west gate" % [f.left(Vector2(318, 53) * 16.0), f.left(Vector2(4, 89.5) * 16.0)])

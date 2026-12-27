@@ -512,7 +512,7 @@ func _event(e: Dictionary, w: World) -> void:
 			var heavy: bool = e.get("kind", "") in ["bat", "spike"]
 			_later(maxf(0.0, land - 0.12), func() -> void: own("swing_heavy" if heavy else "swing"))
 		"swing_hit":
-			beside(w, CLUB.get(e.get("kind", ""), "club"), at, -6.0 if e.get("weak", false) else 0.0, 1.12 if e.get("kind", "") == "spear" else 1.0)
+			beside(w, CLUB.get(e.get("kind", ""), "club"), at, -6.0 if e.get("weak", false) else 0.0, 1.12 if e.get("kind", "") in ["spear", "pole"] else 1.0)
 		"sick_hit":
 			if e.get("left", 0.0) > 0.0:
 				_later(0.07, func() -> void: away(w, "stagger", at, 9.0, -2.0))

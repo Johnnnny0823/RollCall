@@ -193,7 +193,7 @@ func way_out(east := false) -> Flow:
 func _plan_way(east := false) -> void:
 	## Only begins it: `tick` fills in a little at a time, and `way_out` the rest if somebody runs before that.
 	var goals: Array = [anchor("gate_man")] if east else Visitors.OUT.map(func(q: Array) -> Vector2: return Vector2(q[0], q[1]) * 16.0)
-	_flows[1 if east else 0] = Flow.new(self, goals)
+	_flows[1 if east else 0] = Flow.new(self, goals, [0] if east else Visitors.HEAD)
 
 
 func _look_around() -> void:
@@ -761,7 +761,7 @@ static func from_dict(d: Dictionary) -> World:
 		else:
 			return null
 		w.doors[def.id] = door
-	if int(d.version) == 2:
+	if int(d.version) < VERSION:
 		Setup.extras(w)
 	if int(d.version) < 4:
 		Setup.grown(w)

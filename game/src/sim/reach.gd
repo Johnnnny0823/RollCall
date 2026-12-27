@@ -233,6 +233,10 @@ static func _doors(w: World, out: Array[Dictionary]) -> void:
 			_add(w, out, d.id, c, far, bias, "shut", "shut")
 			out.back().score = minf(out.back().score, far + bias)          # it can be behind one's back
 		elif d.latched:
+			var own := Finds.door(w, d)
+			if not own.is_empty():
+				_add(w, out, d.id, c, far, bias, own[0], own[1])
+				continue
 			match d._latch:
 				"clinic":
 					if w.campus.in_zone(p.pos, "clinic") or p.pos.y < d._mid.y:
