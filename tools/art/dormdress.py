@@ -713,15 +713,6 @@ def outside(D) -> None:
     for y in (66.0, 84.0):
         lantern(209.6, y), put("camphor", 210.9, y + 8, True)
     put("bench", 210.8, 79.4, True), put("bikes", 210.6, 71.0, True)
-    # the hedge along the edge, and where the roads are shut
-    y = 60.9
-    while y < 122:
-        put("hedge_block", 324.0, y, True)
-        y += 1.0
-    for y in range(51, 57):
-        put("bollard", 324.4, y - 0.1, True)
-    for y in range(123, 127):
-        put("bollard", 324.4, y - 0.1, True)
     for x, y in ((322.4, 70.0), (321.4, 79.6), (321.8, 100.4)):
         put("pine", x, y, True)
     put("bench", 321.6, 74.6, True), put("bins", 321.4, 92.4, True)

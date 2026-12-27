@@ -1124,6 +1124,11 @@ import dormdress  # noqa: E402
 
 dormdress.dress(sys.modules[__name__])
 
+# 0.7: the new campus
+import eastdress  # noqa: E402
+
+eastdress.dress(sys.modules[__name__])
+
 
 def fair_keys() -> dict:
     return {**fair_dress.keys(), "lives": dormdress.PLACES, "lives_cast": dormdress.CAST}
