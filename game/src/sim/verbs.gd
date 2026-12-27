@@ -117,6 +117,8 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 			Pals.meet(w, f.arg)
 		"notes":
 			Pals.book(w, id)
+		"bell":
+			East.pull(w)
 		"net":
 			InfoClub.meet(w)
 		"net_key":
@@ -225,6 +227,8 @@ static func finish(w: World, kind: String, on: String) -> void:
 			Baby.take(w)
 		"baby_soothe":
 			Baby.soothe(w)
+		"bell":
+			East.ring(w)
 		"unlatch":
 			var d: Door = w.doors[on]
 			d.latched = false

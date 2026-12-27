@@ -29,7 +29,8 @@ var looks: Array = []                ## windows to watch the open ground from: {
 var doors: Array = []
 var rects: Array[Rect2] = []
 var bucket: Array[PackedInt32Array] = []
-var sight_wall := PackedByteArray()  ## 1 blocks sight, 2 blocks sight only when crouched
+var sight_wall := PackedByteArray()  ## 1 blocks sight, 2 blocks sight only when crouched, 3 is corn: two rows of it do
+var shallow := PackedByteArray()     ## water one can wade through
 var open_person := PackedByteArray()
 var open_cart := PackedByteArray()
 
@@ -53,6 +54,7 @@ func _load() -> void:
 	cells.resize(w * h)
 	roof.resize(w * h)
 	sight_wall.resize(w * h)
+	shallow.resize(w * h)
 	open_person.resize(w * h)
 	open_cart.resize(w * h)
 	floor_ch = data.floor
@@ -65,6 +67,9 @@ func _load() -> void:
 			cells[y * w + x] = c
 			roof[y * w + x] = 1 if rr[x] == "1" else 0
 			sight_wall[y * w + x] = 1 if c == WALL or c == FACE or c == TALL or c == VOID else (2 if c == LOW else 0)
+			if c == FREE and floor_ch[y][x] == "Y":
+				sight_wall[y * w + x] = 3
+			shallow[y * w + x] = 1 if c == FREE and floor_ch[y][x] == "z" else 0
 	for k: String in data.anchors:
 		anchors[k] = Vector2(data.anchors[k][0], data.anchors[k][1])
 	if not anchors.has("seat_yang"):

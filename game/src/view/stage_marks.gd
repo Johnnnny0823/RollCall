@@ -39,7 +39,7 @@ func event(e: Dictionary, _w: World) -> void:
 	match e.e:
 		"bitten":
 			_own.append(["blood", e.pos])
-		"door_broken":
+		"door_broken" when e.get("kind", "") != "curtain":
 			_own.append(["papers" if e.get("kind", "") in ["metal", "gate", "shutter"] else "glass", (e.pos as Vector2) + Vector2(0, 14)])
 		_:
 			return

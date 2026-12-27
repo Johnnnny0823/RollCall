@@ -119,13 +119,13 @@ def swimming() -> None:
         r = R(rid, (6.4, 3.0, WHITE, 0.56, 130))
         r.lamp(6.4, 9.0, WHITE, 0.48)
         r.grid("shower_stall", (0.95, 2.9, 9.9, 11.9), (1.2,))
-        r.put("gym_bench", 4.4, 6.4), r.put("gym_bench", 7.6, 6.4), r.put("basin_row", 6.4 if rid == "pool_men" else 5.8, 11.6), r.put("bins", 2.6, 11.7), r.put("wet_sign", 8.4, 3.4)
+        r.put("gym_bench", 4.4, 6.4), r.put("gym_bench", 7.6, 6.4), r.put("basin_row", 6.4 if rid == "pool_men" else 5.8, 11.6), r.put("wet_sign", 8.4, 3.4)
     r = R("pool_lobby", (6, 3.4, WHITE, 0.60, 150))
     r.put("reception", 2.4, 5.6), r.put("vending", 11.2, 1.0), r.put("trophy_case", 1.4, 1.0), r.put("bench", 10.4, 6.4), r.put("plant_tall", 9.0, 11.6), r.put("shoe_rack", 2.4, 11.7), r.hang(("notice_board", 8.6))
     r = R("pool_guard", (4.4, 3.0, WARM, 0.56, 120))
-    r.put("office_desk", 4.2, 5.4), r.put("office_chair", 4.2, 4.4), r.put("whiteboard", 7.0, 1.2), r.put("bench", 5.4, 11.7)
+    r.put("office_desk", 4.2, 5.4), r.put("office_chair", 4.2, 4.4), r.put("bench", 5.4, 11.7)
     r = R("pool_pump", (4.4, 4.0, COOL, 0.42, 116))
-    r.put("boiler", 2.0, 1.4), r.put("water_tank", 6.6, 1.6), r.put("motor_rig", 3.4, 7.0), r.put("motor_rig", 6.8, 9.2), r.put("gas_bottle", 0.7, 11.6), r.put("gas_bottle", 1.5, 11.6)
+    r.put("boiler", 2.0, 1.4), r.put("water_tank", 4.7, 1.6), r.put("motor_rig", 3.4, 7.0), r.put("motor_rig", 6.8, 9.2), r.put("gas_bottle", 0.7, 11.6), r.put("gas_bottle", 1.5, 11.6)
 
 
 def lecture() -> None:
@@ -143,7 +143,7 @@ def lecture() -> None:
     r.wal("blackboard", 4.4, 112, "")
     r.put("teacher_desk", 3.4, 1.9), r.grid("school_desk", (2, 4.2, 6.4, 11.4, 13.6), (3.6, 5.2, 6.8))
     r = R("n_1f", (5, 1.4, WHITE, 0.46, 120))
-    r.lamp(13, 1.4, WHITE, 0.46, 120), r.put("bench", 3.6, 0.95), r.put("water_cooler", 1.0, 0.95)
+    r.lamp(13, 1.4, WHITE, 0.46, 120), r.put("water_cooler", 1.0, 0.95)
 
 
 def upstairs() -> None:
@@ -167,9 +167,9 @@ def upstairs() -> None:
     r.wal("blackboard", 6, 112, "")
     r.put("teacher_desk", 4.6, 1.9), r.grid("school_desk", (2, 4.2, 6.4, 8.6, 10.8, 16.4), (3.6, 5.2, 6.8))
     r = R("n302", (5, 4.0, WARM, 0.52, 120))
-    r.put("study_table", 2.6, 3.4), r.put("study_table", 7.4, 3.4), r.put("bookshelf", 1.2, 1.0), r.put("bookshelf", 8.8, 1.0), r.put("beanbag", 8.6, 7.4)
+    r.put("study_table", 2.6, 4.6), r.put("study_table", 7.4, 4.6), r.put("bookshelf", 8.8, 1.0), r.put("beanbag", 8.6, 7.4)
     r = R("n303", (8, 4.0, GOLD, 0.50, 130))
-    r.put("mixer_desk", 3.0, 1.8), r.put("office_chair", 3.0, 3.0), r.put("mic_stand", 7.4, 2.0), r.put("osc_cart", 5.6, 1.4), r.put("sofa", 13.0, 5.0), r.put("shelf_metal", 14.6, 1.0), r.put("speaker_small", 0.8, 7.8), r.put("coffee_table", 13.0, 6.6)
+    r.put("mixer_desk", 3.0, 1.8), r.put("office_chair", 3.0, 3.0), r.put("mic_stand", 7.4, 2.0), r.put("osc_cart", 5.6, 1.4), r.put("sofa", 13.0, 5.0), r.put("speaker_small", 0.8, 7.8), r.put("coffee_table", 13.0, 6.6)
     r = R("n3_hall", (6, 5.4, WHITE, 0.52, 130))
     r.put("bench", 10.6, 5.4), r.put("plant_tall", 0.7, 5.4)
     r = R("n_3f")
@@ -181,7 +181,7 @@ def upstairs() -> None:
 def science() -> None:
     r = R("s101", (6, 4.0, WHITE, 0.62, 150))
     r.lamp(15, 4.0, WHITE, 0.62, 150)
-    r.grid("bio_bench", (3.0, 7.4, 11.8, 17.0), (3.6, 6.2)), r.put("whiteboard", 6.0, 1.0), r.put("jar_shelf", 18.4, 0.9), r.put("shelf_mid", 1.6, 1.0), r.put("skeleton", 9.4, 1.0), r.put("fridge_small", 11.6, 1.0)
+    r.grid("bio_bench", (3.0, 7.4, 11.8, 17.0), (3.6, 6.2)), r.put("whiteboard", 6.0, 1.0), r.put("jar_shelf", 18.4, 0.9), r.put("skeleton", 9.4, 1.0), r.put("fridge_small", 11.6, 1.0)
     r = R("s_hall", (5, 5.0, WHITE, 0.58, 130))
     r.put("bust", 0.9, 5.4), r.put("plant_tall", 9.2, 5.4)
     r = R("s_spec", (8, 4.0, GOLD, 0.46, 140))
@@ -193,7 +193,7 @@ def science() -> None:
     r = R("s201", (7, 4.0, WHITE, 0.60, 140))
     r.grid("bio_bench", (3.0, 8.2), (3.6, 6.4)), r.put("incubator", 13.0, 1.0), r.put("incubator", 11.0, 1.0), r.put("shelf_metal", 1.4, 1.0), r.put("fridge_small", 3.4, 1.0)
     r = R("s_cold", (4.5, 3.0, COOL, 0.46, 110))
-    r.put("cold_box", 1.2, 1.0), r.put("cold_box", 3.5, 1.0), r.put("cold_box", 7.6, 1.0), r.put("shelf_metal", 7.7, 4.4), r.put("gas_bottle", 0.7, 7.8)
+    r.put("cold_box", 3.7, 1.0), r.hang(("sheet_log", 5.6)), r.put("shelf_metal", 7.7, 4.4), r.put("gas_bottle", 0.7, 7.8)
     r = R("s_office", (5, 4.0, WARM, 0.52, 120))
     r.put("office_desk", 2.4, 3.0), r.put("office_chair", 2.4, 4.2), r.put("office_desk", 7.4, 3.0), r.put("office_chair", 7.4, 4.2), r.put("cabinet", 1.0, 1.0), r.hang(("duty_board", 5.0)), r.put("shelf_mid", 8.8, 1.0)
     r = R("s2_hall", (6, 5.4, WHITE, 0.54, 130))
@@ -209,19 +209,17 @@ def health() -> None:
     r.put("reception", 11.0, 2.6), r.put("office_chair", 11.0, 1.6), r.put("water_cooler", 0.8, 1.0), r.put("plant_tall", 13.2, 7.0)
     r.grid("bench", (2.4, 5.0), (3.6, 5.4, 7.2)), r.hang(("notice_board", 4.6), ("queue_board", 11.0)), r.put("wheelchair", 7.6, 7.4)
     r = R("h_exam", (4, 3.6, WHITE, 0.60, 116))
-    r.put("office_desk", 5.8, 3.4), r.put("office_chair", 5.8, 4.6), r.put("ward_bed", 0.9, 5.2), r.put("cabinet", 1.0, 1.0), r.hang(("eye_chart", 3.0))
+    r.put("office_desk", 5.8, 3.4), r.put("office_chair", 5.8, 4.6), r.put("ward_bed", 0.9, 5.2), r.hang(("eye_chart", 3.0))
     r = R("h_ward", (6, 4.0, COOL, 0.46, 130))
-    for i, x in enumerate((1.0, 3.9, 6.8, 9.7)):
-        r.put("ward_bed" if i % 2 else "ward_bed_b", x, 2.4)
-        if i in (0, 3):
-            r.put("ward_bed", x, 7.6)
-    r.put("iv_stand", 5.3, 1.2), r.put("iv_stand", 11.2, 6.2)
+    for i in range(4):                              # one bed to a bay; the curtains are doors (eastdef.py)
+        r.put("ward_bed_b" if i == 1 else "ward_bed", 1.0 + 3 * i, 2.0)
+    r.put("ward_bed", 0.9, 7.95), r.put("iv_stand", 2.6, 7.4), r.put("stretcher", 9.6, 7.6)
     r = R("h_pharm", (4, 3.6, WHITE, 0.58, 116))
-    r.top(0.1, "med_shelf", 0.1, "med_shelf", 0.1, "med_shelf"), r.put("med_shelf", 1.3, 7.6), r.put("reception", 2.4, 3.6)
+    r.put("med_shelf", 1.3, 7.6), r.put("reception", 2.4, 4.6)
     r = R("h_1f")
     for i in range(4):
         r.lamp(6 + i * 11, 1.4, WHITE, 0.50, 130)
-    r.put("bench", 24.6, 0.95), r.put("stretcher", 35.6, 0.95), r.put("wheelchair", 44.4, 0.95), r.put("plant_pot", 16.4, 0.95)
+    r.put("bench", 24.6, 0.95), r.put("stretcher", 35.6, 0.95), r.put("wheelchair", 22.2, 0.95), r.put("plant_pot", 16.4, 0.95)
 
 
 def common() -> None:
@@ -232,11 +230,11 @@ def common() -> None:
     r.wal("blackboard", 8, 112, "")
     r.put("teacher_desk", 6.0, 1.9), r.grid("school_desk", (4.0, 6.2, 8.4, 12.0, 14.2, 16.4, 21.0, 23.0), (3.6, 5.2, 6.8))
     r = R("k_noodle", (3, 3.0, GOLD, 0.56, 104))
-    r.put("stove", 1.4, 1.2), r.put("canteen_counter", 2.1, 3.9)
+    r.put("rice_pot", 1.0, 1.2), r.put("canteen_counter", 2.1, 3.9)
     r = R("k_drink", (3, 3.0, WHITE, 0.56, 104))
-    r.put("kitchen_sink", 3.0, 1.0), r.put("canteen_counter", 3.6, 5.6)
+    r.put("canteen_counter", 3.6, 5.6)
     r = R("k_lunch", (3.5, 3.0, WARM, 0.56, 104))
-    r.put("stove", 3.4, 1.0), r.put("rice_pot", 5.6, 1.0), r.put("canteen_counter", 4.9, 5.0), r.put("tray_rack", 0.9, 5.2)
+    r.put("stove", 2.9, 1.0), r.put("canteen_counter", 4.9, 5.0), r.put("tray_rack", 0.9, 5.2)
 
 
 def literature() -> None:
@@ -249,7 +247,7 @@ def literature() -> None:
     r = R("l_prof", (5, 4.0, GOLD, 0.44, 110))
     r.put("office_desk", 5.6, 3.6), r.put("office_chair", 5.6, 2.4), r.put("bookshelf", 1.1, 1.0), r.put("bookshelf", 3.1, 1.0), r.put("book_pile", 8.2, 6.0), r.put("armchair", 3.4, 5.4)
     r = R("l_tea", (4.5, 4.0, GOLD, 0.50, 110))
-    r.put("tea_counter", 4.6, 1.0), r.put("coffee_table", 4.6, 5.0), r.put("sofa", 4.6, 3.2), r.put("plant_tall", 8.2, 1.2)
+    r.put("tea_counter", 4.6, 1.0), r.put("coffee_table", 4.6, 5.0), r.put("sofa", 4.6, 3.2)
 
 
 def greenhouses() -> None:
@@ -257,9 +255,9 @@ def greenhouses() -> None:
         r = R(rid)
         r.lamp(10.5, 3.0, GREEN, 0.34, 150, 70, 60)
         r.grid("plant_shelf", (1.6, 4.0, 6.4, 14.6, 17.0, 19.4), (1.0,)), r.grid("seed_table", (3.2, 17.8), (3.8, 6.4))
-    R("glass1").put("tool_rack", 10.6, 0.95), R("glass2").put("scarecrow", 9.0, 1.2), R("glass2").put("crates", 11.6, 1.2)
+    R("glass2").put("scarecrow", 9.0, 1.2), R("glass2").put("crates", 11.6, 1.2)
     r = R("ducks", (5, 2.0, GOLD, 0.30, 90))
-    r.put("cardboard", 1.4, 1.2), r.put("cat_bowl", 6.6, 2.6), r.put("cloth_pile", 8.6, 1.4)
+    r.put("cardboard", 1.4, 1.2), r.put("cat_bowl", 6.6, 2.6)
 
 
 def lantern(D, x, y) -> None:
@@ -326,13 +324,13 @@ def streets(D) -> None:
         put(n, x, 123.3, True)
     for x in (336, 352, 372, 412, 440, 462, 482, 502):
         lantern(D, x, 57.0)
-    put("roll_bell", E.BELL[0], E.BELL[1], True)
+    put("roll_bell", E.BELL[0], E.BELL[1], True, id="roll_bell")
     lantern(D, 395.0, 91.6), lantern(D, 406.0, 91.6)
     for n in E.CORN:                                # rows of corn: nobody bumps into them, a crouching person cannot be seen in them
         x, y, w, h = E.FIELDS[n]
         for j in range(1, h):
             for i in range(w // 2):
-                if D.C.floor[y + j][x + 2 * i] == "m" and D.C.floor[y + j][x + 2 * i + 1] == "m" and (i * 7 + j * 5) % 13:
+                if D.C.floor[y + j][x + 2 * i] == "Y" and D.C.floor[y + j][x + 2 * i + 1] == "Y" and (i * 7 + j * 5) % 13:
                     put("corn_a" if (i + j) % 2 else "corn_b", x + 2 * i + 1 + (0.3 if j % 2 else 0), y + j + 0.9, True)
     # the farm: a shed's worth of tools at the head of the road
     for x, y in ((409.8, 104.0), (410.4, 112.6), (424.0, 104.6), (431.6, 102.0), (437.6, 101.4), (506.8, 92.0), (507.0, 100.6), (507.0, 111.0), (446.0, 119.4), (466.6, 119.6)):

@@ -16,6 +16,7 @@ static func list(w: World) -> Array[Dictionary]:
 	_doors(w, out)
 	_spots(w, out)
 	_people(w, out)
+	East.reach(w, out)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.score < b.score)
 	return out
 

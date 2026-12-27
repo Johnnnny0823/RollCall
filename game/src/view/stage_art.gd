@@ -33,7 +33,7 @@ func fitted(n: String, campus: Campus) -> Texture2D:
 		return tex
 	push_warning("%s.png is %s, the campus is %s" % [n, tex.get_size(), size])
 	var im := Image.create(size.x, size.y, false, Image.FORMAT_RGB8 if n == "ground" else Image.FORMAT_L8)
-	var ink := {"t": "#c9b7a0", "y": "#dccf9f", "c": "#a39a9d", "b": "#a89f9f", "r": "#c4573f", "g": "#6f9455", "w": "#a86f43", "k": "#c8a77c", "n": "#b8d0c8", "p": "#bcc8cc", "e": "#9b8f8a", "s": "#6c6a78",
+	var ink := {"t": "#c9b7a0", "y": "#dccf9f", "c": "#a39a9d", "b": "#a89f9f", "r": "#c4573f", "g": "#6f9455", "w": "#a86f43", "W": "#9a6238", "z": "#7fb0b8", "m": "#7c5a44", "Y": "#6f8a3c", "k": "#c8a77c", "n": "#b8d0c8", "p": "#bcc8cc", "e": "#9b8f8a", "s": "#6c6a78",
 		"d": "#b9a894", "a": "#6f6d7a", "i": "#b98a72", "q": "#4d7f98", "h": "#c98f55", "j": "#5a6474", "o": "#7c6a86", "u": "#a9c6cc", "l": "#7a5a50", "f": "#b9c2c6"}
 	for y in campus.h:
 		for x in campus.w:

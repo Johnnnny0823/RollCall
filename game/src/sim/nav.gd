@@ -47,7 +47,7 @@ func _reset(p: Vector2i) -> void:
 	claw.set_point_solid(p, shut)
 	roll.set_point_solid(p, c.open_cart[i] == 0)
 	for g: AStarGrid2D in [walk, claw, roll]:
-		_fixed[g][i] = 1.0
+		_fixed[g][i] = 1.0 if c.shallow[i] == 0 else East.DEEP      # round the lake rather than through it, if that is not far
 	_weigh(p)
 
 

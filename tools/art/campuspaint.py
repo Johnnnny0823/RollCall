@@ -64,7 +64,7 @@ MAT = {
     "c": lambda p: F.slabs(p, "#a39b95", "#bcb2a6", 24, 12),
     "square": lambda p: F.slabs(p, "#b5a791", "#cfc2a8", 32, 16, "#8c8072"),
     "forecourt": lambda p: F.bricks(p, ("#8c7f86", "#9a8d90", "#a89b9a", "#93868c"), "#6f6670"),
-    "infield": lambda p: F.lawn(p, 48, "x"), "meadow": lambda p: F.lawn(p, 0), "z": F.water, "w": F.planks, "m": F.earth, "green": lambda p: F.lawn(p, 24, "x"), "yard": lambda p: F.lawn(p, 40, "y"),
+    "infield": lambda p: F.lawn(p, 48, "x"), "meadow": lambda p: F.lawn(p, 0), "z": F.water, "w": F.planks, "m": F.earth, "Y": F.earth, "W": F.planks, "green": lambda p: F.lawn(p, 24, "x"), "yard": lambda p: F.lawn(p, 40, "y"),
     "trees": F.trees, "d": lambda p: F.terrazzo(p, "#8f8478", "#9d9183"),
     # 教學大樓: warm terrazzo, honey tiles in the classrooms
     "teach.t": lambda p: F.terrazzo(p, "#b3a28a", "#c4b397"), "teach.k": lambda p: F.tiles(p, "#c6b28e", "#b9a482"),
@@ -1457,6 +1457,9 @@ def mock(out: str, x: float, y: float, w: float, h: float, scale: int = 1, light
     for d in C.DOORS:
         r = d["rect"]
         n = f"door_{d['kind']}_{d['axis']}" + ("2" if d["axis"] == "h" and d["size"] == 2 else "")
+        if d["kind"] == "curtain":
+            things.append((r[1] + r[3], "bay_drape_open" if d["open"] else "bay_drape", r[0] + r[2] // 2, r[1] + r[3], None))
+            continue
         if not d["open"] and n in sheets:
             things.append((r[1] + r[3], n, r[0] + r[2] // 2, r[1] + r[3], None))
         if d["axis"] == "h" and f"lintel_h{d['size']}" in sheets:

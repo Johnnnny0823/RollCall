@@ -86,7 +86,7 @@ func _init() -> void:
 		"wear": _wear, "gear_broken": _broke, "make_no": _why, "heal_no": _why, "made": _made, "found": _found, "xp": _xp, "level": _level, "learned": _learned,
 		"hurt": _hurt, "plank_broken": _simple, "pried": _simple, "hungry": _hungry, "settled": _settled,
 		"mate_down": _mate, "mate_silent": _mate, "mate_up": _mate, "mate_dead": _mate,
-		"dialog": _dialog, "mutter": _mutter, "caption": _caption, "scream": _scream, "far_scream": _far, "crash": _car, "car_alarm": _car, "slap": _far, "knocking": _far, "phone_ring": _far, "bell": _bell, "odd": _odd, "panic": _panic,
+		"dialog": _dialog, "mutter": _mutter, "caption": _caption, "scream": _scream, "far_scream": _far, "crash": _car, "car_alarm": _car, "slap": _far, "knocking": _far, "phone_ring": _far, "bell": _bell, "roll_bell": _toll, "odd": _odd, "panic": _panic,
 		"lock_start": _lock, "lock_set": _lock, "lock_miss": _lock, "lock_open": _lock, "lock_stop": _lock, "locked": _locked,
 		"stash": _stash, "stash_no": _simple, "stairs_no": _why,
 		"day_start": _day, "eve_night": _eve, "eve_morning": _eve, "dusk": _dusk, "nightfall": _nightfall, "wave": _wave, "wave_over": _wave_over, "plan_done": _plan_done,
@@ -364,6 +364,12 @@ func _scream(e: Dictionary, w: World, view: Node) -> void:
 func _bell(e: Dictionary, w: World, view: Node) -> void:
 	ears.hear(w, view, "bell", e.pos, 12.0, "bell")
 	top.news(Words.NOTICE.bell, "red")
+
+
+func _toll(e: Dictionary, w: World, view: Node) -> void:
+	ears.hear(w, view, "toll", e.pos, 12.0, "toll")
+	if int(e.get("n", 0)) == East.STROKES - 1:
+		top.news(Words.NOTICE.toll, "red")
 
 
 func _far(e: Dictionary, w: World, view: Node) -> void:

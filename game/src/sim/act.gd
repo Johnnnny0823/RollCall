@@ -124,7 +124,7 @@ static func _move(w: World, p: Player, o: Orders) -> void:
 		var from := p.pos
 		w.shift(p, p.vel * dt, p.sneak)
 		var moved := p.pos - from
-		if moved.length() < p.vel.length() * dt * 0.6:
+		if moved.length() < p.vel.length() * dt * 0.6 * (East.WADE if w.campus.shallow[w.campus.cell_index(from)] else 1.0):
 			p.vel = moved / dt
 		p.walked += moved.length()
 		if pushing and p.shove_t <= 0.0 and p.swing_t <= 0.0 and not p.spraying and want != Vector2.ZERO:
@@ -152,6 +152,7 @@ static func _footstep(w: World, p: Player) -> void:
 		loud *= 0.8
 	elif g == "w":
 		loud *= 1.15
+	loud = East.tread(w, p, g, loud)
 	w.cue("step", p.pos, {"who": "player", "g": g, "run": p.running, "sneak": p.sneak})
 	w.noise(p.pos, loud, "run" if p.running else "step", "player")
 

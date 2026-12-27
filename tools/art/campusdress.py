@@ -73,6 +73,9 @@ for _d in C.DOORS:
     if _d["x"] < C.M.W and _d["y"] < C.M.H and _d["id"] != "gate_s":
         continue
     _x, _y, _n = _d["x"], _d["y"], _d["size"]
+    if _d["kind"] == "curtain":                   # it hangs in the room, and a bed stands right behind it
+        keep(_x, _y + 2, _x + _n, _y + 5, "curtain " + _d["id"])
+        continue
     if _d["axis"] == "h":
         keep(_x, _y - 2, _x + _n, _y + 5, "door " + _d["id"])
     else:

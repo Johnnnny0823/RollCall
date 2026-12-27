@@ -1162,7 +1162,7 @@ func _leaves(m: ShaderMaterial, at: Vector2, radius: float) -> void:
 			parts = [Rect2(r.position, Vector2(half, r.size.y)), Rect2(Vector2(r.end.x - half, r.position.y), Vector2(half, r.size.y))]
 		for q in parts:
 			if list.size() < 4:
-				thin[list.size()] = 0.16 if d._kind == "slide" else 0.0
+				thin[list.size()] = {"slide": 0.16, "curtain": 0.4}.get(d._kind, 0.0)
 				list.append(Vector4(q.position.x, q.position.y, q.size.x, q.size.y))
 	m.set_shader_parameter("leaves", list.size())
 	if list.size() > 0:

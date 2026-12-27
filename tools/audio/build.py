@@ -32,6 +32,7 @@ import outbreak                                             # and this one, into
 import street                                               # version 0.4: things on the day of the fair
 import wild                                                 # and throats
 import club                                                 # version 0.6: what the clubs leave behind
+import campus                                               # version 0.7: the bell and the water of the new campus
 import fair
 import places
 import song
@@ -71,7 +72,7 @@ PIECES = {
     **fair.PIECES,
 }
 MOST = 1.5             # dB; the files peak at -3 dBFS, so nothing is ever mixed above -1.5
-BANKS = ["steps", "gear", "doors", "body", "sick", "voice", "desk", "dread", "scene", "cry", "street", "wild", "club"]
+BANKS = ["steps", "gear", "doors", "body", "sick", "voice", "desk", "dread", "scene", "cry", "street", "wild", "club", "campus"]
 SLOW = ["wild", "scene", "cry", "street"]
 
 

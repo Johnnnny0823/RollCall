@@ -14,7 +14,7 @@ const LEVELS := 3
 const FLOOR := {
 	"g": "cbdcab", "a": "ddd6c6", "i": "eadfc6", "b": "eadfc6", "y": "e6dcc0", "c": "e9e2d0", "s": "d2ccc4", "r": "e8ad92", "q": "a5cbd9",
 	"t": "fbf5e6", "k": "f7ecd3", "o": "f4ead2", "l": "ecdcc4", "n": "e3eef0", "p": "f8e9cb", "u": "dde9ea", "e": "e6e2ee", "f": "e8ecd9",
-	"h": "f2d6a0", "j": "dfe3ea", "w": "e9c48f", "d": "fbf5e6",
+	"h": "f2d6a0", "j": "dfe3ea", "w": "e9c48f", "W": "e9c48f", "z": "c0dde2", "m": "d9c0a0", "Y": "c9d38c", "d": "fbf5e6",
 }
 const TREES := {"palm": 0, "royal_palm": 0, "banyan": 2, "camphor": 2, "flame_tree": 1, "pine": 1}
 const WALL := Color("5a5068")
@@ -193,4 +193,4 @@ static func _solid(cell: int) -> bool:
 
 
 static func _ground(ch: String) -> int:
-	return "gaiqr".find(ch)
+	return "gaiqrzmY".find(ch)

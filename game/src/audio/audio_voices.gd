@@ -47,6 +47,7 @@ const RULE := {
 	"locker": [0.2, 1, 6], "cupboard": [0.2, 1, 6], "stash": [0.2, 1, 6], "stairs": [0.8, 2, 6], "look_on": [0.2, 1, 5], "look_off": [0.2, 1, 5],
 	"talk_blip": [0.035, 2, 5], "talk_next": [0.05, 1, 6], "talk_choice": [0.1, 1, 6],
 	"beat": [0.5, 2, 6], "mega": [0.3, 2, 8], "flash": [0.2, 2, 8], "gun": [0.3, 1, 7], "fan": [0.6, 2, 6], "net_on": [0.3, 1, 7], "net_done": [0.5, 1, 7], "drum": [0.5, 1, 7], "stand": [0.5, 1, 8],
+	"roll_bell": [0.6, 3, 9], "creak": [0.2, 2, 7], "cold_beep": [0.5, 1, 7], "queue": [0.8, 1, 6], "duck": [0.8, 2, 3], "splash": [0.3, 2, 6], "corn": [0.12, 2, 4],
 	# the day of the fair
 	"crash": [1.0, 1, 9], "car_dead": [0.3, 2, 6], "trip": [0.18, 3, 5], "fire_start": [0.5, 2, 8], "fire_spread": [0.3, 2, 6], "fire_out": [0.3, 2, 6], "sick_fire": [0.4, 2, 8], "burn": [0.2, 2, 8],
 	"ext_take": [0.2, 1, 6], "club_ext": [0.06, 2, 8], "spray_on": [0.12, 1, 7], "spray_off": [0.12, 1, 6], "spray_empty": [0.3, 1, 7], "slam": [0.3, 2, 9], "slam_metal": [0.3, 2, 9],

@@ -23,7 +23,8 @@ ISLE = (382.0, 25.0, 6.5, 4.5)
 POOL = (452, 13, 50, 12)                            # the basin
 SLOPE = (414.0, 122.0, 504.0, 86.0)                 # the slanting road, from the south road up to the lane
 FIELDS = [(452, 110, 14, 10), (469, 104, 14, 16), (486, 98, 20, 10), (486, 111, 20, 9)]      # below the road
-CORN = {1, 2}                                       # which of them stand high
+CORN = {1, 2}                                       # which of them stand high: their soil is "Y", and nobody sees far in it
+BAYS = [486, 489, 492, 495]                         # the ward: four beds, each two tiles wide behind a curtain
 
 
 def build(C) -> None:
@@ -186,7 +187,7 @@ def science(C) -> None:
     C.chamber("s_2f", "生命科學館二樓走廊", 407, 145, 48, 4, "t")
     C.carve(422, 142, 12, 3, "t")
     C.door("s201", "培養室門", "h", 416, 142, 2)
-    C.door("s_cold", "冷藏室門", "h", 438, 142, 3, latch="lock", kind="metal", hp=180)
+    C.door("s_cold", "冷藏室門", "h", 438, 142, 3, latch="card", kind="metal", hp=180)
     C.door("s_office", "生科系辦公室門", "h", 447, 142, 2, latch="lock")
     for wx in (409, 418, 427, 436, 445):
         C.window("h", wx, 149, 7)
@@ -199,11 +200,16 @@ def health(C) -> None:
     C.carve(462, 70, 14, 3, "u")                    # open to the corridor
     C.chamber("h_exam", "診間", 477, 62, 8, 8, "u")
     C.chamber("h_ward", "病房", 486, 62, 12, 8, "u")
+    for x in BAYS[1:]:                              # partitions between the beds
+        C.fill(x - 1, 62, 1, 4, C.NEW, "x", 1)
+    C.fill(497, 62, 1, 4, C.NEW, "x", 1)
     C.chamber("h_pharm", "藥房", 499, 62, 8, 8, "u")
     C.chamber("h_1f", "健康中心走廊", 462, 73, 45, 4, "u")
     C.door("h_exam", "診間門", "h", 480, 70, 2)
     C.door("h_ward", "病房門", "h", 490, 70, 3)
     C.door("h_pharm", "藥房門", "h", 502, 70, 2, latch="lock", kind="metal", hp=160)
+    for i, x in enumerate(BAYS):                    # curtains are doors that a single blow tears down
+        C.DOORS.append(dict(id=f"drape{i}", name="布簾", axis="h", x=x, y=63, size=2, open=i == 1, latch="", kind="curtain", hp=6, rect=[x * C.T, 65 * C.T + 6, 2 * C.T, 6]))
     C.door("h_s", "健康中心大門", "h", 467, 77, 3, "open", kind="metal", hp=140)
     C.door("h_e", "健康中心側門", "h", 498, 77, 3, kind="metal", hp=140)
     for wx in (474, 482, 490):
@@ -232,6 +238,12 @@ def common(C) -> None:
     C.door("k_back2", "廚房通道", "v", 382, 91, 2)
 
 
+def _loose(x: int, y: int) -> bool:
+    h = (x * 374761393 + y * 668265263) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return (h ^ (h >> 16)) % 6 == 0
+
+
 def letters(C) -> None:
     """文學院: no corridor at all. One room opens into the next, over old boards."""
     C.building("lit", "文學院", 330, 104, 61, 15, "lit")
@@ -246,6 +258,10 @@ def letters(C) -> None:
     C.door("lit_e", "文學院後門", "h", 384, 116, 2, kind="metal", hp=120)
     for wx in (342, 349, 358, 370):
         C.window("h", wx, 116, 6)
+    for y in range(107, 116):                       # every seventh board or so has come loose: "W"
+        for cx in range(331, 390):
+            if C.floor[y][cx] == "w" and _loose(cx, y):
+                C.floor[y][cx] = "W"
 
 
 def slope_y(x: float) -> float:
@@ -264,11 +280,11 @@ def farm(C) -> None:
         for y in range(int(math.floor(m - 2.4)), int(math.floor(m + 2.6))):
             if 86 <= y < 122 and C.grid[y][x] == C.FREE:
                 C.fill(x, y, 1, 1, C.FREE, "a", 0)
-    for x, y, w, h in FIELDS:
+    for n, (x, y, w, h) in enumerate(FIELDS):
         for yy in range(y, y + h):
             for xx in range(x, x + w):
                 if yy > slope_y(xx + 0.5) + 4.0:
-                    C.fill(xx, yy, 1, 1, C.FREE, "m", 0)
+                    C.fill(xx, yy, 1, 1, C.FREE, "Y" if n in CORN else "m", 0)
 
 
 def zones(C) -> None:
@@ -276,3 +292,55 @@ def zones(C) -> None:
               ("bell_way", "鐘大道", 392, 56, 17, 66), ("n_yard", "新教學樓前", 325, 56, 67, 30), ("sci_yard", "生命科學館前", 409, 56, 102, 30),
               ("common_yard", "小吃部前", 325, 86, 67, 36), ("farm", "實驗田", 409, 86, 102, 36), ("east_road_s", "環校南路", 325, 119, 186, 8)):
         C.zone(*z)
+
+
+# --------------------------------------------------------------------------
+# What the game itself has to know: cupboards, places with a name, who stands where
+# --------------------------------------------------------------------------
+def fixtures(C) -> None:
+    """Called after the cupboards of the old campus, so that nothing there changes its number."""
+    C.locker("lk_pool1", 448.8, 37.4, ["cloth", "plate", "tape", "bandage"], 1)
+    C.locker("lk_pool2", 462.8, 37.4, ["plate", "cloth", "bread", "cloth"], 2)
+    C.locker("lk_new1", 379.4, 74, ["cloth", "tape", "bread", "wood"], 1)
+    C.locker("lk_new2", 346.6, 146, ["tape", "scrap", "bandage", "bread"], 2)
+    C.locker("lk_sci1", 452.4, 74, ["plate", "alcohol", "cloth", "tape"], 2)
+    c = C.cupboard
+    c("pool_kit", "cabinet", 495.4, 33, 26, 10, ["bandage", "kit", "cloth", "tape"])
+    c("pool_tools", "shelf_tools", 505.6, 33, 34, 10, ["scrap", "wood", "tape", "battery"])
+    c("n_desk", "cabinet", 388.4, 63, 26, 10, ["tape", "cloth", "wood", "scrap"])
+    c("n_club", "cabinet", 387.2, 159, 26, 10, ["battery", "tape", "scrap", "ring"])
+    c("n_study", "vending", 350.6, 159, 22, 9, ["bread", "can", "bread", "can"], lock=2)
+    c("sci_lab", "shelf_mid", 411, 63, 36, 10, ["alcohol", "cloth", "alcohol", "tape"])
+    c("sci_cold", "cold_box", 436.4, 135, 32, 11, ["kit", "alcohol", "bandage", "kit"])
+    c("sci_cold2", "cold_box", 442.8, 135, 32, 11, ["bandage", "cloth", "alcohol", "bandage"])
+    c("med1", "med_shelf", 500.6, 63, 36, 10, ["bandage", "kit", "alcohol", "bandage"])
+    c("med2", "med_shelf", 503.0, 63, 36, 10, ["kit", "bandage", "bandage", "alcohol"])
+    c("med3", "med_shelf", 505.6, 63, 36, 10, ["bandage", "alcohol", "bandage", "cloth"])
+    c("exam", "cabinet", 478.2, 63, 26, 10, ["bandage", "cloth", "tape", "alcohol"])
+    c("noodle", "fridge", 372.0, 91, 28, 10, ["bread", "can", "bread", "can"])
+    c("drink", "fridge", 379.0, 91, 28, 10, ["can", "can", "bread", "can"])
+    c("lunch", "shelf_mid", 388.4, 91, 36, 10, ["bread", "bread", "can", "yam"])
+    c("lit_tea", "cabinet", 388.6, 108, 26, 10, ["bread", "tape", "bread", "cloth"])
+    c("lit_desk", "cabinet", 377.6, 108, 26, 10, ["tape", "tape", "cloth", "bandage"])
+    c("ducks", "crates", 354.4, 10.2, 30, 16, ["cloth", "tape", "cloth", "wood"], False)
+    c("glass", "tool_rack", 422.4, 91, 32, 8, ["scrap", "tape", "wood", "scrap"])
+    for k, x, y in (("roll_bell", BELL[0], BELL[1] + 0.4), ("exam_desk", 480.6, 66.0), ("cold_log", 440.6, 134.7), ("duty_torn", 450.0, 134.7), ("pharm_in", 503.6, 68.2),
+                    ("pharm_out", 503.0, 74.2), ("pool_pole", 475.0, 6.8), ("h_queue", 473.0, 66.4), ("yam_a", 459.4, 114.6), ("yam_b", 496.6, 115.4), ("yam_c", 462.4, 117.6)):
+        C.anchor(k, x, y)
+
+
+ROAM = [(334, 46), (356, 46), (392, 46), (422, 46), (330, 24), (440, 20), (372, 4), (410, 5), (383, 25), (436, 8), (444, 30), (335, 53), (372, 53), (418, 53), (470, 53), (498, 53),
+        (400, 64), (400, 76), (396, 92), (404, 108), (340, 83), (376, 83), (430, 83), (468, 83), (498, 83), (346, 103), (380, 103), (350, 120), (386, 120), (327, 70), (327, 100),
+        (458, 26), (482, 27), (498, 27), (480, 38), (452, 36), (492, 40), (346, 75), (355, 64), (366, 70), (368, 75), (382, 75), (382, 68), (420, 68), (436, 66), (450, 68), (418, 75), (446, 75),
+        (466, 66), (470, 75), (488, 75), (491, 68), (346, 97), (356, 97), (372, 96), (386, 96), (338, 112), (346, 114), (360, 112), (374, 114), (387, 113),
+        (420, 94), (446, 94), (430, 112), (455, 104), (476, 112), (498, 103), (500, 116), (438, 119), (350, 140), (352, 147), (376, 146), (366, 140), (398, 147), (418, 147), (412, 140), (428, 140), (446, 147),
+        (338, 163), (352, 164), (366, 164), (380, 163), (350, 171), (376, 171)]
+PATHS = [[(334, 47), (380, 46.4), (386, 47.4), (420, 46.4), (440.8, 46), (440.8, 26), (420, 25), (392, 25), (382.4, 30), (382.4, 45)],
+         [(332, 83), (366, 82), (398, 83), (400.5, 100), (400.5, 118), (378, 120), (336, 120.4), (327, 110), (327, 86)],
+         [(400.5, 60), (404, 82), (434, 82), (434, 75), (420, 75), (434, 75), (434, 83), (468, 83), (468, 75), (470, 83), (498, 83), (440, 84)],
+         [(480, 48), (480, 39), (480, 27), (460, 27), (496, 27), (480, 27), (480, 48), (442, 48)]]
+STAND = [(349.6, 34.6, "u"), (351.2, 34.8, "u"), (346.4, 45.0, "u"), (374.0, 41.8, "u"), (392.0, 41.8, "u"), (383.4, 24.6, "l"), (380.6, 26.0, "r"),            # the lake: bread for the ducks, sketchbooks
+         (371.4, 101.4, "u"), (371.6, 102.7, "u"), (370.8, 103.6, "u"), (378.4, 101.4, "u"), (378.8, 102.8, "u"), (386.0, 101.4, "u"), (386.6, 102.6, "u"), (386.2, 103.8, "u"),       # in front of the shops
+         (473.0, 65.6, "u"), (472.0, 66.6, "u"), (472.6, 67.8, "u"), (471.4, 68.6, "u"), (465.6, 64.4, "r"), (468.6, 71.6, "u"), (469.8, 72.4, "u"), (480.6, 74.2, "u"), (491.0, 74.4, "u"),       # three times as many as on other days
+         (447.8, 21.0, "r"), (448.0, 14.4, "r"), (478.0, 26.4, "u"), (486.0, 26.6, "u"), (503.6, 18.4, "l"),                                                   # the team trains
+         (342.4, 65.2, "u"), (346.0, 65.0, "u"), (344.2, 73.0, "u"), (356.6, 75.6, "u"), (443.6, 67.8, "u"), (420.4, 67.6, "u")]

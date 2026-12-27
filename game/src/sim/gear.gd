@@ -496,7 +496,7 @@ static func swing(w: World, d: Door, open: bool, quiet: bool, who: String) -> vo
 	d.open = open
 	d._slow = quiet
 	w.cue("door", d._mid, {"id": d.id, "open": open, "quiet": quiet, "kind": d._kind})
-	w.noise(d._mid, Tune.L_DOOR_SNEAK if quiet else Tune.L_DOOR, "door", who)
+	w.noise(d._mid, East.door_loud(d, Tune.L_DOOR_SNEAK if quiet else Tune.L_DOOR, quiet), "door", who)
 
 
 static func _door(w: World, d: Door, dt: float) -> void:
@@ -538,7 +538,7 @@ static func _door(w: World, d: Door, dt: float) -> void:
 				w.cue("door_blocked", d._mid, {"id": d.id, "by": th.id})
 				return
 	var was := d.blocks()
-	d.slide = move_toward(d.slide, goal, dt / (0.75 if d._slow else 0.3))
+	d.slide = move_toward(d.slide, goal, dt / East.door_time(d, 0.75 if d._slow else 0.3))
 	if d.blocks() != was:
 		w._dirty = true
 	if d.slide == goal and not d.open:
@@ -585,6 +585,9 @@ static func break_door(w: World, d: Door) -> void:
 	d.slide = 1.0
 	w._dirty = true
 	w.cue("door_broken", d._mid, {"id": d.id, "kind": d._kind})
+	if d._kind == "curtain":          # torn off its rail
+		w.noise(d._mid, 2.0, "put", d.id)
+		return
 	w.mark("glass" if d._kind == "slide" else "papers", d._mid + Vector2(0, 14))
 	w.noise(d._mid, Tune.L_CRASH, "crash", d.id)
 

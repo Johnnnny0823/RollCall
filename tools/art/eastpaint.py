@@ -13,6 +13,7 @@ from campusfloors import Pad, noise
 from px import ramp, rgb, rng, shade
 
 T = C.T
+STEEL = ramp("steel")
 
 
 def _cells(x0, y0, w, h, letters) -> np.ndarray:
@@ -156,7 +157,7 @@ def farm(im) -> None:
     for n, (x, y, w, h) in enumerate(E.FIELDS):
         for row in range(y, y + h):
             for col in range(x, x + w):
-                if C.floor[row][col] != "m":
+                if not C.floor[row][col] in "mY":
                     continue
                 X, Y = col * T, row * T
                 for j in (2, 10):                   # two ridges a tile
@@ -176,7 +177,7 @@ def slope(im) -> None:
     k = (y1 - y0) / (x1 - x0)
     mid = (y0 + k * ((p.X + 0.5) / T - x0)) * T
     d = (p.Y + 0.5 - mid) / math.hypot(1, k)
-    free = _cells(405, 86, 104, 36, "agm")
+    free = _cells(405, 86, 104, 36, "agmY")
     road = _cells(405, 86, 104, 36, "a")
     q = im.a[p.cut]
     near = free & (np.abs(d) < 3.6 * T)
@@ -190,8 +191,27 @@ def slope(im) -> None:
     q[dash, :3] = (q[dash, :3] * 0.35 + np.array(rgb("#d8a83f")) * 0.65).astype(np.uint8)
 
 
+def boards(im) -> None:
+    """The loose ones: a dark gap round them, and one end stands up. Whoever looks where they step can go round them."""
+    dark = rgb("#1d1519")
+    for y in range(107, 116):
+        for x in range(331, 390):
+            if C.floor[y][x] != "W":
+                continue
+            X, Y, up = x * T, y * T + 4, (x + y) % 2 == 0
+            q = im.a[Y:Y + 7, X:X + T, :3].astype(np.float32)
+            q = q * 0.86 + np.array(rgb("#a37a55"), np.float32) * 0.14
+            im.a[Y:Y + 7, X:X + T, :3] = np.clip(q, 0, 255).astype(np.uint8)
+            im.hl(X, Y - 1, T, dark), im.hl(X, Y + 7, T, dark)
+            im.vl(X - 1 if up else X + T, Y - 1, 9, dark), im.vl(X if up else X + T - 1, Y, 7, dark)
+            e = X + 1 if up else X + T - 4                        # the end that has come up catches the light
+            im.blend(e, Y, 3, 7, rgb("#e2bd8c"), 0.42), im.hl(e, Y + 7, 3, rgb("#0f0b10")), im.hl(e, Y + 8, 3, dark)
+            im.put(X + 5, Y + 2, STEEL[3]), im.put(X + 11, Y + 5, STEEL[3])
+
+
 def ground(im) -> None:
     lake(im)
+    boards(im)
     planks(im, 381, 27, 3, 18, "v")
     planks(im, 387, 24, 31, 3, "h")
     basin(im)

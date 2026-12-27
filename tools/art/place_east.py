@@ -103,29 +103,6 @@ piece("ward_bed", 22, 38, (22, 26, 0))(lambda s: ward(s, False))
 piece("ward_bed_b", 22, 38, (22, 26, 0))(lambda s: ward(s, True))
 
 
-def drape(s, shut: bool) -> None:
-    c = lerp_c(TILE[4], WHITE, 0.35)
-    s.hl(0, 1, 38, STEEL[4])
-    s.hl(0, 2, 38, STEEL[1])
-    for x in (0, 36):
-        s.vl(x, 1, 45, STEEL[3])
-        s.vl(x + 1, 1, 45, STEEL[1])
-    spans = [(2, 34)] if shut else [(2, 7)]
-    for x0, w in spans:
-        s.rect(x0, 4, w, 37, c)
-        for i in range(0, w, 4):
-            s.vl(x0 + i, 4, 37, shade(c, 0.35))
-            if i + 2 < w:
-                s.vl(x0 + i + 2, 4, 37, shade(c, -0.20))
-            s.put(x0 + i, 3, STEEL[4])
-        s.hl(x0, 4, w, shade(c, -0.25))
-        s.hl(x0, 40, w, shade(c, -0.35))
-
-
-piece("ward_drape", 38, 46, (36, 5, 1))(lambda s: drape(s, True))
-piece("ward_drape_open", 38, 46)(lambda s: drape(s, False))
-
-
 @piece("med_shelf", 38, 46, (36, 10, 1))
 def med_shelf(s) -> None:
     box(s, 0, 46, 38, 5, 41, WHITE, PLASTER[3])
@@ -331,6 +308,30 @@ def duty_board(s) -> None:
             s.hl(x, y + 1, int(r.integers(2, 6)), SKY[2])
     s.poly([(31, 2), (38, 2), (38, 22), (33, 22), (31, 18), (33, 14), (30, 10), (32, 6)], WOOD[4])       # the last column was torn off
     s.hl(33, 21, 4, WHITE), s.put(31, 3, WHITE)
+
+
+@piece("sheet_log", 14, 20, kind="wall", up=12)
+def sheet_log(s) -> None:
+    s.rect(0, 0, 14, 20, WOOD[3]), s.rect(1, 2, 12, 17, WHITE), s.rect(4, 0, 6, 3, STEEL[3])
+    for y in range(5, 18, 2):
+        s.hl(2, y, 8 if y != 11 else 10, SKY[2] if y != 11 else RED[3])
+
+
+# A curtain on a rail: two tiles wide, shut and drawn. The game shows it as a door.
+def curtain(s, shut: bool) -> None:
+    c = lerp_c(TILE[4], WHITE, 0.35)
+    s.hl(0, 0, 32, STEEL[4]), s.hl(0, 1, 32, STEEL[1])
+    x0, w = (0, 32) if shut else (0, 7)
+    s.rect(x0, 2, w, 36, c)
+    for i in range(0, w, 4):
+        s.vl(x0 + i, 2, 36, shade(c, 0.35))
+        if i + 2 < w:
+            s.vl(x0 + i + 2, 2, 36, shade(c, -0.20))
+    s.hl(x0, 2, w, shade(c, -0.25)), s.hl(x0, 37, w, shade(c, -0.35))
+
+
+piece("bay_drape", 32, 38)(lambda s: curtain(s, True))
+piece("bay_drape_open", 32, 38)(lambda s: curtain(s, False))
 
 
 @piece("incubator", 28, 34, (26, 10, 0))

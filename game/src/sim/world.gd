@@ -3,8 +3,8 @@ extends RefCounted
 ## The whole game state and its 60 Hz clock. No nodes, no rendering: the view reads this,
 ## saves write this, and the headless tests run exactly this.
 
-const VERSION := 5
-const READS := [2, 3, 4, 5]       ## versions from_dict still understands
+const VERSION := 6
+const READS := [2, 3, 4, 5, 6]       ## versions from_dict still understands
 
 var seed_value := 1
 var tick_n := 0
@@ -136,6 +136,7 @@ func tick(o: Orders) -> void:
 	Cars.step(self)
 	Fires.step(self)
 	Baby.step(self)
+	East.step(self)
 	Mates.step(self)
 	if not crowd.is_empty():
 		Visitors.step(self)
@@ -329,6 +330,8 @@ func apart(a: Vector2, b: Vector2, stair := Vector2(-999, -999)) -> float:
 func shift(b: Body, d: Vector2, under := false) -> void:
 	## Move one body and keep it out of everything solid. `under` lets a crouching person
 	## crawl below tables.
+	if campus.shallow[campus.cell_index(b.pos)]:
+		d *= East.WADE
 	b.pos = campus.push_out(b.pos + d, b.r)
 	var i := campus.cell_index(b.pos)
 	if _solid[i]:
@@ -455,6 +458,7 @@ func sees(a: Vector2, b: Vector2, low: bool) -> bool:
 	var tx := 1e9 if ix > 1e8 else absf(((x + (1 if sx > 0 else 0)) * 16.0 - a.x) / dx)
 	var ty := 1e9 if iy > 1e8 else absf(((y + (1 if sy > 0 else 0)) * 16.0 - a.y) / dy)
 	var guard := 0
+	var corn := 0
 	while (x != x1 or y != y1) and guard < 120:
 		guard += 1
 		if tx < ty:
@@ -471,6 +475,10 @@ func sees(a: Vector2, b: Vector2, low: bool) -> bool:
 			return false
 		if s == 2 and low:
 			return false
+		if s == 3:
+			corn += 1
+			if corn > 2 or (low and a.distance_squared_to(b) > 30.0 * 30.0):
+				return false
 		if _solid[i]:
 			for q in _dyn:
 				if q.grow(1.0).intersects(Rect2(x * 16, y * 16, 16, 16)) and _crosses(a, b, q):
@@ -528,6 +536,8 @@ static func _crosses(a: Vector2, b: Vector2, q: Rect2) -> bool:
 # Talking to the rest of the game
 # --------------------------------------------------------------------------
 func noise(at: Vector2, loud: float, kind: String, src := "") -> void:
+	if at.x > East.EDGE and campus.in_zone(at, "pool_hall"):
+		loud *= East.HALL
 	events.append({"e": "noise", "pos": at, "loud": loud, "kind": kind, "src": src})
 	Sound.emit(self, at, loud, kind, src)
 

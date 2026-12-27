@@ -430,6 +430,8 @@ cupboard("music1", "cabinet", 66, 135, 26, 10, ["cloth", "scrap", "cloth", "ring
 cupboard("art1", "shelf_mid", 88, 135, 36, 10, ["wood", "tape", "cloth", "wood"])
 cupboard("teach_103", "bookshelf", 58, 63, 30, 10, ["cloth", "tape", "bread", "wood"])
 
+eastdef.fixtures(sys.modules[__name__])
+
 for _x in (112, 114.4, 116.8):              # three cubicles along the upper wall of the showers
     prop("shower_stall", _x, 21.2, 28, 14, True)
 
@@ -642,7 +644,7 @@ def export() -> dict:
         sick=M.SICK_SPAWNS, crowd_paths=M.CROWD_PATHS, crowd_stand=M.CROWD_STAND, opening=M.OPENING,
         awnings=[[sx * T, 24 * T - 2, 1 if sx == 41 else 0] for sx in (33, 37, 41, 45, 49)],
         regions=REGIONS, stairs=STAIRS, spots=SPOTS, looks=LOOKS, lights=LIGHTS, signs=SIGNS, buildings=BUILDINGS, places=PLACES,
-        roam=ROAM, far_paths=CROWD_PATHS, far_stand=CROWD_STAND,
+        roam=ROAM, far_paths=CROWD_PATHS, far_stand=CROWD_STAND, east_roam=eastdef.ROAM, east_paths=eastdef.PATHS, east_stand=eastdef.STAND,
     )
 
 
