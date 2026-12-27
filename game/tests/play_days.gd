@@ -225,7 +225,8 @@ static func lockers(b: Bot) -> void:
 	if not await b.travel((w.doors.gate_s as Door)._mid + Vector2(0, -18), 9.0, 90.0) or not await b.travel(w.anchor("shower_in") + Vector2(-14, 0), 16.0, 260.0) or not await b.travel(w.campus.open_near(Items.spot_at(near) + Vector2(0, 14), 6.0), 11.0, 200.0):
 		b.fail("did not get to the lockers alive")
 		return
-	if not await b.tap("s_" + near, 1.0) or not w.flags.has("lock"):
+	await b.stand_off()
+	if not await b.go(w.campus.open_near(Items.spot_at(near) + Vector2(0, 14), 6.0), 11.0) or not await b.tap("s_" + near, 1.0) or not w.flags.has("lock"):
 		b.fail("the locker did not take the pick")
 		return
 	b.o.move = Vector2.DOWN
@@ -234,6 +235,7 @@ static func lockers(b: Bot) -> void:
 	b.halt()
 	for i in 3:
 		if not w.flags.has("lock"):
+			await b.stand_off()
 			if not await b.go(w.campus.open_near(Items.spot_at(near) + Vector2(0, 14), 6.0), 11.0) or not await b.tap("s_" + near, 1.0):
 				b.fail("could not start again")
 				return
@@ -241,6 +243,7 @@ static func lockers(b: Bot) -> void:
 	b.check(Items.at_hand(w, "pick") == n - 1, "three misses break one pick", "%d of %d" % [Items.at_hand(w, "pick"), n])
 	b.check(not w.is_set("searched_" + near), "and the locker is still shut")
 	var had := Items.used(w)
+	await b.stand_off()
 	if not await P.search(b, near):
 		return
 	b.check(w.is_set("picked_" + near) and w.is_set("searched_" + near), "a steady hand opens it")

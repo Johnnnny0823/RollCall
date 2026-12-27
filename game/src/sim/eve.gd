@@ -9,6 +9,7 @@ const T := 16.0
 const START := 1320.0                 ## 22:00
 const PACE := 0.16                    ## minutes a second; it stops short of midnight
 const BED := Vector2(254.6, 210.4) * T
+const BUNKS := {"cen": [Vector2(3993, 3216), 38], "man": [Vector2(3993, 3216), 16], "you": [Vector2(4205, 3216), 38], "yang": [Vector2(4205, 3216), 16]}      ## feet of the bed, px above the floor
 const COPIER := Vector2(90.1, 181.2) * T
 const WEST := 208.0 * T               ## the way to the campus
 const SOUTH := 121.0 * T
@@ -21,10 +22,10 @@ const GOT := ["teacher", "yandere", "wei"]      ## who has something else to say
 const WITH_SHEET := ["teacher", "warden", "magician", "manga", "jiahao", "yandere", "believer", "huang", "qian", "wei", "su", "zhan", "net_head"]
 ## What an act looks like in the sheets of the crowd.
 const LOOKS := {"sleep": "lie", "night": "lie", "fever": "lie", "sleep_desk": "sit", "study": "read", "read": "read", "listen": "floor", "guitar": "guitar", "phone": "phone", "talk": "idle", "sew": "work", "eat": "eat",
-	"game": "play", "dance": "dance", "cards": "floor", "shoot": "dance", "tv": "floor", "brush": "wash", "look": "peek", "couple": "idle", "chess": "floor", "paint": "work", "queue": "idle", "polish": "work",
+	"game": "play", "dance": "dance", "cards": "floor", "shoot": "dance", "tv": "floor", "brush": "eat", "look": "peek", "couple": "idle", "chess": "floor", "paint": "work", "queue": "idle", "polish": "work",
 	"cook": "work", "wash_clothes": "work", "hang_clothes": "work", "lift": "lift", "pushup": "lift", "type": "work", "carry": "work", "pet": "floor", "argue": "work", "towel": "towel", "dry_hair": "towel",
 	"pingpong": "dance", "billiards": "work", "try_on": "idle", "watch_door": "idle", "cut": "floor", "keeper": "idle", "magic": "work", "tarot": "floor", "face_mask": "sit", "count": "work", "film": "phone",
-	"stretch": "lift", "cry": "floor", "comfort": "floor", "water": "eat", "pack": "work", "run_belt": "run", "copy": "work", "repair": "work", "wash": "wash"}
+	"stretch": "lift", "cry": "floor", "comfort": "floor", "water": "eat", "pack": "work", "run_belt": "run", "copy": "work", "repair": "work", "wash": "work"}
 ## id, zone, what to look at, conversation when the player asks about it
 ## Three of them (s2, s6, s5) lie on the straight way to the copy room; the others take a few steps aside.
 const SIGNS := [["s1", "d_lounge", [233.1, 85.0], "eve_s1"], ["s2", "dorm3_cor", [0, 0], ""], ["s3", "d_porter", [281.4, 89.2], "eve_s3"], ["s4", "d2bath_m", [0, 0], ""], ["s5", "dorm_b_cor", [74.6, 193.8], "eve_s5"],
@@ -265,13 +266,21 @@ static func _wake(w: World) -> void:
 	for id: String in ["you", "cen", "man", "yang"]:
 		if w.mates.has(id):
 			var m: Mate = w.mates[id]
-			m.pos = w.campus.open_near(Vector2({"you": 252.6, "cen": 260.6, "man": 262.6, "yang": 257.4}[id], {"you": 203.0, "cen": 203.0, "man": 207.6, "yang": 206.8}[id]) * T)
+			m.pos = w.campus.open_near(Vector2({"you": 261.0, "cen": 248.6, "man": 250.6, "yang": 257.4}[id], {"you": 203.0, "cen": 203.0, "man": 203.0, "yang": 206.8}[id]) * T)
 			m._prev = m.pos
 			m.post = m.pos
 			m.enter("stay")
 	_stand_up(w)
 	_go(w, AWAKE)
 	w.cue("eve_night", w.player.pos)
+
+
+static func bunk(w: World, id: String) -> Array:
+	## Where one of the four lies: all of them while the player dozes; at twenty to three 揚塵家 kneels with a hand on the floor.
+	if w.phase != "eve" or not BUNKS.has(id):
+		return []
+	var step: int = state(w).step
+	return BUNKS[id] if step in [DOZE, SLEEP] or step == AWAKE and id != "yang" else []
 
 
 static func _to_bed(w: World) -> void:
@@ -499,7 +508,7 @@ static func use(w: World, verb: String, arg: Variant) -> void:
 					w.talk(q[3])
 		"eve_mate":
 			var id := "eve_" + String(arg)
-			w.talk(id + "_night" if int(state(w).step) == AWAKE else id)
+			w.talk(id + String({BACK: "_back", AWAKE: "_night", MORNING: "_dawn"}.get(int(state(w).step), "")))
 		"eve_shut":
 			w.mutter(p, "eve_shut")
 		"eve_chat":

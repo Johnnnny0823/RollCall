@@ -738,6 +738,8 @@ static func _choice(w: World, pick: String) -> void:
 			Clubs.picked(w, v)
 		"net":
 			InfoClub.picked(w, v)
+		"club":
+			Clubs.chosen(w, v)
 		"pal":
 			Pals.picked(w, v)
 		"jiahao":
@@ -837,5 +839,11 @@ static func goal(w: World) -> String:
 			var plan: String = w.flags.get("plan", "")
 			if plan == "":
 				return "plan" if not w.is_set("planned") else "free"
+			if plan == "net" and InfoClub.state(w) == "run":
+				return "net_run"
+			if InfoClub.done(w) and w.is_set("net_tell") and InfoClub.within(w, w.player.pos):
+				return "net_tell"
+			if plan == "pals" and Pals.at_home(w, "huang") != Pals.at_home(w, "qian"):
+				return "pals_qian" if Pals.at_home(w, "huang") else "pals_huang"
 			return plan if plan in ["supplies", "gear", "lab", "net", "pals", "door", "rest"] else "find_" + plan
 	return ""

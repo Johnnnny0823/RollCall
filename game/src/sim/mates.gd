@@ -283,6 +283,7 @@ static func flee(w: World, m: Mate) -> void:
 	m.enter("flee")
 	m.drop_path()
 	w.say(m.id, m.id + "_flee")
+	w.saw(m, "")
 	w.note("fled_" + m.id, {"place": w.campus.zone_id(m.hide_at)})
 
 

@@ -627,8 +627,17 @@ func _mate(w: World, m: Mate, alpha: float) -> void:
 	a.low = 0
 	a.shine = 0.0
 	a.flat = 0.0
+	var bunk := Eve.bunk(w, m.id)
+	a.raised = 0.0
+	if not bunk.is_empty():
+		a.at = bunk[0]
+		a.raised = bunk[1]
+		_play(a, "down", int(_t * 0.6 + m.id.hash() % 3))
+		return
 	_turn(a, m.face)
-	if a.act == "rise" and a.act_t < 0.4 and not going:
+	if w.phase == "eve" and m.id == "yang" and int(Eve.state(w).step) == Eve.AWAKE:
+		_play(a, "sit", 0)
+	elif a.act == "rise" and a.act_t < 0.4 and not going:
 		_play(a, "sneak", 1)
 	elif a.act == "shove" and a.act_t < 0.34:
 		_turn(a, a.act_dir)

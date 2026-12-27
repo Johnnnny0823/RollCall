@@ -84,6 +84,11 @@ static func night(w: World) -> void:
 		var at: Vector2 = CHEER * T if LEFT[kind][0] == "cheer" else _place(LEFT[kind][0]) + Vector2(18, 6)
 		for i in int(LEFT[kind][1]):
 			Items.spawn(w, kind, w.campus.open_near(at + Vector2(12 * i, 0)), 1, "left_%s%d" % [kind, i])
+	if w.is_set("magic_pocket"):          # the best trick is the one nobody has noticed yet
+		w.flags.magic_pocket = false
+		Items.give(w, "flash", 1)
+		w.note("magic_pocket")
+		w.mutter(w.player, "magic_pocket")
 
 
 static func _place(id: String) -> Vector2:
@@ -130,6 +135,45 @@ static func meet(w: World, id: String) -> void:
 
 static func cheer(w: World) -> void:
 	w.talk("club_cheer" if _first(w, "cheer") else "club_cheer2")
+
+
+static func chosen(w: World, v: String) -> void:
+	## A small thing to do at every stall. What comes of it is small as well, and shows later.
+	match v:
+		"sleeve":                          # seen through: he gives the card back, and something with it
+			w.flags.magic_pocket = true
+			w.note("club_sleeve")
+			w.talk("club_magic_yes")
+		"card":
+			w.talk("club_magic_no")
+		"dance":
+			w.flags.dance_tip = true
+			w.note("club_danced")
+			w.talk("club_danced")
+		"yell":
+			w.flags.mega_full = true
+			w.note("club_yelled")
+			w.talk("club_yelled")
+		"go":
+			w.note("club_played")
+			Items.gain(w, 10, "go")
+			w.talk("club_played")
+		"aside", "fries":
+			InfoClub.told(w, v)
+		"watch":
+			_answer(w, "dance", "club_watch")
+		"nogo":
+			_answer(w, "go", "club_nogo")
+		"quiet":
+			var q := Sports.who(w, "j0")
+			if q != null:
+				w.mutter(q, "club_sore")
+
+
+static func _answer(w: World, id: String, key: String) -> void:
+	var q := person(w, id)
+	if q != null:
+		w.mutter(q, key)
 
 
 static func _first(w: World, k: String) -> bool:
@@ -321,8 +365,11 @@ static func shout(w: World, th: Thing, to: Vector2) -> void:
 	var p := w.player
 	var d := (to - p.pos).limit_length(MEGA_FAR)
 	w.flags.mega = {"x": p.pos.x + d.x, "y": p.pos.y + d.y, "t": 0.0}
-	p.bag.erase(th.id)
-	w.things.erase(th.id)
+	if w.is_set("mega_full"):             # new batteries: it lasts for a second shout
+		w.flags.mega_full = false
+	else:
+		p.bag.erase(th.id)
+		w.things.erase(th.id)
 	p.throw_t = 0.36
 	p.face = d.normalized()
 	w.cue("mega", p.pos, {"to": p.pos + d})
@@ -348,7 +395,7 @@ static func tools(w: World) -> void:
 static func landed(w: World, th: Thing) -> bool:
 	## True when it is used up.
 	if th.kind == "boom":
-		th._ring = BOOM_T
+		th._ring = BOOM_T * (1.5 if w.is_set("dance_tip") else 1.0)
 		w.note("used_boom")
 		return false
 	if th.kind != "flash":

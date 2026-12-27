@@ -20,6 +20,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chars import CAST, ROLES, role_char  # noqa: E402
 from people_friends import CAST5  # noqa: E402
 from portraits_cast import FRIENDS5, MATES, PALETTE  # noqa: E402
+from portraits_club import CLUB6, FAIR, LOOKS, NAMED  # noqa: E402
+from portraits_club import PALETTE as PALETTE6  # noqa: E402
 from portraits_kit import INKR, ORG, PLASTER, RED, SIZE, SKY, TILE, WOOD, hair_key, moved, new, shrug, skin_key, spans, stack, sweat  # noqa: E402
 from portraits_scene import SCENE  # noqa: E402
 from portraits_suit import SUIT, suit  # noqa: E402
@@ -161,7 +163,7 @@ def player(mood: str) -> Img:
 
 
 # rows of the sheet; new people come after the old ones
-PEOPLE = {"player": player, **{n: MATES[n] for n in ("cen", "you", "man")}, **SCENE, "suit": suit, "yang": MATES["yang"], **FRIENDS5}
+PEOPLE = {"player": player, **{n: MATES[n] for n in ("cen", "you", "man")}, **SCENE, "suit": suit, "yang": MATES["yang"], **FRIENDS5, **CLUB6}
 
 
 # --------------------------------------------------------------------------
@@ -194,9 +196,9 @@ def check() -> None:
     bad = [f"{os.path.basename(p)} changed when built again" for p, b in zip(files, before) if C.sha(p) != b]
     for p, b in zip(files, before):
         print(f"  {b[:16]}  {os.path.basename(p)}")
-    figures = [*CAST.values(), *(role_char(n, False) for n in ROLES), SUIT, *CAST5.values()]
+    figures = [*CAST.values(), *(role_char(n, False) for n in ROLES), SUIT, *CAST5.values(), FAIR[14], FAIR[17], LOOKS[24], LOOKS[25], LOOKS[27], NAMED["seven"], NAMED["cheer"]]
     cast = {c for ch in figures for t in (ch.key, ch.okey) for c in t.values()}
-    colours = cast | PALETTE | C.ledger(["chars", "people_friends", "portraits_kit", "portraits_plate", "portraits_scene", "portraits_suit", "portraits_cast", "portraits"], lambda: P.draw_all())
+    colours = cast | PALETTE | PALETTE6 | C.ledger(["chars", "people_friends", "portraits_kit", "portraits_plate", "portraits_scene", "portraits_suit", "portraits_cast", "portraits_club", "portraits"], lambda: P.draw_all())
     bad += C.records("portraits.png", "portraits.json", names(), set(), (), colours)
     C.verdict("portraits", bad)
 

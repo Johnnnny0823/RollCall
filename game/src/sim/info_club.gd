@@ -27,6 +27,7 @@ const HORNS := {"teach": Vector2(43.4, 81.0), "union": Vector2(93.4, 81.0), "biz
 const HORN_T := 14.0
 const L_CALL := 46.0
 const CALLED := 10                             ## so many of those at the classroom doors turn round
+const AWAY := "lib"                            ## where he sends those who are left at his own door
 
 
 static func him(w: World) -> Passer:
@@ -45,11 +46,19 @@ static func done(w: World) -> bool:
 	return state(w) == "done"
 
 
+static func within(w: World, at: Vector2) -> bool:
+	## In the room with him. Whoever leans against the door from inside stands in the thickness of the wall.
+	if w.campus.in_zone(at, ROOM):
+		return true
+	var r: Rect2 = (w.doors[ROOM] as Door)._rect
+	return Rect2(r.position.x, r.position.y - 3.0 * T, r.size.x, 3.0 * T).has_point(at)
+
+
 static func company(w: World) -> int:
 	## Everybody in the server room with him.
-	var n := 1 if w.campus.in_zone(w.player.pos, ROOM) else 0
+	var n := 1 if within(w, w.player.pos) else 0
 	for m: Mate in w.mates.values():
-		if not m.mode in ["dead", "gone"] and w.campus.in_zone(m.pos, ROOM):
+		if not m.mode in ["dead", "gone"] and within(w, m.pos):
 			n += 1
 	return n
 
@@ -119,6 +128,17 @@ static func stall(w: World) -> void:
 		w.talk("club_net2")
 
 
+static func told(w: World, v: String) -> void:
+	## Two steps aside there are people as well, but he gets one useful sentence out.
+	var q := w.passer("c_net")
+	if v == "aside":
+		w.flags.net_aside = true
+		w.note("net_aside")
+		w.talk("club_net_aside")
+	elif q != null:
+		w.mutter(q, "club_fries")
+
+
 # --------------------------------------------------------------------------
 # The days after
 # --------------------------------------------------------------------------
@@ -160,6 +180,7 @@ static func step(w: World) -> void:
 		_hint(w)
 		if q != null and q.mode == "act":
 			_nerves(w, q)
+		_tell(w)
 	if state(w) == "run":
 		_run(w)
 	_calling(w)
@@ -183,7 +204,7 @@ static func reach(w: World, out: Array[Dictionary]) -> void:
 	if w.day < 2 or not w.phase in ["dawn", "night"]:
 		return
 	var p := w.player
-	if state(w) != "" and not w.is_set("net_key") and not done(w):
+	if (state(w) != "" or w.is_set("net_aside")) and not w.is_set("net_key") and not done(w):
 		var at := DRAWER * T
 		var d := at.distance_to(p.pos)
 		if d < 30.0:
@@ -237,7 +258,10 @@ static func meet(w: World) -> void:
 
 static func _after(w: World, q: Passer) -> void:
 	## He has known for days. It takes a room with nobody else in it to get that out of him.
-	if w.is_set("net_file"):
+	if w.is_set("net_tell"):
+		w.flags.net_tell = false
+		w.talk("net_done")
+	elif w.is_set("net_file"):
 		w.talk("net_after")
 	elif shy(w):
 		w.talk("net_after" if w.is_set("net_hush") else "net_hush")
@@ -292,7 +316,7 @@ static func _battery(w: World) -> Thing:
 static func _inside(w: World) -> int:
 	var n := 0
 	for s in w.sick:
-		if s.hp > 0.0 and s.delay <= 0.0 and s.pos.distance_squared_to(SEAT * T) < 400.0 * 400.0 and w.campus.in_zone(s.pos, ROOM):
+		if s.hp > 0.0 and s.delay <= 0.0 and s.pos.distance_squared_to(SEAT * T) < 400.0 * 400.0 and within(w, s.pos):
 			n += 1
 	return n
 
@@ -312,7 +336,7 @@ static func _run(w: World) -> void:
 		w.flags.net_t = t + Tune.DT * 6.0 * (SHY if shy(w) else 1.0)
 		for k: int in [1, 2]:
 			if t < TIME * k / 3.0 and w.flags.net_t >= TIME * k / 3.0:
-				_radio(w, "net_part%d" % k) if not w.campus.in_zone(w.player.pos, ROOM) else w.mutter(him(w), "net_part%d" % k)
+				_radio(w, "net_part%d" % k) if not within(w, w.player.pos) else w.mutter(him(w), "net_part%d" % k)
 	elif Story._add(w, "net_bad", Tune.DT * 6.0) > BREAK:
 		w.flags.net = "off"
 		w.cue("net_off", at)
@@ -343,10 +367,23 @@ static func _through(w: World) -> void:
 	w.cue("net_done", SEAT * T)
 	w.note("net_done")
 	Items.gain(w, 16, "net")
-	if w.campus.in_zone(w.player.pos, ROOM) and Story.quiet(w):
-		w.talk("net_done")
-	else:
+	w.flags.net_tell = true
+	var door: Door = w.doors[ROOM]
+	var left := w.sick.filter(func(s: Sick) -> bool: return s.hp > 0.0 and s.delay <= 0.0 and w.campus.region_of(s.pos) == w.campus.region_of(door._mid) and s.pos.distance_to(door._mid) < 420.0 and not within(w, s.pos))
+	if not left.is_empty():
+		_ring(w, AWAY, left)           # every loudspeaker is connected now, and he shows at once what that is good for
+	if not within(w, w.player.pos):
 		_radio(w, "net_done_radio")
+	elif not left.is_empty():
+		w.mutter(him(w), "net_shoo")
+	_tell(w)
+
+
+static func _tell(w: World) -> void:
+	## What the others wrote, as soon as nobody is beating against the door any more.
+	if w.is_set("net_tell") and done(w) and within(w, w.player.pos) and him(w) != null and _inside(w) == 0 and not _beaten(w) and Story.quiet(w):
+		w.flags.net_tell = false
+		w.talk("net_done")
 
 
 # --------------------------------------------------------------------------
@@ -360,19 +397,21 @@ static func call_out(w: World, place: String) -> void:
 	if not can_call(w) or not HORNS.has(place):
 		return
 	w.flags.net_call = place
-	w.flags.net_call_t = HORN_T
 	w.note("net_call_%d" % w.day, {"place": place})
-	w.cue("horn", HORNS[place] * T, {"place": place})
 	_radio(w, "net_call")
+	_ring(w, place, w.sick.filter(func(s: Sick) -> bool: return s.group == "wave" and s.hp > 0.0 and s.tgt == "" and s.kind != "breaker" and not w.campus.in_zone(s.pos, "base")).slice(0, CALLED))
+
+
+static func _ring(w: World, place: String, them: Array) -> void:
+	## A loudspeaker starts, and these go there.
+	w.flags.net_call_at = place
+	w.flags.net_call_t = HORN_T
+	w.cue("horn", HORNS[place] * T, {"place": place})
 	var at := w.campus.open_near(HORNS[place] * T)
-	var n := 0
-	for s in w.sick:
-		if n >= CALLED:
-			break
-		if s.group != "wave" or s.hp <= 0.0 or s.tgt != "" or s.kind == "breaker" or w.campus.in_zone(s.pos, "base"):
-			continue
-		n += 1
+	for s: Sick in them:
 		s.group = "lane"
+		s.tgt = ""
+		s.notice = 0.0
 		s.calm_post = ""
 		s.door = ""
 		s.goal = at + Setup._jit(w, 26.0)
@@ -390,5 +429,5 @@ static func _calling(w: World) -> void:
 		return
 	w.flags.net_call_t = maxf(0.0, t - Tune.DT)
 	if int(t / 1.6) != int(float(w.flags.net_call_t) / 1.6):
-		var at: Vector2 = HORNS[w.flags.net_call] * T
+		var at: Vector2 = HORNS[w.flags.get("net_call_at", w.flags.get("net_call", AWAY))] * T
 		w.noise(at, L_CALL, "horn", "horn")

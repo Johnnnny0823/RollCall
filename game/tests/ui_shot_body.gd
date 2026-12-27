@@ -1093,6 +1093,21 @@ func shot_recap() -> void:
 	await _panel("recap", "")
 	await still(2.6)
 	await snap("recap_days_few")
+	hud._drop_panel()
+	_later(4, ["man"])                                     # everything at once: people far away, everybody fetched, the line open
+	for id: String in w.mates:
+		if id != "man":
+			w.mates[id].last_place = "e202"
+	w.flags.net = "done"
+	for id: String in Pals.COME:
+		w.flags["pal_" + id] = "home"
+	w.flags.pal_alone_su = true
+	for key: String in ["found_man", "baby_home", "bus_story", "fed_stu", "met_zhe", "suit_left"]:
+		w.note(key)
+	w.flags.ending = "days"
+	await _panel("recap", "")
+	await still(2.6)
+	await snap("recap_days_full")
 
 
 func _later(day: int, home: Array) -> void:

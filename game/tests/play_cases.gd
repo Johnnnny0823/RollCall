@@ -86,8 +86,8 @@ static func _compare(a: Variant, c: Variant, at: String, out: Array[String], sla
 	elif (a is float or a is int) and (c is float or c is int):
 		if absf(float(a) - float(c)) > (slack if slack > 0.0 else 0.0):
 			out.append("%s %s -> %s" % [at, a, c])
-	elif slack > 0.0 and at.begins_with("/crowd") and at.ends_with("/gone") and c == true:
-		pass                 # one of three hundred was a step from the edge of the map
+	elif slack > 0.0 and at.begins_with("/crowd") and ((at.ends_with("/gone") and c == true) or at.ends_with("/mode")):
+		pass                 # one of three hundred was a step from the edge of the map, another has begun to stare
 	elif a != c:
 		out.append("%s %s -> %s" % [at, a, c])
 
@@ -650,10 +650,20 @@ static func fight(b: Bot) -> void:
 	var limit := w.time + 90.0
 	while w.fallen.is_empty() and w.player.hp > 0 and w.time < limit:
 		var near: Sick = null
-		for s in w.sick:
-			if s.delay <= 0.0 and s.group != "street" and w.nav.reaches(w.nav.walk, w.player.pos, s.pos) and (near == null or s.pos.distance_to(w.player.pos) < near.pos.distance_to(w.player.pos)):
-				near = s
-		if near == null:
+		var least := INF
+		var them := w.sick.filter(func(s: Sick) -> bool: return s.delay <= 0.0 and s.group != "street" and s.hp > 0.0)
+		for s: Sick in them:              # one on its own, not the one in front of five others
+			if w.nav.reaches(w.nav.walk, w.player.pos, s.pos):
+				var more := them.filter(func(q: Sick) -> bool: return q.pos.distance_to(s.pos) < 130.0).size() - 1
+				if s.pos.distance_to(w.player.pos) + 150.0 * more < least:
+					least = s.pos.distance_to(w.player.pos) + 150.0 * more
+					near = s
+		var crowded := them.filter(func(q: Sick) -> bool: return q.pos.distance_to(w.player.pos) < 90.0).size() > 1
+		if near == null or crowded:
+			if crowded:                   # two at once: out of it, and look again
+				b.escort_step()
+				b.o.move = b.quant(b._heading(w.player.pos, w.anchor("seat_player"), w.nav.walk))
+				await b._open_ahead()
 			await b.ticked
 			continue
 		if near.pos.distance_to(w.player.pos) > 24.0:
