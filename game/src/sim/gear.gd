@@ -555,7 +555,7 @@ static func door_hit(w: World, d: Door, power: float, angry: bool) -> void:
 	for m: Mate in w.mates.values():
 		if m.brace == d.id and m.mode == "hold" and m.pos.distance_to(d._mid) < 30.0:
 			soft *= Tune.BRACE_MATE
-	if Clubs.holding(w, d.id):
+	if Clubs.holding(w, d.id) or Pals.holding(w, d.id):
 		soft *= Tune.BRACE_MATE
 	var before := d.hp
 	power *= soft
@@ -566,6 +566,8 @@ static func door_hit(w: World, d: Door, power: float, angry: bool) -> void:
 		if d.plank <= 0.0:
 			w._dirty = true
 			w.cue("plank_broken", d._mid, {"id": d.id})
+	if power >= d.hp and Pals.last_stand(w, d):
+		return
 	d.hp -= power
 	d._shake = 1.0 if angry else 0.45
 	w.cue("bang", d._mid, {"id": d.id, "angry": angry, "hp": d.hp / d._hp_max, "kind": d._kind})

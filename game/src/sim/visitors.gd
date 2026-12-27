@@ -28,19 +28,19 @@ static func step(w: World) -> void:
 			continue
 		var turn := w.tick_n + q._n
 		var many := 1.0
-		if not q.mode in ["act", "race"] and at.distance_squared_to(q.pos) > FAR * FAR:
+		if not q.mode in ["act", "race", "tag"] and at.distance_squared_to(q.pos) > FAR * FAR:
 			var every := 4 if q.mode in ["flee", "trip"] else 6
 			if turn % every != 0:
 				continue
 			many = every
 		q.t += Tune.DT * many
-		if panic and (many > 1.0 or turn % 6 == 0) and not q.mode in ["flee", "trip", "hit", "down", "act", "race", "hide"]:
+		if panic and (many > 1.0 or turn % 6 == 0) and not q.mode in ["flee", "trip", "hit", "down", "act", "race", "tag", "hide"]:
 			_startle(w, q)
 		match q.mode:
 			"act":
 				_perform(w, q)
-			"race":
-				pass                     # Sports moves their feet
+			"race", "tag":
+				pass                     # Sports and Pals move their feet
 			"hit":
 				q.vel = q.vel.move_toward(Vector2.ZERO, 5.0)
 				if q.t > 0.5:
@@ -341,6 +341,8 @@ static func _unseen(w: World, q: Passer) -> void:
 
 
 static func caught(w: World, q: Passer, s: Sick) -> void:
+	if Pals.slips(w, q, s):
+		return
 	q.enter("hit")
 	q.going = false
 	q.face = (s.pos - q.pos).normalized()
@@ -397,7 +399,7 @@ static func _late(w: World) -> void:
 	for i in w.lying.size():
 		var q := w.lying[i]
 		var far := q.pos.distance_to(w.player.pos)
-		if q.covered or far < 74.0 or far > 210.0 or q.kind == "child" or not w.sees(w.player.pos, q.pos, false):
+		if q.covered or far < 74.0 or far > 210.0 or q.kind == "child" or q.who == "manga" or not w.sees(w.player.pos, q.pos, false):
 			continue
 		if Outbreak.rise(w, q, true):
 			w.flags.late_n = int(w.flags.get("late_n", 0)) + 1

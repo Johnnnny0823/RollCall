@@ -17,6 +17,7 @@ func _init() -> void:
 func all() -> Dictionary:
 	return {"eve_room": eve_room, "eve_next": eve_next, "eve_lounge": eve_lounge, "eve_bath": eve_bath, "eve_games": eve_games, "eve_net": eve_net, "eve_corridor": eve_corridor, "eve_court": eve_court, "eve_fever": eve_fever, "eve_awake": eve_awake, "eve_dawn": eve_dawn, "eve_lobby": eve_lobby, "eve_window": eve_window, "eve_copy": eve_copy,
 		"sport_relay": sport.bind("relay", 21.0, Sports.lap(0.04)), "sport_hand": sport.bind("relay", 23.6, Sports.lap(0.5)), "sport_tug": sport.bind("tug", 20.0, Sports.TUG * 16.0 + Vector2(0, 60)), "sport_dash": sport.bind("dash", 17.6, Vector2(176, 36) * 16.0), "sport_wait": sport.bind("relay", 13.0, Sports.CAP * 16.0 + Vector2(0, 30), true), "sport_seven": sport_seven, "club_magic": club.bind(Vector2(51.5, 85.5)), "club_go": club.bind(Vector2(52.4, 94.0)), "club_dance": club.bind(Vector2(27.0, 31.5)), "club_map": club_map, "club_flash": club_flash, "club_net": club.bind(Vector2(78.4, 85.4)), "club_left": club_left, "net_room": net_room.bind(""), "net_run": net_room.bind("run"), "net_done": net_room.bind("done"),
+		"pal_home": pal_home, "pal_door": pal_home.bind(true), "pal_huang": pal_hiding.bind("huang"), "pal_qian": pal_hiding.bind("qian"), "pal_jiahao": pal_hiding.bind("jiahao"), "pal_su": pal_hiding.bind("su"), "pal_wei": pal_hiding.bind("wei"), "pal_zhan": pal_hiding.bind("zhan"), "pal_follow": pal_follow, "fan_run": fan.bind(1.9), "fan_book": fan.bind(6.0),
 		"day_stage": day_stage, "night_stage": night_stage, "dawn_base": dawn_base, "corridor": corridor, "clinic": clinic, "cart": cart, "barricade": barricade,
 		"home": home, "yard": yard, "stalls": stalls, "push": push, "shove": shove, "tell": tell, "hurt": hurt, "throw": throw_can, "flicker": flicker,
 		"blackout": blackout, "bolt": bolt, "rest": rest, "roll": roll, "glass": glass, "siege": siege, "pack_1": pack.bind(1.6), "pack_2": pack.bind(4.2), "pack_3": pack.bind(8.6), "pack_4": pack.bind(16.0), "siege_day": siege.bind(true), "base_day": base_day, "down": down, "dev": dev, "hidden": hidden, "doors": doors, "lock_day": lock_day, "lock_night": lock_night, "lock_dawn": lock_dawn,
@@ -1474,6 +1475,64 @@ func club_map() -> void:
 	var q := Clubs.person(w, "go")
 	place(w.player, w.campus.open_near(q.pos + Vector2(14, 16)), Vector2.UP)
 	play(0.5)
+
+
+func _pals_day() -> void:
+	bind(Scenes.dawn(4, ["cen", "you", "man"], "a"))
+	w.flags.friends = true
+	w.day = 2
+	w.clock = 640.0
+	Days.morning(w)
+	w.phase = "dawn"
+	w.flags.rolled = true
+	Pals.morning(w)
+
+
+func pal_home(night := false) -> void:
+	_pals_day()
+	for who: String in Pals.COME:
+		var q := w.passer("pal_" + who)
+		q.pos = w.campus.open_near(Pals.AT[who][2] * 16.0)
+		q._prev = q.pos
+		Pals._arrive(w, q)
+	place(w.player, w.campus.open_near(Vector2(9.0, 11.0) * 16.0), Vector2.RIGHT)
+	if night:
+		w.flags.jiahao = "told"
+		w.phase = "night"
+		w.clock = 1200.0
+		for who: String in ["huang", "jiahao"]:
+			Pals._post(w, w.passer("pal_" + who))
+	play(4.0)
+
+
+func pal_hiding(who: String) -> void:
+	_pals_day()
+	w.sick.clear()
+	var q := w.passer("pal_" + who)
+	place(w.player, w.campus.open_near(q.pos + Vector2(26, 14)), q.pos - w.player.pos)
+	play(1.2)
+
+
+func pal_follow() -> void:
+	_pals_day()
+	var q := w.passer("pal_huang")
+	place(w.player, w.campus.open_near(Vector2(60.0, 52.0) * 16.0), Vector2.LEFT)
+	q.pos = w.player.pos + Vector2(34, 2)
+	q._prev = q.pos
+	q.mode = "tag"
+	w.flags.pal_huang = "come"
+	play(0.8)
+
+
+func fan(at: float) -> void:
+	bind(Scenes.day(3, "a", 1.0))
+	w.flags.tested = true
+	w.flags.place = "a"
+	place(w.player, w.campus.open_near(Vector2(72, 24) * 16.0), Vector2.RIGHT)
+	Cuts.start(w, "gate")
+	Cuts.stop(w)
+	place(w.player, w.campus.open_near(Vector2(72, 24) * 16.0), Vector2.RIGHT)
+	play(at)
 
 
 func net_room(how: String) -> void:

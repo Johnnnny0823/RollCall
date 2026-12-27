@@ -28,6 +28,7 @@ static func step(w: World, o: Orders) -> void:
 		"dawn":
 			_dawn(w)
 			_street_end(w)
+	Pals.step(w)
 
 
 static func _street_end(w: World) -> void:
@@ -737,6 +738,12 @@ static func _choice(w: World, pick: String) -> void:
 			Clubs.picked(w, v)
 		"net":
 			InfoClub.picked(w, v)
+		"pal":
+			Pals.picked(w, v)
+		"jiahao":
+			Pals.jiahao(w, v)
+		"day":
+			Pals.shown(w, v)
 		"call":
 			InfoClub.call_out(w, v)
 		_:
@@ -772,6 +779,8 @@ static func _finish(w: World, how: String) -> void:
 # --------------------------------------------------------------------------
 static func talk(w: World, id: String) -> void:
 	var base := id + "_talk"
+	if w.phase == "day" and Pals.afternoon(w, id):
+		return
 	if w.phase == "dawn":
 		base = id + "_dawn"
 	elif w.phase == "night":
@@ -828,5 +837,5 @@ static func goal(w: World) -> String:
 			var plan: String = w.flags.get("plan", "")
 			if plan == "":
 				return "plan" if not w.is_set("planned") else "free"
-			return plan if plan in ["supplies", "gear", "lab", "net", "door", "rest"] else "find_" + plan
+			return plan if plan in ["supplies", "gear", "lab", "net", "pals", "door", "rest"] else "find_" + plan
 	return ""

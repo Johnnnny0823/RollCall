@@ -18,6 +18,7 @@ const BREAK := 12.0                            ## so long he goes on with one of
 const L_FAN := 30.0
 const COST := 8.0                              ## seconds of charge the machines swallow at least
 const PACK := 6
+const BOX := [["bread", 2], ["bandage", 2], ["tape", 2]]      ## what he had put aside for himself
 const SHY := 0.75                              ## how fast it goes when his hands shake
 const LAPS := [Vector2(158.6, 139.9), Vector2(161.4, 141.0), Vector2(159.8, 138.4), Vector2(162.0, 139.2)]
 const FROM := [Vector2(73.0, 114.6), Vector2(71.6, 116.2), Vector2(74.0, 116.6), Vector2(101.5, 122.2), Vector2(103.0, 123.4), Vector2(100.2, 123.8)]
@@ -224,7 +225,7 @@ static func meet(w: World) -> void:
 		"run":
 			w.mutter(q, "net_wait")
 		"done":
-			w.talk("net_after")
+			_after(w, q)
 		"off":
 			w.talk("net_again")
 		_:
@@ -232,6 +233,28 @@ static func meet(w: World) -> void:
 				w.flags.net = "met"
 				w.note("net_met")
 			w.talk("net_crowd" if shy(w) else "net_ask")
+
+
+static func _after(w: World, q: Passer) -> void:
+	## He has known for days. It takes a room with nobody else in it to get that out of him.
+	if w.is_set("net_file"):
+		w.talk("net_after")
+	elif shy(w):
+		w.talk("net_after" if w.is_set("net_hush") else "net_hush")
+		w.flags.net_hush = true
+	else:
+		w.flags.net_file = true
+		w.note("net_file")
+		w.talk("net_secret")
+		for i in BOX.size():
+			Items.spawn(w, BOX[i][0], w.campus.open_near(q.pos + Vector2(-14 + 14 * i, 18)), BOX[i][1], "net_box%d" % i)
+		checked(w)
+
+
+static func checked(w: World) -> void:
+	## The page from the ministry next to the notebook of the one who had read three hundred volumes.
+	if w.is_set("net_file") and w.is_set("rules"):
+		w.note("rules_checked")
 
 
 static func picked(w: World, v: String) -> void:

@@ -60,6 +60,10 @@ func event(e: Dictionary, w: World, at: Vector2) -> bool:
 			d.away(w, "net_on", at, 16.0, -3.0, 0.7)
 		"net_done":
 			d.own("net_done")
+		"drum":
+			d.away(w, "drum", at, 26.0)
+		"stand":
+			d.away(w, "stand", at, 22.0)
 		"gun":
 			d.away(w, "gun", at, 70.0)
 		"boom":

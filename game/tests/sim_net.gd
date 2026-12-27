@@ -208,6 +208,25 @@ func _nervous() -> void:
 	w.sick.erase(s)
 	run(6.0)
 	ok(q.role == "net_head" and q.anim == "work" and q.pos.distance_to(InfoClub.SEAT * 16.0) < 20.0, "then he sits down again as if nothing had been")
+	# what he has known all along
+	w.flags.net = "done"
+	w.flags.rules = true
+	w.sick.clear()
+	m.pos = w.campus.open_near(q.pos + Vector2(24, 12))
+	m.mode = "stay"
+	_put(q.pos + Vector2(14, 10))
+	ok(InfoClub.shy(w), "with two people beside him")
+	InfoClub.meet(w)
+	run(0.1)
+	ok(talks.back() == "net_hush" and not w.is_set("net_file"), "he has something to say and does not get it out")
+	m.pos = w.anchor("seat_cen")
+	InfoClub.meet(w)
+	run(0.1)
+	ok(talks.back() == "net_secret" and w.is_set("net_file") and w.noted("net_file"), "alone he tells it all")
+	ok(w.things.has("net_box0") and w.things.has("net_box2") and w.noted("rules_checked"), "with what he had put aside, and three rules are wrong")
+	InfoClub.meet(w)
+	run(0.1)
+	ok(talks.back() == "net_after", "once is enough")
 
 
 func _waiting() -> int:

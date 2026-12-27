@@ -53,6 +53,7 @@ func _field() -> Array[Sick]:
 	Outbreak.panic(w)
 	run(26.0)
 	w.sick = w.sick.filter(func(s: Sick) -> bool: return s.pos.distance_to(Vector2(176, 25) * 16.0) > 900.0)
+	w.crowd.assign(w.crowd.filter(func(q: Passer) -> bool: return q.pos.distance_to(Vector2(176, 25) * 16.0) > 900.0))      # or they go after those
 	place(w.player, Vector2(168, 30) * 16.0)
 	var out: Array[Sick] = []
 	for i in 6:

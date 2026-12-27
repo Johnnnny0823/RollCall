@@ -56,12 +56,16 @@ static func meet(w: World, id: String) -> void:
 	if w.phase == "day":
 		var again := w.is_set("chat_" + q.who)
 		w.flags["chat_" + q.who] = true
+		if q.who == "jiahao":
+			w.talk(Pals.fair_talk(w, again))
+			return
 		var more := "fair_%s2" % q.who
 		w.talk(more if again and EveLines.TALK.has(more) else "fair_" + q.who)
 		return
 	if not w.is_set("three_told"):
 		w.flags.three_told = w.time
 		w.note("three")
+		w.note("pals_where")
 		w.talk("three_morning")
 		for i in GIFT.size():
 			Items.spawn(w, GIFT[i][0], w.campus.open_near(q.pos + Vector2(-14 + 14 * i, 14)), GIFT[i][1], "three_%d" % i)

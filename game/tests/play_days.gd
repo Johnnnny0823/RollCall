@@ -56,14 +56,17 @@ static func talk_box(b: Bot) -> void:
 		await C.frames(b, 8)
 		b.check(_talking(b) and not b.main.menu.is_open(), "the %s key does not end it" % a, b.main.hud.panel_name)
 	var n := 0
-	while _talking(b) and n < 30:
+	while _talking(b) and n < 150:             # without a window there is one character to a line
 		n += 1
 		b._key(KEY_ENTER)
 		await C.frames(b, 25)
 		if _talking(b) and b.main.hud.panel.asking_now():
+			await b.main.get_tree().create_timer(0.6).timeout      # an answer is not taken from somebody hammering on the keys
 			b._key(KEY_1)
 			await C.frames(b, 25)
-	b.check(not _talking(b), "Enter leads through to the end", "%d presses" % n)
+	b.check(not _talking(b), "Enter leads through to the end", "window %s, %d presses%s" % [UiLook.size, n, "" if not _talking(b) else ", page %d of %d, %s" % [p.page if is_instance_valid(p) else -1, b.main.hud.panel.pages.size(), str(b.main.hud.panel.pages[b.main.hud.panel.page].rows)]])
+	if _talking(b):
+		return
 	await C.frames(b, 30)
 	b.check(not b.main.hud.blocks_game() and w.time > t0, "and the world goes on")
 	b.check(not _talking(b), "the last press does not start it all over")
@@ -599,3 +602,75 @@ static func info_call(b: Bot) -> void:
 	b.check(w.flags.get("net_call", "") == "union" and w.noted("net_call_%d" % w.day), "the student centre rings")
 	var left := w.sick.filter(func(s: Sick) -> bool: return s.group == "wave").size()
 	b.check(left < n, "part of the pack turns round", "%d of %d left" % [left, n])
+
+
+static func fan_book(b: Bot) -> void:
+	## Rule number one, rule number four, and what is left of the other eight.
+	if not await P.afternoon(b, "b", []):
+		return
+	var w := b.w
+	if not await b.until(func() -> bool: return w.is_set("strange") or w.flags.has("cut"), 90.0):
+		b.fail("the afternoon did not end")
+		return
+	b.halt()
+	b.check(await _until_frame(b, func() -> bool: return w.phase == "siren", 6000), "it starts")
+	b.check(w.flags.get("fan", "") == "call", "somebody is looking for company", w.flags.get("fan", ""))
+	b.check(await b.until(func() -> bool: return w.flags.get("fan", "") == "dead", 26.0), "and does not get far", "hp %d" % w.player.hp)
+	b.check(w.noted("fan_dead") or w.noted("fan_heard"), "the player was there", "seen" if w.noted("fan_dead") else "heard")
+	var th: Thing = w.things.get("notes")
+	b.check(th != null and await b.travel(w.campus.open_near(th.pos), 12.0, 40.0) and await b.tap("notes", 6.0), "the notebook is picked up", "hp %d" % w.player.hp)
+	b.check(await _until_frame(b, func() -> bool: return w.is_set("rules"), 60) and w.noted("fan_book"), "ten rules")
+
+
+static func _bring(b: Bot, q: Passer, goal: Vector2, limit: float) -> bool:
+	## Home with somebody behind: turn round for whoever is after them, and do not run away from them.
+	var w := b.w
+	var end := w.time + limit
+	b._path = PackedVector2Array()
+	while w.player.pos.distance_to(goal) > 12.0:
+		if w.time > end or w.player.hp <= 0:
+			b.halt()
+			return false
+		var foe: Sick = null
+		for s in w.sick:
+			if s.tgt == q.id and s.mode in ["chase", "windup", "lunge"] and s.pos.distance_to(q.pos) < 90.0 and (foe == null or s.pos.distance_to(q.pos) < foe.pos.distance_to(q.pos)):
+				foe = s
+		b.escort_step()
+		if foe != null and b.threats(110.0).size() <= 2 and foe.pos.distance_to(w.player.pos) < 64.0:      # against more than two one keeps going
+			b.o.sneak = false
+			b.o.run = false
+			b.o.move = b.quant(b._heading(w.player.pos, foe.pos, w.nav.walk))
+			if foe.pos.distance_to(w.player.pos) < 27.0 and w.player.shove_t <= 0.0 and w.player.swing_t <= 0.0:
+				b.hit(foe.pos)
+		elif q.pos.distance_to(w.player.pos) > 70.0 and b.threats(60.0).is_empty():
+			b.o.move = Vector2.ZERO
+		else:
+			b.o.move = b.quant(b._heading(w.player.pos, goal, w.nav.walk))
+		await b._open_ahead()
+		await b.ticked
+	b.halt()
+	return true
+
+
+static func bring_back(b: Bot) -> void:
+	## One of the five sits in the gym. He comes along, and at night the front door is his.
+	if not await _start_day(b):
+		return
+	var w := b.w
+	var q := w.passer("pal_huang")
+	b.check(q != null and Pals.state(w, "huang") == "", "somebody is hiding in the gym")
+	b._picking = false
+	if not await b.travel((w.doors.gate_s as Door)._mid + Vector2(0, -18), 9.0, 90.0):
+		return
+	var d: Door = w.doors.fitness
+	b.check(await b.travel(w.campus.open_near(d._mid + Vector2(-22, 0)), 9.0, 400.0), "into the gym", "hp %d" % w.player.hp)
+	if d.open:
+		await b.tap("fitness", 2.0)
+	await b.stand_off()
+	b.check(await b.go(w.campus.open_near(q.pos + Vector2(16, 8)), 10.0), "to him", "hp %d" % w.player.hp)
+	b.check(await b.until(func() -> bool: return Story.quiet(w), 20.0) and await b.reply("p_pal_huang", "pal:huang") and await b.until(func() -> bool: return Pals.state(w, "huang") == "come", 3.0), "he comes along", Pals.state(w, "huang"))
+	await C.frames(b, 60)
+	b.check(await _bring(b, q, (w.doors.gate_s as Door)._mid + Vector2(0, 18), 400.0), "back to the south gate", "hp %d, he is %.0f px away, %s" % [w.player.hp, q.pos.distance_to(w.player.pos), Pals.state(w, "huang")])
+	b.check(await _bring(b, q, w.anchor("seat_player") + Vector2(0, 14), 160.0), "and to the classroom")
+	b.check(await b.until(func() -> bool: return Pals.at_home(w, "huang"), 25.0), "with him", "%s, hp %d" % [Pals.state(w, "huang"), w.player.hp])
+	b.check(w.noted("pal_huang"), "it is in the book")

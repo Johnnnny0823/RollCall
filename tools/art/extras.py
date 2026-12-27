@@ -113,7 +113,7 @@ def save_icon() -> None:
 FILES = [os.path.join(ART, "extra.png"), os.path.join(DATA, "extras.json"), os.path.join(ART, "icon.png"), os.path.join(ART, "icon.ico")]
 DOORS = ["door_slide_h", "door_slide_h2", "door_metal_h", "door_shutter_h", "door_gate_v", "door_slide_v"]
 MODULES = ["extras_bits", "extras_doors", "extras_ui", "extras_logo", "extras_items"]
-FOUND = ["mop", "bat", "spike", "spear", "sleeve", "pad", "pack", "cloth", "tape", "wood", "scrap", "bandage", "ring", "bread"]
+FOUND = ["mop", "bat", "spike", "spear", "sleeve", "pad", "pack", "cloth", "tape", "wood", "scrap", "bandage", "ring", "bread", "boom", "mega", "flash"]
 
 
 def wanted() -> list[str]:
@@ -126,7 +126,7 @@ def wanted() -> list[str]:
     n += ["ui_tick", "ui_cross", "ui_circle", "ui_bandage", "ui_radio"] + [f"ui_battery{i}" for i in range(5)] + ["ui_ear", "ui_eye", "ui_arrow"]
     n += [f"ui_snd_{s}" for s in ("step", "door", "bang", "can", "song", "voice", "cart", "horn")]
     n += ["ui_bag", "ui_ration", "ui_phone0", "ui_phone1", "logo", "logo_small"]
-    n += [f"thing_{s}" for s in FOUND] + [f"item_{s}" for s in FOUND + ["can", "kit", "battery", "crate", "mend", "board"]]
+    n += ["thing_notes"] + [f"thing_{s}" for s in FOUND] + [f"item_{s}" for s in FOUND + ["can", "kit", "battery", "crate", "mend", "board"]]
     n += [f"held_{s}" for s in FOUND[:4]] + ["plank_h", "plank_v"]
     return n + ["ui_shield", "ui_fist", "ui_star", "ui_down", "ui_food", "mark_search"]
 

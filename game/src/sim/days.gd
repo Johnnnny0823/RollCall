@@ -26,7 +26,7 @@ static func morning(w: World) -> void:
 		var q := w.crowd[i]
 		if q.mode in ["hit", "down"]:
 			Visitors._settled(w, q)
-		if q.gone or not q.role in ["zhe", "stu_a", "stu_c"] and not Clubs.keeps(q) and not InfoClub.keeps(q):
+		if q.gone or not q.role in ["zhe", "stu_a", "stu_c"] and not Clubs.keeps(q) and not InfoClub.keeps(q) and not Pals.keeps(q):
 			w.crowd.remove_at(i)
 	if w.day == 2:               # whatever happened in 102, this one ran and did not look back
 		Cuts.cast(w, "stu_a", "stu_a", w.anchor("shower_in"))
@@ -40,6 +40,7 @@ static func morning(w: World) -> void:
 		zhe.anim = "work"
 	Friends.morning(w)
 	Clubs.morning(w)
+	Pals.morning(w)
 	Setup.overnight(w)
 	Kinds.roam(w)
 	InfoClub.morning(w)
@@ -119,6 +120,7 @@ static func nightfall(w: World) -> void:
 	w.phase_t = 0.0
 	w.clock = DARK
 	Clubs.dark(w)
+	Pals.dark(w)
 	w.flags.wave_n = 0
 	w.doors.e201.latched = not (w.doors.e201 as Door).broken
 	w._dirty = true
@@ -142,6 +144,9 @@ static func waves(w: World) -> Array:
 		out.append([215.0, 24 + 3 * more])
 	if w.is_set("lit_ee2"):
 		out[1][1] = maxi(8, int(out[1][1]) - 9)
+	if Pals.at_home(w, "qian"):
+		for row: Array in out:
+			row[1] = maxi(8, int(row[1]) - Pals.DRAWN)
 	return out
 
 
@@ -163,6 +168,7 @@ static func step_night(w: World) -> void:
 		w.flags.wave_n = n + 1
 		w.flags.wave_t = t
 		w.flags.wave_on = true
+		Pals.drum(w)
 		w.cue("wave", (w.doors.gate as Door)._mid, {"n": n + 1, "of": list.size()})
 		_peek(w, n, list.size())
 	if w.is_set("wave_on") and w.tick_n % 30 == 0:
@@ -332,6 +338,9 @@ static func plans(w: World) -> Array:
 		out.append(["plan:lab", p.lab, p.lab_done if w.is_set("met_zhe") else p.lab_note, not w.is_set("met_zhe"), "e201"])
 	if InfoClub.state(w) != "" or w.is_set("net_radio") or w.is_set("net_heard"):
 		out.append(["plan:net", p.net, p.net_done if InfoClub.done(w) else p.net_note, not InfoClub.done(w), "e202"])
+	if w.noted("pals_where") and out.size() < 7:
+		var both := Pals.at_home(w, "huang") and Pals.at_home(w, "qian")
+		out.append(["plan:pals", p.pals, p.pals_done if both else p.pals_note, not both, "t301" if Pals.at_home(w, "huang") else "fitness"])
 	out.append(["plan:door", p.door, p.door_done if _boarded(w) else p.door_note, not _boarded(w), "base"])
 	if w.day >= LAST and not w.is_set("goal_done"):
 		out.append(["plan:end", p.end, p.end_note, true, "base"])

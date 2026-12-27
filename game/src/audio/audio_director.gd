@@ -30,7 +30,7 @@ const WORK := {"unlatch": "grab", "unlock": "unlock", "clinic_plug": "wires", "e
 	"breakfast": "eat_bread", "bandage": "bandage", "heal": "bandage", "supplies": "rummage", "board": "cloth", "bread": "cloth"}
 ## Work that sounds for as long as it lasts: [sound, seconds until it is asked for again].
 const TOIL := {"pry": ["craft", 1.38], "search": ["rummage", 0.95], "make": ["craft", 1.38], "nail": ["hammer", 0.44], "heal": ["bandage", 1.2], "bandage": ["bandage", 1.2], "revive": ["bandage", 1.2]}
-const TAKE := {"ext": "can_pick", "can": "can_pick", "ring": "can_pick", "boom": "crate", "mega": "can_pick", "flash": "cloth", "kit": "cloth", "crate": "crate", "cloth": "cloth", "bandage": "cloth", "sleeve": "cloth", "pad": "cloth", "pack": "cloth", "pick": "can_pick", "plate": "can_pick"}
+const TAKE := {"notes": "cloth", "ext": "can_pick", "can": "can_pick", "ring": "can_pick", "boom": "crate", "mega": "can_pick", "flash": "cloth", "kit": "cloth", "crate": "crate", "cloth": "cloth", "bandage": "cloth", "sleeve": "cloth", "pad": "cloth", "pack": "cloth", "pick": "can_pick", "plate": "can_pick"}
 const PUT := {"can": "can_pick", "ring": "can_pick", "boom": "crate", "mega": "can_pick", "flash": "cloth", "kit": "cloth", "crate": "crate", "cloth": "cloth", "bandage": "cloth", "sleeve": "cloth", "pad": "cloth", "pack": "cloth", "pick": "can_pick", "plate": "can_pick"}
 const CLUB := {"bat": "club_metal", "ext": "club_ext"}
 ## Voices of people without a voice of their own. Named ones first, the rest by the look they were drawn with.

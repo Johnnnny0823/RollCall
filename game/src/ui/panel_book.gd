@@ -29,13 +29,25 @@ func layout() -> void:
 	if _pages.size() > 1:
 		spot("prev", 306, 276, 30, 20, "button", {"on": _page > 0})
 		spot("next", 542, 276, 30, 20, "button", {"on": _page < _pages.size() - 1})
+	if w.is_set("rules"):
+		spot("rules", 452, 14, 112, 21)
 
 
 func press(s: Dictionary) -> void:
+	if s.id == "rules":
+		chosen.emit("rules")
+		return
 	_flip(-1 if s.id == "prev" else 1)
 
 
 func _go(d: Vector2i) -> void:
+	if d.y != 0 and not find("rules").is_empty():      # up and down: to the slip of paper and back
+		if focused() != "rules":
+			focus("rules")
+		elif _pages.size() > 1:
+			focus("next" if _page == 0 else "prev")
+		moved()
+		return
 	_flip(d.x + d.y)
 
 
@@ -59,6 +71,8 @@ func _draw() -> void:
 	pen.tex(UiLook.made("book", func() -> Texture2D: return UiArt.spread(584, 306).tex()), x, y)
 	_names(pen, x + 22, y)
 	_today(pen, x + 312, y)
+	if not find("rules").is_empty():
+		tab(pen, find("rules"), Words.RULES.tab, "yellow", 6)
 	foot(pen, ([["=← →", Words.BOOK.turn]] if _pages.size() > 1 else []) + [["book", Words.BOOK.close]])
 
 

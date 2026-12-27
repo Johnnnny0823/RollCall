@@ -113,6 +113,10 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 			Sports.meet(w, f.arg)
 		"club":
 			Clubs.meet(w, f.arg)
+		"pal":
+			Pals.meet(w, f.arg)
+		"notes":
+			Pals.book(w, id)
 		"net":
 			InfoClub.meet(w)
 		"net_key":

@@ -154,6 +154,7 @@ const SAY := {
 	"cen_hold": "我頂這邊！", "you_hold": "讓開一點，我來頂。", "man_hold": "我也來推！",
 	"net_radio": "有人嗎？我是資訊社的棕熊，被鎖在電學大樓二樓機房。會講話的回我一聲。", "net_done_radio": "通了！別的學校有人在回。救援隊第四天天亮到正門。",
 	"net_part1": "過三分之一了！門關好！", "net_part2": "快好了，再撐一下！", "net_call": "收到，那一棟要響了。",
+	"jiahao_after_t": "……我還在。門也還在。", "jiahao_after_k": "剛剛那個，有人錄到嗎？",
 	"zhe_away": "走開…不要敲。拜託不要敲。",
 }
 
@@ -182,7 +183,7 @@ const ACT := {
 	"breakfast": "吃早餐", "plan": "看今天的黑板", "intercom": "用分區廣播", "net_key": "翻抽屜", "supplies": "搬補給箱",
 	"pick_plate": "撿起護片（{0}）", "pick_pick": "撿起開鎖工具（{0}）", "pick_lock": "撬開置物櫃（{0} 道鎖）", "need_pick": "置物櫃鎖著", "pick_door": "撬開門鎖（{0} 道鎖）",
 	"ext": "拿滅火器", "pick_ext": "撿起滅火器", "baby_take": "抱起嬰兒", "baby_lay": "把嬰兒放下", "baby_soothe": "哄嬰兒",
-	"stairs_up": "上樓", "stairs_down": "下樓", "look_out": "往窗外看", "stash": "把材料收進箱子（{0}）", "wait_dark": "休息，等天黑", "chat": "搭話",
+	"stairs_up": "上樓", "stairs_down": "下樓", "look_out": "往窗外看", "stash": "把材料收進箱子（{0}）", "wait_dark": "休息，等天黑", "pal_wait": "先在這裡等我", "pal_go": "走，跟我來", "notes": "撿起筆記本", "chat": "搭話",
 	"meet_guard": "跟林伯說話", "meet_zhe": "跟阿哲說話", "meet_stu_a": "跟阿妤說話", "meet_stu_b": "跟阿凱說話", "meet_stu_c": "跟小昀說話",
 }
 
@@ -195,7 +196,7 @@ const GOAL := {
 	"roll": "到黑板前點名", "eat": "你的位子上有早餐", "plan": "看黑板，決定今天做什麼",
 	"help_cen": "李晨恩倒下了，去扶他起來", "help_you": "李幹機倒下了，去扶他起來", "help_man": "大西瓜倒下了，去扶他起來",
 	"supplies": "把合作社的補給箱搬回教室", "find_cen": "去找李晨恩", "find_you": "去找李幹機", "find_man": "去找大西瓜",
-	"look_gate": "東校門有怪聲，過去看看", "panic": "快跑，離校門遠一點", "gear": "去體育中心更衣室撬置物櫃，找護片", "lab": "去電學大樓 2 樓看看那盞燈", "net": "去電學大樓 2 樓的機房找棕熊",
+	"look_gate": "東校門有怪聲，過去看看", "panic": "快跑，離校門遠一點", "gear": "去體育中心更衣室撬置物櫃，找護片", "lab": "去電學大樓 2 樓看看那盞燈", "pals": "去健身房和音樂教室，把朋友接回來", "net": "去電學大樓 2 樓的機房找棕熊",
 	"door": "把教室的門釘牢或擋住", "rest": "到睡墊躺下等天黑", "free": "看黑板，還可以再選一件事", "dusk": "快天黑了，回教室關門",
 	"wave": "守住教室的門，別出聲", "hold_later": "把門關好，他們晚上會來", "hold_done": "守住了，到睡墊躺下等天亮", "go_sleep": "他們散開了，小心走回教室躺下",
 }
@@ -255,6 +256,11 @@ const MUTTER := {
 	"song_far": "歌傳不到這裡，他們根本沒聽見。", "street_dark": "公車後面…整條街都是。不能再過去了。", "street_day": "他們就是從這條街下來的。先不要出去。",
 	"net_panic0": "他們在撞門！他們在撞門！", "net_panic1": "我幫你頂！……我、我幫你加油！", "net_panic2": "左邊！不對，右邊！我不知道！", "net_panic3": "怎麼辦怎麼辦怎麼辦……",
 	"net_heard": "這扇門後面，有人在敲鍵盤。", "net_key": "找到了。鑰匙上貼著『不要弄丟』。", "net_wait": "還在連，先不要跟我講話。", "net_off": "不行，我先拔掉！等他們走！",
+	"fan_call": "雪諾！等一下！等我！", "fan_rule1": "第一條！不要分開行動！", "fan_rule4": "這邊比較快！第四條，不要回頭看！",
+	"jiahao_lead": "大家跟我走！這邊！我是嘉豪！", "jiahao_mirror": "……我是嘉豪。我不怕。我是嘉豪。", "jiahao_come": "你走前面。我負責看後面有沒有人在看我。", "jiahao_home": "你們好，我是嘉豪。",
+	"jiahao_hold": "這扇門，今天不開！", "jiahao_shine": "看清楚！我是嘉豪！",
+	"huang_come": "走！你看前面，我看後面！", "huang_home": "這扇門不錯。交給我。", "qian_come": "我照你的拍子走。", "qian_home": "這裡的地板，聲音很好。", "qian_drum": "（拉線）咚、咚、咚。往那邊去。",
+	"pal_ok": "好，我蹲在這裡。", "pal_hit": "放開！……只咬到袖子！", "pal_run": "你們先走！我回去躲！",
 	"go_leaves": "天要黑了，我回圖書館。我怕他一個人。",
 	"race_here": "這裡！快點！", "race_sub": "人呢？候補上！", "race_good": "接到了。", "race_track": "要沿著跑道跑，不能切過去。", "race_thanks": "拿到了！", "race_pull": "一、二，拉！",
 	"race_yell0": "跑啊！跑啊！", "race_yell1": "黃隊加油！", "race_yell2": "那個是我們班的！", "race_yell3": "後面！他在你後面！", "race_yell4": "快到了快到了！", "race_yell5": "衝啊！不要回頭！",
@@ -283,7 +289,7 @@ const CAPTION := {
 const PLAN := {
 	"find": "去找{0}", "find_note": "最後消息在{0}", "supplies": "搬補給", "supplies_note": "合作社還有一箱，推車載得動", "supplies_done": "已經搬回來了", "supplies_out": "箱子在{0}，還沒搬回來",
 	"gear": "做護具", "gear_note": "護片在體育中心更衣室的置物櫃", "gear_done": "已經做好了", "lab": "去看電學大樓的燈", "lab_note": "昨天半夜，2 樓還有一盞燈亮著",
-	"lab_done": "裡面的人叫阿哲", "lab_gone": "昨晚那盞燈滅了", "net": "去電學大樓的機房", "net_note": "2 樓，棕熊被鎖在裡面", "net_done": "專線接通了", "door": "補門", "door_note": "兩扇門都要釘木板，或用桌子擋住", "door_done": "兩扇門都補好了",
+	"lab_done": "裡面的人叫阿哲", "lab_gone": "昨晚那盞燈滅了", "net": "去電學大樓的機房", "net_note": "2 樓，棕熊被鎖在裡面", "net_done": "專線接通了", "pals": "去接走散的朋友", "pals_note": "黃羌登在健身房，千咚咚在音樂教室", "pals_done": "兩個都到教室了", "door": "補門", "door_note": "兩扇門都要釘木板，或用桌子擋住", "door_done": "兩扇門都補好了",
 	"rest": "休息，等天黑", "rest_note": "躺在睡墊上等", "end": "回顧這三天", "end_note": "看完還可以繼續留下來",
 }
 

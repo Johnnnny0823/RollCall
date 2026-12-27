@@ -20,7 +20,7 @@ START = {
     "bag_page": "day", "fight": "crisis", "shelter": "day",
     # the days after, game/tests/play_days.gd
     "talk_box": "day", "pages": "day", "scene_gate": "day", "scene_safe": "day", "lockers": "dawn", "stash_box": "dawn", "stairs": "dawn",
-    "sports_day": "day", "club_row": "day", "info_club": "dawn", "info_call": "dusk",
+    "sports_day": "day", "club_row": "day", "info_club": "dawn", "info_call": "dusk", "fan_book": "day", "bring_back": "dawn",
     "evening": "eve", "doze": "dawn", "night_two": "dusk", "down_later": "dusk", "third_morning": "third",
 }
 # start -> the saves the played run had made by then (steps/SLOT_DAY.json), the first is loaded

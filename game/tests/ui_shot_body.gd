@@ -920,6 +920,34 @@ func shot_book() -> void:
 	await snap("book_prev")
 
 
+func shot_rules() -> void:
+	## What the one who read too much had written down, and what became of it.
+	teach()
+	use(Scenes.dawn(4, ["cen", "you", "man"], "a"))
+	w.flags.rules = true
+	_log_a_day()
+	w.note("fan_book", {})
+	hud.toggle_book()
+	await still(0.5)
+	await snap("rules_tab")
+	hud._drop_panel()
+	await _panel("rules", "")
+	await still(0.6)
+	await snap("rules")
+	hud._drop_panel()
+	w.flags.net_file = true
+	await _panel("rules", "")
+	await still(0.6)
+	await snap("rules_checked")
+	hud._drop_panel()
+	for q: Array in [["day_cen", "man"], ["net_secret", ""]]:
+		w.talk(q[0])
+		await still(1.6)
+		await snap("talk_" + q[0])
+		hud._talks.clear()
+		hud._drop_panel()
+
+
 func shot_duty() -> void:
 	teach()
 	use(Scenes.day(3, "a", 1.0))

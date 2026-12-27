@@ -497,3 +497,22 @@ Taste, on top of 9: everybody is an adult; showers show heads, shoulders and shi
 - `yang` can be told to wait like the others; while following, is only a use target when the player faces them (`Reach.aside`).
 - `Friends.step`: the three also leave at `Days.DUSK - 60` when nobody has spoken to them.
 - Saves: `World.VERSION` is 5. Versions 2 to 4 are still read: doors they do not know are set up new, bodies that no longer fit are moved to open ground, and nobody joins a running game (no `yang`).
+
+## 11. Version 0.6: clubs, a sports day, people with a name
+
+What the player goes through and what was decided: `docs/NEXT.md`. Four new classes in `game/src/sim`, each with its state in `w.flags` so that a save needs nothing else.
+
+| Class | State | What it owns |
+|---|---|---|
+| `Sports` | `flags.sport` `{ev, t, n, teams, ...}` | dash, tug of war and relay on the field, all afternoon. The result follows from the number of the event and the seed, never from the common dice. The player's leg gives `LIMBER` seconds more breath until the first night is over |
+| `Clubs` | `flags.club_*`, things `boom flash mega` | the stalls, the seed of a trick at each, what they leave behind, the two board players on the second morning |
+| `InfoClub` | `flags.net` `"" met run off done`, `flags.net_file` | the stall, the server room `e202`, 45 seconds of fans, the horns of six buildings afterwards. `shy(w)`: two or more people with him, he works at `SHY` of his pace |
+| `Pals` | `flags.pal_<who>` `"" come wait way home lost`, `flags.fan`, `flags.jiahao`, `flags.rules` | the afternoon talk of each companion, the one with the ten rules, the three who can be brought home, the three who only give something |
+
+- Passers `pal_<who>` following the player are in mode `"tag"`: unlike `"act"` the infected see and hunt them. `Visitors.caught` asks `Pals.slips` first: two bites are a torn sleeve, the third one makes them run (`lost`, back in hiding next morning). One bite is forgotten after `NERVE` seconds. Nobody with a name dies this way, except the one with the rules, whose end is written.
+- Talks may end in a choice `[text, "kind:value"]`; new kinds `pal`, `jiahao`, `day`, `net`, `horn`. `Story._choice` hands them on.
+- `w.mutter` keys live in `Lines.MUTTER` (falls back to `SAY`). `ui_flow` test `keys_known` checks every key used in the sources, numbered ones too.
+- New events: `baton` `{team, mine?}`, `boom` `{soft?}`, `flash`, `mega` `{to}`, `net_on`, `net_off`, `net_done`, `drum`, `stand` `{id, told}`. Each has a sound; `audio_check` fails for one without.
+- `flags.pal_jiahao == "home"` and `flags.jiahao == "told"`: once per game `Gear.door_hit` asks `Pals.last_stand` before a classroom door gives way.
+- A headless run has a window of 64 x 64: a line of talk then has one character to a row. Count presses generously in keyboard cases.
+

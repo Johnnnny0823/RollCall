@@ -273,6 +273,12 @@ static func later(w: World, most: int) -> PackedStringArray:
 		out.append(p.met_zhe)
 	if InfoClub.done(w):
 		out.append(p.net_done)
+	var came := PackedStringArray()
+	for id: String in Pals.COME:
+		if Pals.at_home(w, id):
+			came.append(Words.name_of(id))
+	if not came.is_empty():
+		out.append(Words.fill(p.pals, "、".join(came)))
 	if w.noted("fed_stu") or w.noted("met_stu"):
 		out.append(p.fed_stu if w.noted("fed_stu") else p.met_stu)
 	if w.noted("bus_story") or w.noted("met_stu_c"):
@@ -379,7 +385,7 @@ static func goal_zone(w: World) -> String:
 					return (w.mates[id] as Mate).last_place
 		"go_base", "hold", "hold_later", "hold_done", "go_sleep", "wave", "roll", "eat", "plan", "free", "rest", "dusk", "door":
 			return "base"
-		"supplies", "gear", "lab", "net":
+		"supplies", "gear", "lab", "net", "pals":
 			for row: Array in Story.plans(w):
 				if row[0] == "plan:" + g:
 					return row[4]

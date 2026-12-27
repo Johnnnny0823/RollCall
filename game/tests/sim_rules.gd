@@ -179,7 +179,8 @@ func _boarding() -> void:
 
 func _invasion() -> void:
 	## Everyone who fills the old quad at night comes through the school gate, except those who are
-	## inside already because they were let in or bitten. The group "far" comes up the city road.
+	## inside already because they were let in or bitten. The group "far" comes up the city road,
+	## and whoever was bitten on the sports field gets up there.
 	for n in [1, 2, 3]:
 		var w := Scenes.night(n, "a", false, 0.0)
 		for m: Mate in w.mates.values():
@@ -193,13 +194,20 @@ func _invasion() -> void:
 		var inside := {}
 		var when := {}
 		var early := w.sick.filter(func(s: Sick) -> bool: return s.delay <= 0.0 and s.pos.x < 81.0 * 16.0).size()
-		var many := w.sick.filter(func(s: Sick) -> bool: return s.group != "far").size() - early
+		var field := {}
+		for s in w.sick:
+			if s.group == "far" or s.delay <= 0.0 and s.pos.x > 94.0 * 16.0:
+				field[s.id] = true
+		var many := w.sick.size() - field.size() - early
+		var known := {}
+		for s in w.sick:
+			known[s.id] = true
 		for t in 60 * 75:
 			w.player.hp = 3
 			w.tick(Orders.new())
 			w.events.clear()
 			for s in w.sick:
-				if s.delay > 0.0 or s.group == "far":
+				if s.delay > 0.0 or field.has(s.id) or not known.has(s.id):
 					continue
 				if not from.has(s.id):
 					from[s.id] = s.pos

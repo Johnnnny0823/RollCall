@@ -64,7 +64,7 @@ static func _watch(w: World, m: Mate) -> void:
 		var to := s.pos - p.pos
 		if to.length() < 45.0 or to.length() > 230.0 or p.face.dot(to.normalized()) > 0.1 or not w.sees(m.pos, s.pos, false):
 			continue
-		w.flags.tap_t = w.time + 11.0
+		w.flags.tap_t = w.time + (6.5 if w.is_set("signed") else 11.0)
 		m.turn_to(to.normalized(), 1.0)
 		w.mutter(m, "tap_" + (("e" if to.x > 0.0 else "w") if absf(to.x) > absf(to.y) else ("s" if to.y > 0.0 else "n")))
 		w.cue("tap", m.pos, {"who": m.id, "dir": to.normalized()})

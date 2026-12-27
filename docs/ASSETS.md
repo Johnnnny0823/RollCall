@@ -1,6 +1,6 @@
 # 素材清單與授權
 
-更新：2026-12-27，版本 0.5.0。遊戲沒有使用其他遊戲的素材，也沒有使用現成歌曲。
+更新：2026-12-28，版本 0.6.0。遊戲沒有使用其他遊戲的素材，也沒有使用現成歌曲。
 
 | 類別 | 檔案 | 來源 | 授權 |
 |---|---|---|---|
@@ -22,6 +22,18 @@
 | 新人物的頭像 | `portraits.png` | `portraits_cast.py`、`portraits_plate.py` |
 
 原有的部分角色與路人圖表也重新畫過。`dorm_look.py` 和 `people_check.py` 是檢查用腳本。
+
+## 0.6 新增的圖與聲音
+
+同樣全部由本專案的腳本產生，沒有下載任何素材，也沒有用圖像或聲音的生成模型。
+
+| 內容 | 檔案 | 腳本 |
+|---|---|---|
+| 運動會的選手、7 號、啦啦隊，以及他們之後的樣子 | `crowd_c30.png`、`crowd_c31.png`、`crowd_seven.png`、`crowd_cheer.png`、`sick_c30.png`、`sick_c31.png`、`sick_seven.png`、`sick_cheer.png` | `people_sheets.py` 與 `people_*.py` |
+| 棕熊（平常、耳朵紅的時候）與頭像 | `crowd_net_head.png`、`crowd_net_red.png`、`portraits.png` | `people_sheets.py`、`portraits.py` |
+| 音響、擴音筒、閃光紙、漫畫通的筆記本 | `extra.png` | `extras_items.py`、`extras.py` |
+| 跑道、接力棒、號碼布、攤位、伺服器室的燈 | `place.png` 與校園地圖 | `campuspaint.py`、`place.py` |
+| 比賽、攤位、伺服器風扇、別校的訊息、鍋子當鼓、撐門 | `game/assets/audio/` | `tools/audio/club.py` |
 
 ## AI 使用
 

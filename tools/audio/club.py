@@ -89,6 +89,32 @@ def net_done(r, i):
     return place(x, r, 0.4, 0.06, 0.2, 0.05, 0.1, 0.15)
 
 
+@soft("club", 2, -17.0, pitch=0.02)
+def drum(r, i):
+    """Pots on a string behind the stage: three slow beats, and the lids that go on trembling."""
+    x = np.zeros(ns(1.9))
+    for k, at in enumerate((0.0, 0.42, 0.84)):
+        put(x, thump(ns(0.34), 104 - 8 * i + 6 * (k == 2), 0.15), at, 1.0)
+        n = ns(0.7)
+        t = tl(n)
+        ring = sum(np.sin(TAU * f * (1 + 0.01 * i) * t + p) * a for f, p, a in ((417, 0.3, 0.5), (893, 1.1, 0.35), (1471, 2.0, 0.22), (2310, 0.7, 0.12)))
+        put(x, ring * np.exp(-t * 7.5), at + 0.004, 0.30)
+        put(x, burst(ns(0.05), r, 1900, 0.6, 0.016), at, 0.35)
+    return place(x, r, 1.2, 0.22, 0.3, 0.06, 0.18, 0.35)
+
+
+@soft("club", 1, -15.5, pitch=0.0)
+def stand(r, i):
+    """A shoulder against the door at the last moment: wood, iron, and everything outside takes a step back."""
+    x = np.zeros(ns(1.3))
+    put(x, thump(ns(0.4), 78, 0.18), 0.0, 1.2)
+    put(x, burst(ns(0.12), r, 520, 0.7, 0.05), 0.0, 1.0)
+    put(x, burst(ns(0.08), r, 2300, 0.8, 0.025), 0.03, 0.5)
+    for k in range(5):
+        put(x, burst(ns(0.09), r, 380 + 90 * (k % 3), 0.8, 0.035), 0.22 + 0.12 * k + 0.03 * r.random(), 0.4 - 0.05 * k)
+    return place(x, r, 0.8, 0.14, 0.3, 0.05, 0.12, 0.25)
+
+
 @soft("club", 2, -16.0, pitch=0.03)
 def gun(r, i):
     """A starting pistol over a wide field: dry crack, and the stand gives it back."""

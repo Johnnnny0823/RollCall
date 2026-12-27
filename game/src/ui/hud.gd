@@ -35,6 +35,7 @@ const PANELS := {
 	"tasks": preload("res://src/ui/panel_tasks.gd"),
 	"intercom": preload("res://src/ui/panel_intercom.gd"),
 	"recap": preload("res://src/ui/panel_recap.gd"),
+	"rules": preload("res://src/ui/panel_rules.gd"),
 }
 
 var hurried := false         ## set by main while the player lets a safe wait run faster
@@ -322,8 +323,8 @@ func _chosen(id: String) -> void:
 		panel.leave()
 		if id.length() > 4:          # an answer that changes nothing has no pick
 			pick.emit(id.substr(4))
-	elif id == "recap":
-		_later.append([0.0, {"name": "recap"}])
+	elif id in ["recap", "rules"]:
+		_later.append([0.0, {"name": id}])
 		panel.leave()
 	elif id.contains(":"):
 		if not id.get_slice(":", 0) in STAY:

@@ -86,6 +86,9 @@ static func _things(w: World, out: Array[Dictionary]) -> void:
 				var c := Vector2(clampf(p.pos.x, q.position.x, q.end.x), clampf(p.pos.y, q.position.y, q.end.y))
 				if c.distance_to(p.pos) < 13.0 and not p.sneak:
 					_movable(w, out, th, c.distance_to(p.pos), 5.0, "", "", "push_table")
+			"notes":
+				if d < 22.0:
+					_add(w, out, th.id, th.pos, d, -2.0, "notes", "notes")
 			_:
 				if d < 20.0:
 					_add(w, out, th.id, th.pos, d, -2.0, "pick", "pick_" + th.kind, "", "", int(ceil(th.charge)) if th.kind == "battery" else th.n)
@@ -100,13 +103,14 @@ static func _people(w: World, out: Array[Dictionary]) -> void:
 	Sports.reach(w, out)
 	Clubs.reach(w, out)
 	InfoClub.reach(w, out)
+	Pals.reach(w, out)
 	for q in w.crowd:
 		if q.gone or absf(q.pos.x - p.pos.x) > 30.0 or absf(q.pos.y - p.pos.y) > 30.0 or q.mode in ["hit", "down", "flee", "leave", "gape"]:
 			continue
 		var d := q.pos.distance_to(p.pos)
 		if d > 28.0 or not w.sees(p.pos, q.pos, false):
 			continue
-		if q.id.begins_with("f_") or q.id.begins_with("sp_") or q.id.begins_with("c_") or q.id == "n_head":
+		if q.id.begins_with("f_") or q.id.begins_with("sp_") or q.id.begins_with("c_") or q.id.begins_with("pal_") or q.id == "n_head":
 			continue
 		if q.role != "":
 			_add(w, out, "p_" + q.id, q.pos, d, 4.0, "meet", "chat" if q.role.begins_with("stu_") and not w.is_set("met_stu" if q.role == "stu_a" else "met_" + q.role) else "meet_" + q.role, "", "", q.id)

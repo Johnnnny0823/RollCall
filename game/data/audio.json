@@ -270,7 +270,9 @@
   "fan": {"bank": "club", "takes": [[696320, 106284], [803840, 106742], [911360, 106907]], "gain": -6.9, "pitch": 0.02},
   "net_on": {"bank": "club", "takes": [[1018880, 66697]], "gain": -7.4},
   "net_done": {"bank": "club", "takes": [[1090560, 48855]], "gain": -9.9},
-  "gun": {"bank": "club", "takes": [[1141760, 66349], [1208320, 65499]], "gain": -7.3, "pitch": 0.03}
+  "drum": {"bank": "club", "takes": [[1141760, 90856], [1233920, 91048]], "gain": -6.5, "pitch": 0.02},
+  "stand": {"bank": "club", "takes": [[1326080, 45528]], "gain": -7.0},
+  "gun": {"bank": "club", "takes": [[1372160, 66349], [1438720, 65499]], "gain": -7.3, "pitch": 0.03}
 },
 "pieces": {
   "song": {"seconds": 30.0, "loop": false, "lufs": -14.2},
