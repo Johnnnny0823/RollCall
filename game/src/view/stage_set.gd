@@ -667,13 +667,13 @@ func _base_room() -> void:
 		l.add_theme_font_override("font", font)
 		l.add_theme_font_size_override("font_size", 12)
 		l.add_theme_color_override("font_color", Color(0.80, 0.86, 0.76))
-		l.position = Vector2(104 + i * 46, 23)
+		l.position = Vector2(97 + i * 48, 23)
 		_flat.add_child(l)
 		_names[id] = l
 		var t := Sprite2D.new()
 		t.texture = _chalk_tick()
 		t.centered = false
-		t.position = Vector2(138 + i * 46, 25)
+		t.position = Vector2(133 + i * 48, 25)
 		_flat.add_child(t)
 		_ticks[id] = t
 		i += 1

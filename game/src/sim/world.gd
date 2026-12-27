@@ -593,7 +593,7 @@ func note(key: String, more := {}) -> void:
 	for q: Dictionary in log_book:
 		if q.key == key:
 			return
-	var d := {"key": key, "clock": clock}
+	var d := {"key": key, "clock": clock, "day": 0 if phase == "eve" else day}
 	d.merge(more)
 	log_book.append(d)
 

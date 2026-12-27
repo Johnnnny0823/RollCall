@@ -144,6 +144,7 @@ const ASK := {
 	"race_ask": [["好，我跑一棒。", "sport:yes"], ["我還要推音箱。", "sport:no"]],
 	"club_chess": [["我幫你跟他說。", "chess:tell"], ["你自己去說。", "chess:no"]],
 	"club_magic": [["左邊那疊牌下面。", "club:card"], ["在你袖子裡。", "club:sleeve"]],
+	"club_magic0": [["左邊那疊牌下面。", "club:card"], ["在你袖子裡。", "club:sleeve"]],
 	"club_dance": [["好，跳一段。", "club:dance"], ["我在旁邊看就好。", "club:watch"]],
 	"club_cheer": [["黃隊加油——！", "club:yell"], ["我今天喉嚨痛。", "club:quiet"]],
 	"club_go": [["來一盤吧。", "club:go"], ["下次。", "club:nogo"]],

@@ -8,6 +8,7 @@ var w: World
 var who := ""
 var _pages: Array = []        ## each page: [[time, text], ...] with "" for a continued line
 var _page := 0
+var _days: Array[int] = []      ## the day each page is about; -1 in old saves, which did not write it down
 
 
 func _init() -> void:
@@ -16,13 +17,18 @@ func _init() -> void:
 
 func layout() -> void:
 	_pages = [[]]
+	_days = [-1]
 	for e: Dictionary in w.log_book:
 		var s := UiFacts.line(w, e)
 		if s == "":
 			continue
 		var part := UiLook.wrap(s, 211, 14)
-		if _pages[-1].size() + part.size() > LINES:
+		var d := int(e.get("day", -1))
+		if _pages[-1].is_empty():
+			_days[-1] = d
+		elif _pages[-1].size() + part.size() > LINES or d != _days[-1]:
 			_pages.append([])
+			_days.append(d)
 		for i in part.size():
 			_pages[-1].append([Lines.clock(e.clock) if i == 0 else "", part[i]])
 	_page = clampi(_page if t > 0.0 else _pages.size() - 1, 0, _pages.size() - 1)
@@ -108,6 +114,16 @@ func _names(pen: UiPen, x: int, y: int) -> void:
 		pen.rich(list, x + 42, y + 277, UiLook.INK1)
 
 
+func _date(d: int) -> String:
+	if d < 0:
+		return Words.BOOK.today if _days[-1] < 0 else Words.BOOK.before
+	if d == (0 if w.phase == "eve" else w.day):
+		return Words.BOOK.today
+	if d == 0:
+		return Words.BOOK.eve
+	return Words.BOOK.day_no[d] if d < Words.BOOK.day_no.size() else Words.fill(Words.DAY, d)
+
+
 func _label(pen: UiPen, x: int, y: int) -> void:
 	## The printed sticker on the first page.
 	var wide := UiLook.width(Words.BOOK.title, 2) + 22
@@ -137,7 +153,7 @@ static func photo(pen: UiPen, id: String, mood: String, x: int, y: int, tall := 
 
 
 func _today(pen: UiPen, x: int, y: int) -> void:
-	pen.hand(Words.BOOK.today, x + 2, y + 16, UiLook.INK1, 22)
+	pen.hand(_date(_days[_page]), x + 2, y + 16, UiLook.INK1, 22)
 	var list: Array = _pages[_page]
 	if list.is_empty():
 		pen.hand(Words.BOOK.nothing, x + 2, y + 54, UiLook.INK4, 14)

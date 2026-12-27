@@ -518,6 +518,8 @@ static func use(w: World, verb: String, arg: Variant) -> void:
 			var id := "eve_" + ("net" if q.who == "net_head" else q.who)
 			if q.who == "net_head":
 				w.note("net_eve")
+			if q.who == "magician":
+				w.flags.eve_magic = true
 			if q.who == "washer":
 				_see(w, "s4", true)
 			elif q.who == "warden":
@@ -553,5 +555,6 @@ static func goal(w: World) -> String:
 static func hand_over(w: World, to: World) -> void:
 	## What was seen the evening before is known on the day.
 	to.flags.signs = (state(w).signs as Dictionary).duplicate()
+	to.flags.eve_magic = w.is_set("eve_magic")
 	for q: Dictionary in w.log_book:
 		to.log_book.append(q.duplicate())

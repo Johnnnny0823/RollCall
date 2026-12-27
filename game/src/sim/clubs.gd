@@ -122,7 +122,7 @@ static func meet(w: World, id: String) -> void:
 		return
 	match q.who:
 		"magician":
-			w.talk("club_magic" if _first(w, "magic") else "club_magic2")
+			w.talk("club_magic2" if not _first(w, "magic") else ("club_magic" if w.is_set("eve_magic") else "club_magic0"))
 		"dance_head":
 			w.talk("club_dance" if _first(w, "dance") else "club_dance2")
 		"net_head":

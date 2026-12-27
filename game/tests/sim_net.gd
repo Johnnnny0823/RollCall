@@ -49,6 +49,12 @@ func _second_day() -> void:
 	run(0.2)
 	var q := _find("e202")
 	ok(d.latched and q.get("tap", "") == "knock", "the door is locked, one can knock: %s" % q.get("tap", ""))
+	var knew: Dictionary = w.flags.duplicate()
+	w.flags.net_aside = true
+	InfoClub.at_door(w)
+	run(0.2)
+	ok(talks.back() == "net_door2", "who has heard about the drawer the day before is not told twice")
+	w.flags = knew
 	InfoClub.at_door(w)
 	run(0.2)
 	ok(talks.back() == "net_door" and InfoClub.state(w) == "met", "he answers through the door")
@@ -98,6 +104,13 @@ func _second_day() -> void:
 	o.use = false
 	ok(InfoClub.done(w) and t >= 44.0, "through after %.0f s, door at %.0f of 140" % [t, d.hp])
 	ok(w.noted("net_done") and not "net_done_radio" in said, "and other schools answer, with the player in the room")
+	ok(Story.goal(w) == "net_tell", "until he has told it, that is the goal: %s" % Story.goal(w))
+	var mate: Mate = w.mates.you
+	var how := mate.mode
+	mate.mode = "down"
+	ok(Story.goal(w) == "help_you", "unless a friend lies on the floor, by day as well: %s" % Story.goal(w))
+	mate.mode = how
+	ok(w.log_book.back().day == 2, "the book knows which day it was")
 	# those who are left at the only door
 	var pack := func() -> int: return w.sick.filter(func(s: Sick) -> bool: return s.hp > 0.0 and w.campus.region_of(s.pos) == w.campus.region_of(d._mid) and s.pos.distance_to(d._mid) < 300.0).size()
 	var had: int = pack.call()

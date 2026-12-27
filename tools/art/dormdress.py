@@ -417,8 +417,8 @@ def third() -> None:
     r.put("cup_noodle", 5.2, 5.4), r.put("cup_noodle", 7.2, 5.6), r.put("chair_fallen", 9.0, 7.0), r.put("basketball", 14.0, 6.6), r.put("chair_u", 12.4, 7.2), r.flo("papers", 8, 6.6, 5, 26, "gone")
     r.bed("", "bunk_d")
 
-    r = R("d306", (6.2, 4.0, GOLD, 0.64))                  # yours: the loft over the desk, the open bag, the map of the campus
-    r.top(0, "bunk_b", 1.7, "shelf_mix", "wardrobe_a"), r.top(13.3, "bunk_e")
+    r = R("d306", (6.2, 4.0, GOLD, 0.64))                  # yours: two bunks for the four of them (Eve.BUNKS) and your bed, the open bag, the map of the campus
+    r.top(0, "bunk_a", 1.7, "shelf_mix", "wardrobe_a"), r.top(13.3, "bunk_f")
     r.wal("map_plate", 3.25)
     r.side("r", ("bunkv_a", 4.7)), r.side("r", ("shoe_rack", 6.6)), r.put("telescope", 3.4, 9.6), r.put("bed_a", 6.6, 9.95), r.put("lamp_desk", 10.0, 9.9), r.put("drawers", 14.4, 9.95)
     r.rug(6.2, 4.8, 5.4, 3.2, "#4f7f8c", "#ecd9a0"), r.put("backpack_open", 5.6, 4.9), r.put("skateboard", 2.8, 6.2), r.put("book_pile", 7.4, 4.4), r.put("guitar_stand", 12.4, 9.8), r.put("basketball", 13.8, 6.8)

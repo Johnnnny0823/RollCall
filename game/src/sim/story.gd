@@ -832,17 +832,20 @@ static func goal(w: World) -> String:
 		"dawn":
 			if not w.is_set("rolled"):
 				return "" if w.is_set("rolling") else "roll"
+			for m: Mate in w.mates.values():          # one went along and fell: nothing on the board is as urgent
+				if m.mode == "down":
+					return "help_" + m.id
 			if not w.is_set("ate"):
 				return "eat"
 			if w.is_set("once_dusk"):
 				return "dusk"
 			var plan: String = w.flags.get("plan", "")
+			if InfoClub.done(w) and w.is_set("net_tell") and InfoClub.within(w, w.player.pos):
+				return "net_tell"
 			if plan == "":
 				return "plan" if not w.is_set("planned") else "free"
 			if plan == "net" and InfoClub.state(w) == "run":
 				return "net_run"
-			if InfoClub.done(w) and w.is_set("net_tell") and InfoClub.within(w, w.player.pos):
-				return "net_tell"
 			if plan == "pals" and Pals.at_home(w, "huang") != Pals.at_home(w, "qian"):
 				return "pals_qian" if Pals.at_home(w, "huang") else "pals_huang"
 			return plan if plan in ["supplies", "gear", "lab", "net", "pals", "door", "rest"] else "find_" + plan
