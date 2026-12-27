@@ -495,7 +495,7 @@ func _load(w: World) -> String:
 		return "crate"
 	if Act.armed(w) != null:
 		return ""
-	for k: String in ["battery", "kit", "ring", "can"]:
+	for k: String in ["battery", "kit", "boom", "mega", "flash", "ring", "can"]:
 		if w.held(k) != null:
 			return k
 	return ""
@@ -506,7 +506,7 @@ func _carry(a: Actor, what: String, m: Material) -> void:
 	s.visible = what != "" and a.node.visible and a.anim in ["idle", "walk", "run", "sneak", "carry", "work"]
 	if not s.visible:
 		return
-	_art.dress(s, {"crate": "bread_crate", "ring": "thing_ring"}.get(what, what))
+	_art.dress(s, {"crate": "bread_crate", "ring": "thing_ring", "boom": "thing_boom", "mega": "thing_mega", "flash": "thing_flash"}.get(what, what))
 	s.material = m
 	var side := -1.0 if a.left else 1.0
 	var big := what in ["crate", "battery", "baby_held"]
@@ -940,6 +940,10 @@ func _passer(w: World, q: Passer, alpha: float) -> void:
 	var new := not actors.has(q.id)
 	var a: Actor = actors[q.id] if not new else _actor(q, "passer", skin_of(q))
 	a.tick = _tick
+	if a.breed != q.role:          # the same person, only their ears are red now
+		if not new:
+			_dress(a, skin_of(q), "crowd", _mat_human)
+		a.breed = q.role
 	var going := _step(a, q, alpha)
 	var salt := q.id.hash() % 97
 	a.want = 1.0 if _in_sight(w, q.pos, a, salt) else 0.0

@@ -25,7 +25,7 @@ BROWN, BLACKISH, GREEN, BLUE, VIOLET, AMBER = ((rgb(a), rgb(b)) for a, b in (("#
 
 
 # picked by hand for these pictures: hair of round heads, cloth the figures have in one tone only, things in the hands
-OWN = ["#24222e", "#17151f", "#33313f", "#454354", "#291c25", "#1d141c", "#543a40", "#785458", "#2a2536", "#4b4e60", "#d8503f", "#8c2f36", "#b9ae9d", "#f6f0e2",
+OWN = ["#ee4a3c", "#f7867a", "#b92f34", "#d23c38", "#24222e", "#17151f", "#33313f", "#454354", "#291c25", "#1d141c", "#543a40", "#785458", "#2a2536", "#4b4e60", "#d8503f", "#8c2f36", "#b9ae9d", "#f6f0e2",
        "#e6f7fa", "#f6dfb8", "#e8b48a", "#b9805f", "#e0813a", "#f3a55e", "#7a3a2e", "#3f7fb8", "#7fb4dc", "#2c5a86", "#a23a5a", "#d87a90"]
 PALETTE = {rgb(h) for h in OWN} | {c for pair in (BROWN, BLACKISH, GREEN, BLUE, VIOLET, AMBER) for c in pair}
 
@@ -867,6 +867,57 @@ def magician(mood: str) -> Img:
     return show(mood, layers, "", {"calm": (-2, 0), "tense": (0, 0), "glad": (-2, 0)}[mood])
 
 
+def net_head(mood: str) -> Img:
+    """Brown Bear: more hair than face, glasses, a hood round the neck. When he is nervous his ears go red, and all he has is the curling iron."""
+    c = CAST5["net_head"]
+    k = keys(c, BROWN)
+    o = c.okey
+    body, head = new(), new()
+    trunk(body, o["T"], "broad")
+    spans(body, 34, [(14, 33), (11, 36), (10, 37), (12, 35), (15, 32)], o["t"])      # the hood, lying on the shoulders
+    spans(body, 34, [(14, 20), (11, 15), (10, 13)], o["T"])
+    throat(body, k, 19, 28, 32)
+    spans(body, 38, [(18, 29), (20, 27), (22, 25)], o["t"])
+    for x, n in ((18, 6), (29, 5)):
+        body.vl(x, 39, n, o["C"])
+        body.put(x, 39 + n, o["c"])
+    face, skin = skull(k, "round", 0)
+    head.blit(face, 0, 0)
+    hm = area(("e", 4, 5, 20, 21), ("e", 9, 1.4, 25, 15), ("e", 20, 1.2, 36, 15), ("e", 28, 4.4, 44, 20), ("e", 2.4, 13, 14.4, 27), ("e", 33.4, 13, 45.6, 27), ("e", 5, 21, 13.4, 31), ("e", 34.6, 21, 43, 31),
+              ("e", 10, 9, 21, 19.4), ("e", 18, 8, 28, 17.6), ("e", 26, 9, 37, 19.8)) & ~area(("p", 13, 40, 12.4, 23, 14, 19.6, 34, 19.6, 35.6, 23, 35, 40))
+    curls(head, k, hm, skin)
+    red = mood == "tense"
+    lobe = {"S": rgb("#ee4a3c"), "T": rgb("#f7867a"), "s": rgb("#b92f34"), "t": rgb("#b92f34"), "u": rgb("#d23c38")} if red else k
+    ear = [".SSS", "SSSS", "TSts", "Ssts", "SSss", "SSSs", ".SSs", "..ss"]
+    art(head, ear, lobe, 8, 21)
+    art(head, [r[::-1] for r in ear], lobe, 36, 21)
+    look = {"calm": dict(eyes="soft", brows="none", mouth="small"), "tense": dict(eyes="wide", brows="none", mouth="wave", blush=2),
+            "glad": dict(eyes="smile", brows="none", mouth="big", blush=2)}[mood]
+    features(head, k, **look, nose="wide", ey=21, my=29)
+    for x0 in (12, 26):                                   # a screen is always in front of him
+        head.put(x0 + 7, 21, PAPER)
+        head.put(x0 + 6, 22, PAPER)
+    frames(head, c.key["F"], PAPER, 12, 19, 10, 9, thick=True)
+    layers = [("body", body), ("head", head)]
+    if mood == "tense":
+        iron = new()                                      # tip, barrel with its clamp, grip
+        for i in range(30):
+            x, y = 35 + i // 5, 43 - i
+            grip = i < 11 or i > 27
+            iron.hl(x, y, 4, rgb("#33313f") if grip else rgb("#e8b48a"))
+            iron.put(x + 3, y, rgb("#17151f") if grip else rgb("#b9805f"))
+            if 12 < i < 25:
+                iron.put(x, y, rgb("#f6dfb8"))
+            elif i < 11:
+                iron.put(x, y, rgb("#454354"))
+        iron.hl(36, 32, 6, rgb("#17151f"))
+        iron.put(38, 34, RED[2])
+        layers = [("body", body), ("head", moved(head, -2, 0)), ("thing", iron), ("hand", hand(k, [r[::-1] for r in FIST], 33, 36, o["T"], 4))]
+    elif mood == "glad":
+        layers.append(("hand", hand(k, THUMB, 38, 32, o["T"], 7)))
+    return show(mood, layers, "l", {"calm": (0, 0), "tense": (0, 1), "glad": (0, 0)}[mood])
+
+
 MATES = {"cen": cen, "you": you, "man": man, "yang": yang}
 FRIENDS5 = {"huang": huang, "qian": qian, "wei": wei, "su": su, "zhan": zhan, "liao": liao, "ke": ke, "niao": niao, "jiahao": jiahao, "manga": manga,
-            "believer": believer, "warden": warden, "teacher": teacher, "yandere": yandere, "magician": magician}
+            "believer": believer, "warden": warden, "teacher": teacher, "yandere": yandere, "magician": magician, "net_head": net_head}

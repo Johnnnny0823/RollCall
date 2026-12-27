@@ -103,12 +103,20 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 			w.noise((w.doors[id] as Door)._mid, 4.0, "knock", "player")
 			if id == "e201":
 				Days.at_lab(w)
+			elif id == InfoClub.ROOM:
+				InfoClub.at_door(w)
 			else:
 				Story.knocked(w, id)
 		"friend":
 			Friends.meet(w, f.arg)
 		"sport":
 			Sports.meet(w, f.arg)
+		"club":
+			Clubs.meet(w, f.arg)
+		"net":
+			InfoClub.meet(w)
+		"net_key":
+			InfoClub.key(w)
 		"eve_book", "eve_no", "eve_sleep", "eve_sign", "eve_mate", "eve_chat", "eve_shut":
 			Eve.use(w, verb, f.arg)
 		# --- people ---
@@ -232,7 +240,7 @@ static func finish(w: World, kind: String, on: String) -> void:
 			d.latched = false
 			w._dirty = true
 			w.cue("unlock", d._mid, {"id": on})
-			w.note("used_key")
+			w.note("net_open" if on == InfoClub.ROOM else "used_key")
 			Gear.swing(w, d, true, p.sneak, "player")
 		"board":
 			var m: Mate = w.mates[on]

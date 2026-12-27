@@ -151,7 +151,7 @@ static func fates(w: World) -> void:
 	## player is up to the infected and to luck.
 	var all := 0
 	for q in w.crowd:
-		if q.mode in ["act", "race"] and not q.id.begins_with("sp_") or q.gone:
+		if q.mode in ["act", "race"] and not q.id.begins_with("sp_") and not q.id.begins_with("c_") or q.gone:
 			continue
 		all += 1
 		if q.safe:

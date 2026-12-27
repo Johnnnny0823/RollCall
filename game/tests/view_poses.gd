@@ -16,7 +16,7 @@ func _init() -> void:
 
 func all() -> Dictionary:
 	return {"eve_room": eve_room, "eve_next": eve_next, "eve_lounge": eve_lounge, "eve_bath": eve_bath, "eve_games": eve_games, "eve_net": eve_net, "eve_corridor": eve_corridor, "eve_court": eve_court, "eve_fever": eve_fever, "eve_awake": eve_awake, "eve_dawn": eve_dawn, "eve_lobby": eve_lobby, "eve_window": eve_window, "eve_copy": eve_copy,
-		"sport_relay": sport.bind("relay", 21.0, Sports.lap(0.04)), "sport_hand": sport.bind("relay", 23.6, Sports.lap(0.5)), "sport_tug": sport.bind("tug", 20.0, Sports.TUG * 16.0 + Vector2(0, 60)), "sport_dash": sport.bind("dash", 17.6, Vector2(176, 36) * 16.0), "sport_wait": sport.bind("relay", 13.0, Sports.CAP * 16.0 + Vector2(0, 30), true), "sport_seven": sport_seven,
+		"sport_relay": sport.bind("relay", 21.0, Sports.lap(0.04)), "sport_hand": sport.bind("relay", 23.6, Sports.lap(0.5)), "sport_tug": sport.bind("tug", 20.0, Sports.TUG * 16.0 + Vector2(0, 60)), "sport_dash": sport.bind("dash", 17.6, Vector2(176, 36) * 16.0), "sport_wait": sport.bind("relay", 13.0, Sports.CAP * 16.0 + Vector2(0, 30), true), "sport_seven": sport_seven, "club_magic": club.bind(Vector2(51.5, 85.5)), "club_go": club.bind(Vector2(52.4, 94.0)), "club_dance": club.bind(Vector2(27.0, 31.5)), "club_map": club_map, "club_flash": club_flash, "club_net": club.bind(Vector2(78.4, 85.4)), "club_left": club_left, "net_room": net_room.bind(""), "net_run": net_room.bind("run"), "net_done": net_room.bind("done"),
 		"day_stage": day_stage, "night_stage": night_stage, "dawn_base": dawn_base, "corridor": corridor, "clinic": clinic, "cart": cart, "barricade": barricade,
 		"home": home, "yard": yard, "stalls": stalls, "push": push, "shove": shove, "tell": tell, "hurt": hurt, "throw": throw_can, "flicker": flicker,
 		"blackout": blackout, "bolt": bolt, "rest": rest, "roll": roll, "glass": glass, "siege": siege, "pack_1": pack.bind(1.6), "pack_2": pack.bind(4.2), "pack_3": pack.bind(8.6), "pack_4": pack.bind(16.0), "siege_day": siege.bind(true), "base_day": base_day, "down": down, "dev": dev, "hidden": hidden, "doors": doors, "lock_day": lock_day, "lock_night": lock_night, "lock_dawn": lock_dawn,
@@ -1434,3 +1434,56 @@ func sport_seven() -> void:
 		if s.kind == "runner":
 			s.role = "seven"
 	play(0.05)
+
+
+func club(at: Vector2) -> void:
+	bind(World.fresh(4))
+	place(w.player, w.campus.open_near(at * 16.0), Vector2.UP)
+	play(3.0)
+
+
+func club_flash() -> void:
+	night_stage()
+	var th := Items.spawn(w, "flash", w.player.pos + Vector2(40, 0))
+	w.player.bag.append(th.id)
+	th.at = "player"
+	var o := Orders.new()
+	o.throw = true
+	o.aim = w.player.pos + Vector2(60, 10)
+	o.has_aim = true
+	play(0.02, o)
+	o.throw = false
+	play(0.34, o)
+
+
+func club_left() -> void:
+	night_stage()
+	for i in 3:
+		Items.spawn(w, ["boom", "mega", "flash"][i], w.campus.open_near(w.player.pos + Vector2(-24 + 24 * i, 20)))
+	play(0.3)
+
+
+func club_map() -> void:
+	bind(Scenes.dawn(4, ["cen", "you", "man"], "a"))
+	w.day = 1
+	w.flags.chess = "peace"
+	Days.morning(w)
+	w.phase = "dawn"
+	w.flags.rolled = true
+	play(1.0)
+	var q := Clubs.person(w, "go")
+	place(w.player, w.campus.open_near(q.pos + Vector2(14, 16)), Vector2.UP)
+	play(0.5)
+
+
+func net_room(how: String) -> void:
+	bind(Scenes.dawn(4, ["cen", "you", "man"], "a"))
+	w.day = 1
+	Days.morning(w)
+	w.phase = "dawn"
+	w.flags.rolled = true
+	w.flags.net = how
+	if how == "done":
+		w.clock = 1000.0
+	place(w.player, w.campus.open_near(InfoClub.him(w).pos + Vector2(26, 14)), Vector2.LEFT)
+	play(1.5)

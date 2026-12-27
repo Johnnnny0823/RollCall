@@ -982,6 +982,55 @@ FRIENDS["magician"] = _same([
     ".....sSSSSSSs...",
     E], 3)
 
+# Brown Bear of the info club: a cloud of curls that takes an iron and half an hour every morning, square glasses (F).
+# The ears (A/a) look out of it, because they turn red as soon as two people are in the room (people_friends.py, "net_red")
+FRIENDS["net_head"] = _same([
+    "....HHLHHLHH....",
+    "..HLLHHHLLHHHH..",
+    ".HLHHHLHHHHLHHh.",
+    "HLHHLHHHLHHHHLHh",
+    "HHHLHHhLHHhHLHHh",
+    "HLHHHhHHHhHHHHhh",
+    "HHhLHHhLHHhLHhHh",
+    "hHHhHSSHhSSHhHhh",
+    "hHhSSSSSSSSSShhh",
+    "hhFFFFFSSFFFFFhh",
+    "AAFWeWFFFFWeWFAA",
+    "AaFwewFSSFwewFaA",
+    "..FFFFFSSFFFFF..",
+    "...sSSSmmSSSs...",
+    E], [
+    "....HHLHHLHH....",
+    "..HLLHHHLLHHHH..",
+    ".HLHHHLHHHHLHHh.",
+    "HLHHLHHHLHHHHLHh",
+    "HHHLHHhLHHhHLHHh",
+    "HLHHHhHHHhHHHHhh",
+    "HHhLHHhLHHhLHhHh",
+    "hHHHLHHhHHHLHHhh",
+    "hHLHHHhLHHhHHhhh",
+    "hhHHhLHHHhHHhhhh",
+    "AAhHHHhHLHHhhhAA",
+    "AashhHHhHhhhhsaA",
+    "..SShhhhhhhhSS..",
+    "...sSSSSSSSSs...",
+    E], [
+    "...HHLHHLHH.....",
+    ".HLLHHHLLHHHH...",
+    "HLHHHLHHHHLHHH..",
+    "HHLHHHLHHLHHHLH.",
+    "LHHHLHHHhLHHhHHh",
+    "HHLHHhHLHHhHLHh.",
+    "HHHhLHHHhHHhHHh.",
+    "hHLHHHhHhSHhSH..",
+    "hHHhHHhSSSSSSS..",
+    ".hHhHAAFFFFFFFF.",
+    ".hhHhAAsSSSFWeWF",
+    "..hhhaaSSSSFwewF",
+    "....ssSSSSSFFFF.",
+    ".....sSSSSSmS...",
+    E], 1)
+
 # --------------------------------------------------------------------------
 # Heads of people_students.py
 # --------------------------------------------------------------------------

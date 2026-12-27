@@ -52,10 +52,26 @@ func event(e: Dictionary, w: World, at: Vector2) -> bool:
 			d.many(w, "trip", at, 16.0)
 			var who: String = e.get("who", "")
 			d._later(0.12, func() -> void: d.many(w, "startled_" + AudioDirector.voice_of(w, who), at, 20.0, 0.0, AudioDirector.pitch_of(w, who)))
+		"fan":
+			d.away(w, "fan", at, InfoClub.L_FAN)
+		"net_on":
+			d.away(w, "net_on", at, 16.0)
+		"net_off":
+			d.away(w, "net_on", at, 16.0, -3.0, 0.7)
+		"net_done":
+			d.own("net_done")
 		"gun":
-			d.away(w, "slam_metal", at, 60.0, -2.0, 1.5)
+			d.away(w, "gun", at, 70.0)
+		"boom":
+			d.away(w, "beat", at, 24.0 if e.get("soft", false) else Clubs.L_BOOM, -8.0 if e.get("soft", false) else 0.0)
+		"mega":
+			d.own("mega")
+		"echo":
+			d.away(w, "mega", at, Clubs.L_MEGA, -5.0)
+		"flash":
+			d.away(w, "flash", at, 26.0)
 		"baton":
-			d.away(w, "shove", at, 12.0, -8.0, 1.3)
+			d.away(w, "slap", at, 12.0, -6.0, 1.2)
 		"fair_pa":
 			d.talk.fair_pa(e.key, Lines.pa(e.key))
 		"cover":

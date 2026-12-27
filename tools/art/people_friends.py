@@ -11,6 +11,8 @@ Every one of them has one colour nobody else wears and one shape that survives a
 """
 from __future__ import annotations
 
+import copy
+
 from people_cast import cut, trio
 from people_faces import FRIENDS as F
 from people_rig import Body
@@ -177,6 +179,16 @@ add(Body("magician", F["magician"], cut(
     over=cut(CARD_D, None, CARD_R, (3, 5), (-3, 5))), "crop")
 CAST5["magician"].over.pop("u")
 CAST5["magician"].okey["R"], CAST5["magician"].okey["K"] = rgb("#d23548"), rgb("#2b2436")
+
+# --- Brown Bear, the hacker of the info club: a brown hooded sweater with a cream pocket, slippers -----------------
+add(Body("net_head", F["net_head"], cut(
+    ["..tTTttTTt..", ".TLTCttCTTt.", "TLLTCTTCTTTt", "TLTTCTTcTTTt", "TLTTTTTTTTTt", "TTTCCCCCCTTt", "TTCCCCCCCcTt", "TTCccccccctt", "tTTTTTTTTttt", ".tttttttttt."],
+    ["..tTTTTTTt..", ".TLttttttTt.", "TLLTttttTTTt", "TLTTTttTTTTt", "TLTTTTTTTTTt", "TTTTTTTTTTTt", "TTTTTTTTTTtt", "TTTTTTTTTTtt", "tTTTTTTTTttt", ".tttttttttt."],
+    ["..ttTTTt..", ".ttTLTTCT.", ".TtLTTTCT.", ".TLTTTTTTT", ".TLTTTTTTT", ".TTTTTCCCC", ".TTTTCCCCc", ".TTTTTcccc", "..tTTTTTt.", "..ttttttt."], (6, 9), (5, 9)),
+    ["#f0c4a0", "#c78a6c"], "#6e4128", {**trio("TtL", "#a8703f"), "C": "#f0dfc0", "c": "#c4a883"}, "#4a4d63", "#e9e4da", "#a8703f",
+    accents={"F": "#2b2736", "W": "#ffffff", "w": "#a9cdd8", "A": "#f0c4a0", "a": "#c78a6c"}, tw=12, sw=9, aw=4, lw=5, sl=7))
+CAST5["net_red"] = copy.copy(CAST5["net_head"])           # the same person with company
+CAST5["net_red"].key = {**CAST5["net_head"].key, "A": rgb("#ee4a3c"), "a": rgb("#b92f34"), "b": rgb("#e8756a")}
 
 # --------------------------------------------------------------------------
 # The three who can be infected. What they carried is gone; the clothes say who it was

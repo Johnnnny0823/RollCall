@@ -697,6 +697,21 @@ func event(e: Dictionary, w: World) -> void:
 			chips("splinter", at, 14, Vector2.ZERO, 84.0)
 			dust(at, 7, 1.0, 34.0)
 			shake(0.42, at)
+		"flash":
+			for k in 3:
+				hit(at + Vector2(-10 + 10 * k, -4 * (k % 2)), 12.0 + 6.0 * k)
+			ring(at, 5.4, 0, Color(1.0, 0.98, 0.9), 0.9)
+			ring(at, 3.0, 0, Color(1.0, 0.9, 0.7), 0.8)
+			sparks(at, 26, 14.0, 90.0)
+			shake(0.12, at)
+		"boom":
+			if near:
+				chips("note", at + Vector2(0, -8), 1, Vector2(0, -1), 26.0)
+				ring(at, 2.2, 0, Color(1.0, 0.78, 0.45), 0.30)
+		"mega":
+			ring(at + Vector2(0, -12), 1.6, 0, Color(1.0, 0.9, 0.6), 0.7)
+		"echo":
+			ring(at, 4.0, 0, Color(1.0, 0.86, 0.5), 0.55)
 		"door_broken" when e.get("kind", "") == "gate":
 			sparks(at, 22, 20.0, 88.0)
 			chips("splinter", at, 14, Vector2.LEFT, 90.0, IRON)

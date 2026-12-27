@@ -12,6 +12,7 @@ const KIND := {
 	"step": ["ui_snd_step", 1, 1.3, false], "song": ["ui_snd_song", 4, 1.6, false], "siren": ["ui_snd_horn", 8, 3.2, true],
 	"phone": ["phone1", 3, 2.4, true], "growl": ["snd_growl", 6, 1.8, true], "cook": ["snd_cook", 3, 1.6, true],
 	"hit": ["ui_snd_bang", 4, 1.3, false], "fall": ["ui_snd_bang", 4, 1.4, true], "ring": ["ui_snd_can", 7, 1.7, true],
+	"boom": ["ui_snd_song", 7, 1.9, true], "mega": ["ui_snd_voice", 8, 2.0, true], "fan": ["ui_snd_cart", 5, 1.9, true],
 	"scream": ["ui_snd_scream", 8, 1.8, false], "bell": ["ui_snd_bell", 7, 3.0, true], "odd": ["ui_ear", 7, 2.6, true],
 	"alarm": ["ui_snd_car", 8, 1.9, true], "wail": ["ui_snd_scream", 8, 2.2, true], "baby": ["ui_snd_baby", 8, 2.6, true], "spray": ["ui_snd_step", 1, 1.0, false],
 }
@@ -86,7 +87,7 @@ func box_of(list: Array[Rect2]) -> void:
 func hear(w: World, view: Node, kind: String, at: Vector2, level: float, src: String) -> void:
 	if level < 0.7 or not KIND.has(kind):
 		return
-	if src == "player" and not kind in ["can", "ring"]:
+	if src == "player" and not kind in ["can", "ring", "boom", "mega"]:
 		return          # their own hands and feet are no news
 	if kind == "baby" and w.player.cradle:
 		return          # in their own arms; the face in the corner says it

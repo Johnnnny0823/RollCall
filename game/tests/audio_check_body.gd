@@ -231,6 +231,8 @@ func cases() -> Dictionary:
 		"wail": [{"n": 1}], "sprint": [{"n": 1}], "pant": [{"n": 1}], "slam": [{"id": "base_e", "n": 1}, {"id": "clinic_s", "n": 1}],
 		"baby_cry": [{}], "baby_hush": [{}], "baby_wakes": [{}], "baby_take": [{}], "baby_home": [{}], "baby_gone": [{}], "cover": [{"who": "f1"}],
 		"fair_pa": ["calm_0", "calm_1", "calm_2", "calm_3", "calm_4", "calm_5", "calm_6", "wrong_0", "wrong_1"].map(func(k: String) -> Dictionary: return {"key": k}),
+		# the sports and the clubs
+		"gun": [{}], "baton": [{"team": 1}, {"team": 0, "mine": true}], "limber": [{"place": 1}], "boom": [{}, {"soft": true}], "mega": [{"to": Vector2(200, 0)}], "echo": [{}], "flash": [{}], "way": [{}], "fan": [{}], "net_on": [{}], "net_off": [{}], "net_done": [{}],
 		"panel": [{"name": "duty"}], "save": [{"slot": "crisis"}], "loaded": [{"slot": "quick", "why": ""}], "visitor_left": [{}],
 	}
 

@@ -313,7 +313,10 @@ static func _throw(w: World, p: Player, o: Orders) -> void:
 		w.cue("empty_hand", p.pos)
 		return
 	var d := (o.aim - p.pos) if o.has_aim else p.face * 120.0
-	var land := landing(w, p.pos, p.pos + d.limit_length(Tune.THROW_MAX))
+	if can.kind == "mega":
+		Clubs.shout(w, can, p.pos + d)
+		return
+	var land := landing(w, p.pos, p.pos + d.limit_length(Clubs.BOOM_FAR if can.kind == "boom" else Tune.THROW_MAX))
 	p.bag.erase(can.id)
 	p.throw_t = 0.36
 	p.face = d.normalized()
@@ -330,7 +333,7 @@ static func to_throw(w: World) -> Thing:
 	## What the next throw uses: the can or alarm that went into the bag last.
 	for i in range(w.player.bag.size() - 1, -1, -1):
 		var th: Thing = w.things[w.player.bag[i]]
-		if th.kind == "can" or th.kind == "ring":
+		if th.kind in Clubs.TOSS:
 			return th
 	return null
 

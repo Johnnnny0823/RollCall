@@ -129,6 +129,10 @@ const T := {
 }
 const ASK := {
 	"race_ask": [["好，我跑一棒。", "sport:yes"], ["我還要推音箱。", "sport:no"]],
+	"club_chess": [["我幫你跟他說。", "chess:tell"], ["你自己去說。", "chess:no"]],
+	"net_ask": [["門關好了，接上電池。", "net:power"], ["等一下，我先準備。", "net:later"]],
+	"net_crowd": [["門關好了，接上電池。", "net:power"], ["我先叫他們出去等。", "net:later"]],
+	"net_again": [["再接一次。", "net:power"], ["等一下。", "net:later"]],
 	"race_again": [["再跑一次。", "sport:yes"], ["先讓我活著。", "sport:no"]],
 	"suit_door": [["開門讓他進來。", "suit:open"], ["不開。", "suit:no"]],
 	"suit_known": [["開門讓他進來。", "suit:open"], ["不開。", "suit:no"]],

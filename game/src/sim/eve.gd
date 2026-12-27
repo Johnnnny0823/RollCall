@@ -18,7 +18,7 @@ const PEOPLE := [18, 0, 19, 1, 20, 21, 2, 22, 23, 3, 24, 25, 4, 26, 27, 5, 28, 2
 ## How far above the foot of a bed somebody lies on it (tools/art/place_dorm.py).
 const LIE := {"bunk_a": 16, "bunk_d": 16, "bunk_f": 16, "bunk_h": 16, "bunk_b": 38, "bunk_c": 38, "bunk_e": 38, "bunk_g": 38, "bed_a": 12, "bed_b": 12, "bed_c": 12, "bed_d": 12}
 const GOT := ["teacher", "yandere", "wei"]      ## who has something else to say once the book is found
-const WITH_SHEET := ["teacher", "warden", "magician", "manga", "jiahao", "yandere", "believer", "huang", "qian", "wei", "su", "zhan"]
+const WITH_SHEET := ["teacher", "warden", "magician", "manga", "jiahao", "yandere", "believer", "huang", "qian", "wei", "su", "zhan", "net_head"]
 ## What an act looks like in the sheets of the crowd.
 const LOOKS := {"sleep": "lie", "night": "lie", "fever": "lie", "sleep_desk": "sit", "study": "read", "read": "read", "listen": "floor", "guitar": "guitar", "phone": "phone", "talk": "idle", "sew": "work", "eat": "eat",
 	"game": "play", "dance": "dance", "cards": "floor", "shoot": "dance", "tv": "floor", "brush": "wash", "look": "peek", "couple": "idle", "chess": "floor", "paint": "work", "queue": "idle", "polish": "work",
@@ -105,8 +105,8 @@ static func _evening(w: World) -> void:
 
 static func _name(p: Passer, k: String) -> void:
 	p.who = k
-	p.role = k if k in WITH_SHEET else ""
-	p.look = {"washer": 24, "net_head": 22, "runner_head": 14}.get(k, p.look)      # the same faces as in UiLook.SAME_LOOK
+	p.role = "net_red" if k == "net_head" else (k if k in WITH_SHEET else "")      # seven people in that room are five too many
+	p.look = {"washer": 24, "runner_head": 14, "go_head": 27, "chess_head": 24, "dance_head": 25}.get(k, p.look)      # the same faces as in UiLook.SAME_LOOK
 
 
 static func _at(w: World, at: Vector2) -> Passer:
@@ -507,6 +507,8 @@ static func use(w: World, verb: String, arg: Variant) -> void:
 			if not q.job in ["sleep", "night", "fever"]:
 				q.face = (p.pos - q.pos).normalized()
 			var id := "eve_" + ("net" if q.who == "net_head" else q.who)
+			if q.who == "net_head":
+				w.note("net_eve")
 			if q.who == "washer":
 				_see(w, "s4", true)
 			elif q.who == "warden":

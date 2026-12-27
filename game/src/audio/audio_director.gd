@@ -15,6 +15,7 @@ const SILENT := {
 	"visitor_left": "one of forty in a crowd", "supplies": "taking the crate is the sound",
 	"panel": "the page makes its own sound when it opens",
 	"found": "each thing that is taken out makes its own", "xp": "a number", "ring": "the clock is a loop, see _clocks",
+	"limber": "warm legs, only a line of print", "way": "he draws while he talks",
 	"swing_miss": "the air was heard already", "sick_down": "its wave is played when the weight arrives",
 	"eve_over": "the scene changes", "eve_morning": "the birds come up, see AudioPlaces", "eve_night": "the picture is black, and then the pounding is heard", "sign_seen": "the line that is thought is the sign", "sign_noted": "the conversation was it",
 	"mate_silent": "nobody announces it, that the radio stays quiet is all there is",
@@ -29,8 +30,8 @@ const WORK := {"unlatch": "grab", "unlock": "unlock", "clinic_plug": "wires", "e
 	"breakfast": "eat_bread", "bandage": "bandage", "heal": "bandage", "supplies": "rummage", "board": "cloth", "bread": "cloth"}
 ## Work that sounds for as long as it lasts: [sound, seconds until it is asked for again].
 const TOIL := {"pry": ["craft", 1.38], "search": ["rummage", 0.95], "make": ["craft", 1.38], "nail": ["hammer", 0.44], "heal": ["bandage", 1.2], "bandage": ["bandage", 1.2], "revive": ["bandage", 1.2]}
-const TAKE := {"ext": "can_pick", "can": "can_pick", "ring": "can_pick", "kit": "cloth", "crate": "crate", "cloth": "cloth", "bandage": "cloth", "sleeve": "cloth", "pad": "cloth", "pack": "cloth", "pick": "can_pick", "plate": "can_pick"}
-const PUT := {"can": "can_pick", "ring": "can_pick", "kit": "cloth", "crate": "crate", "cloth": "cloth", "bandage": "cloth", "sleeve": "cloth", "pad": "cloth", "pack": "cloth", "pick": "can_pick", "plate": "can_pick"}
+const TAKE := {"ext": "can_pick", "can": "can_pick", "ring": "can_pick", "boom": "crate", "mega": "can_pick", "flash": "cloth", "kit": "cloth", "crate": "crate", "cloth": "cloth", "bandage": "cloth", "sleeve": "cloth", "pad": "cloth", "pack": "cloth", "pick": "can_pick", "plate": "can_pick"}
+const PUT := {"can": "can_pick", "ring": "can_pick", "boom": "crate", "mega": "can_pick", "flash": "cloth", "kit": "cloth", "crate": "crate", "cloth": "cloth", "bandage": "cloth", "sleeve": "cloth", "pad": "cloth", "pack": "cloth", "pick": "can_pick", "plate": "can_pick"}
 const CLUB := {"bat": "club_metal", "ext": "club_ext"}
 ## Voices of people without a voice of their own. Named ones first, the rest by the look they were drawn with.
 const SEX := {"girl": "f", "stu_a": "f", "stu_c": "f", "guard": "m", "zhe": "m", "stu_b": "m", "suit": "m"}
@@ -1046,7 +1047,7 @@ func _clocks(w: World, dt: float) -> void:
 					voices.let_go(v, 0.06)
 			_clock.erase(id)
 	for th: Thing in w.things.values():
-		if th._ring <= 0.0:
+		if th._ring <= 0.0 or th.kind == "boom":
 			continue
 		if not _clock.has(th.id):
 			_clock[th.id] = [0.0, []]

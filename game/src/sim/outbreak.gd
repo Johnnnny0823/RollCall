@@ -55,6 +55,7 @@ static func panic(w: World) -> void:
 		w.flags.erase(k)
 	w.note("placed", {"place": w.flags.get("place", "none")})
 	w.note("gate_opened")
+	Clubs.outbreak(w)
 	var gate: Door = w.doors.gate
 	var main: Door = w.doors.main_gate
 	if not main.broken and not main.open:         # somebody had the sense to open the big one

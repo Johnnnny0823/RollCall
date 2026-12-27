@@ -56,6 +56,7 @@ static func _all(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, 
 	var k := minf(SIZE.x / tiles.x, SIZE.y / tiles.y)
 	var o := Vector2(x - left * k, y) + ((Vector2(SIZE) - tiles * k) * 0.5).floor()
 	var home := Rect2i()          # the box the ringed place is in
+	var names: Array[Rect2] = []
 	for q: Dictionary in w.campus.data.places:
 		var r := Rect2i(Rect2(o + Vector2(q.x, q.y) * k, Vector2(q.w, q.h) * k))
 		var name: String = Words.MAP_SHORT.get(q.id, q.name)
@@ -74,6 +75,8 @@ static func _all(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, 
 		pen.edge(r.position.x, r.position.y, r.size.x, r.size.y, ink)
 		pen.box(r.position.x + 1, r.end.y, r.size.x, 1, Color(ink, 0.4))
 		pen.hand_middle(name, r.get_center().x, r.get_center().y - 5, ink, 9)
+		var long := UiLook.hand_width(name, 9)
+		names.append(Rect2(r.get_center().x - long / 2.0 - 1, r.get_center().y - 6, long + 2, 12))
 		if r.has_point(Vector2i(o + (ring.r as Rect2).get_center() * k)):
 			home = r
 	var c := o + (ring.r as Rect2).get_center() * k
@@ -87,6 +90,20 @@ static func _all(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, 
 		var ty := c.y + 5.0
 		if home.has_area():          # under the box or on top of it, never across its name
 			ty = home.end.y + 2.0 if home.end.y + 15 < y + SIZE.y + 6 else home.position.y - 14.0
+		var best := INF                                  # and where it hides least of the names next door
+		var spot := Vector2(tx, ty)
+		for at: Vector2 in [spot, Vector2(c.x - half.x - wide + 6, ty), Vector2(c.x + half.x - 6, ty), Vector2(tx, home.position.y - 14.0), Vector2(c.x - half.x - wide + 6, home.position.y - 14.0), Vector2(home.end.x + 2, c.y - 6), Vector2(home.position.x - wide - 2, c.y - 6)]:
+			var box := Rect2(at, Vector2(wide, 13))
+			if at.x < x - 6 or at.y < y - 6 or box.end.x > x + SIZE.x + 6 or box.end.y > y + SIZE.y + 6:
+				continue
+			var hidden := 0.0
+			for q in names:
+				hidden += q.intersection(box).get_area()
+			if hidden < best:
+				best = hidden
+				spot = at
+		tx = spot.x
+		ty = spot.y
 		pen.box(tx, ty, wide, 13, UiLook.RED)
 		pen.text(s, tx + 3, ty + 1, UiLook.PAPER)
 

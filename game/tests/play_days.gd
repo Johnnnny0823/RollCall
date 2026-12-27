@@ -494,3 +494,108 @@ static func sports_day(b: Bot) -> void:
 	b.check(not w.flags.has("ran") and w.player.air_max() == Tune.STAMINA, "and has nothing from it")
 	await P.afternoon(b, "a", ["clear"])
 	b.check(b.failed == "" and w.is_set("did_clear"), "there is still time for the festival", b.failed)
+
+
+static func club_row(b: Bot) -> void:
+	## From stall to stall in the afternoon, two old friends brought together, and after dark one thing out of what the clubs left.
+	var w := b.w
+	await b.wait(1.0)
+	b.check(await b.go(Clubs.person(w, "dance").pos + Vector2(0, 20), 12.0, true) and await b.tap("p_c_dance"), "the dancers in the courtyard")
+	await C.frames(b, 90)
+	b.check(await b.go(Clubs.person(w, "magic").pos + Vector2(0, 18), 12.0, true, false, 120.0) and await b.tap("p_c_magic"), "the magician on the avenue")
+	await C.frames(b, 90)
+	b.check(w.noted("club_dance") and w.noted("club_magic"), "both are in the book")
+	b.check(await b.go(Clubs.person(w, "go").pos + Vector2(-8, 18), 10.0, true) and await b.tap("p_c_go"), "the go club")
+	await C.frames(b, 90)
+	b.check(await b.go(Clubs.person(w, "chess").pos + Vector2(8, 18), 10.0) and await b.reply("p_c_chess", "chess:tell"), "the chess club")
+	await C.ticks(b, 3)
+	b.check(w.flags.get("chess", "") == "both", "promised to pass it on", str(w.flags.get("chess", "")))
+	b.check(await b.go(Clubs.person(w, "go").pos + Vector2(-8, 18), 10.0) and await b.tap("p_c_go"), "back to the first")
+	await C.frames(b, 240)
+	b.check(w.noted("chess_peace"), "and they are friends again")
+	if not await P.afternoon(b, "a", ["clear"]):
+		return
+	var th: Thing = null
+	if not await b.go(Clubs._place("dance") + Vector2(0, 30), 14.0, true):
+		return
+	b.check(await b.until(func() -> bool: return w.phase == "night", 200.0), "the light goes out")
+	for t: Thing in w.things.values():
+		if t.kind == "boom":
+			th = t
+	b.check(th != null and await b.fetch(th.id) and th.id in w.player.bag, "what the dancers left goes into the bag", "%s, hp %d" % [str(w.player.bag), w.player.hp])
+	b.aim_at(w.player.pos + Vector2(90, 30))
+	b.o.throw = true
+	await b.wait(1.5)
+	b.check(w.noted("used_boom"), "thrown, and it plays", str(w.player.bag))
+	b.check(await b.travel(w.anchor("base_center"), 60.0, 60.0) and w.player.hp > 0, "and the way to the classroom is free enough", "hp %d" % w.player.hp)
+
+
+static func _climb(b: Bot, up: bool) -> bool:
+	## The stairs of the building of the electrical engineers.
+	var w := b.w
+	var st: Dictionary = w.campus.stairs.filter(func(q: Dictionary) -> bool: return q.id == "ee_a")[0]
+	var from: Vector2 = st.a_out if up else st.b_out
+	var to: Vector2 = st.b_out if up else st.a_out
+	if not await b.travel(from + Vector2(0, 14), 10.0, 200.0):
+		return false
+	var there := await b.until(func() -> bool:
+		b.o.move = Vector2.UP
+		return w.player.pos.distance_to(to) < 40.0, 6.0)
+	b.halt()
+	await C.ticks(b, 10)
+	return there
+
+
+static func info_club(b: Bot) -> void:
+	## Somebody types behind a locked door. Key, battery, forty-five seconds against the door, and then other schools answer.
+	if not await _start_day(b):
+		return
+	var w := b.w
+	var d: Door = w.doors[InfoClub.ROOM]
+	b._picking = false
+	if not await b.travel((w.doors.gate_s as Door)._mid + Vector2(0, -18), 9.0, 90.0):
+		return
+	b.check(await b.travel(w.campus.open_near(Vector2(81.0, 115.0) * 16.0), 14.0, 300.0) and await _climb(b, true), "up the stairs of the electrical engineers", "hp %d" % w.player.hp)
+	b.check(await b.travel(w.campus.open_near(d._mid + Vector2(0, 18)), 9.0, 60.0), "to the door of the server room", "hp %d" % w.player.hp)
+	b.check(w.is_set("net_heard"), "somebody is typing behind it")
+	await b.stand_off()
+	b.check(await b.tap(InfoClub.ROOM, 6.0) and await b.until(func() -> bool: return InfoClub.state(w) == "met", 3.0), "he answers", "%s, hp %d" % [InfoClub.state(w), w.player.hp])
+	await C.frames(b, 200)
+	b.check(await _climb(b, false) and await b.travel(w.campus.open_near(InfoClub.DRAWER * 16.0 + Vector2(0, 8)), 10.0, 200.0) and await b.tap("net_drawer"), "the key is in the drawer of the stall", "hp %d" % w.player.hp)
+	var bat: Thing = w.things.get("battery_net")
+	b.check(bat != null and await b.travel(w.campus.open_near(bat.pos), 12.0, 200.0) and await b.tap("battery_net") and "battery_net" in w.player.bag, "the battery stands in the laboratory", "%s, hp %d" % [str(w.player.bag), w.player.hp])
+	b.check(await _climb(b, true) and await b.travel(w.campus.open_near(d._mid + Vector2(0, 18)), 9.0, 60.0), "up again", "hp %d" % w.player.hp)
+	await b.stand_off()
+	b.check(await b.tap(InfoClub.ROOM, 6.0) and await b.until(func() -> bool: return d.open, 3.0), "the key fits")
+	b.check(await b.travel(d._mid + Vector2(0, -20), 7.0, 20.0), "inside")
+	if d.open:
+		await b.tap(InfoClub.ROOM, 2.0)
+	b.check(await b.until(func() -> bool: return not d.open, 3.0), "and shut again")
+	await b.stand_off()
+	b.check(await b.travel(InfoClub.him(w).pos + Vector2(18, 10), 14.0, 20.0) and await b.reply("p_n_head", "net:power") and await b.until(func() -> bool: return InfoClub.state(w) == "run", 2.0), "power for the machines", "%s, hp %d" % [InfoClub.state(w), w.player.hp])
+	await C.frames(b, 60)
+	var near := await b.go(d._mid + Vector2(0, -13), 7.0)
+	if d.open:                              # going up to a door opens it
+		await b.tap(InfoClub.ROOM, 2.0)
+		await b.until(func() -> bool: return not d.open, 2.0)
+	b.check(near and await b.hold(InfoClub.ROOM), "leaning on the door", w.player.brace)
+	b.check(await b.until(func() -> bool: return InfoClub.state(w) != "run", 70.0) and InfoClub.done(w), "until the line stands", "door %.0f, hp %d" % [d.hp, w.player.hp])
+	b.o.use = false
+	await C.frames(b, 300)
+	b.check(w.noted("net_done"), "and it is in the book")
+
+
+static func info_call(b: Bot) -> void:
+	## The evening after: one building of the player's choice rings, and part of the pack turns round.
+	var w := b.w
+	w.flags.net = "done"          # how one gets there is what the case info_club shows
+	b.check(await b.until(func() -> bool: return w.phase == "night", 120.0), "it gets dark")
+	if not await P.seal(b):
+		return
+	b.check(await b.until(func() -> bool: return int(w.flags.get("wave_n", 0)) >= 1, 90.0), "the first pack is on its way")
+	await b.wait(16.0)
+	var n := w.sick.filter(func(s: Sick) -> bool: return s.group == "wave").size()
+	b.check(await b.choose("call:union"), "the board offers the buildings at night")
+	b.check(w.flags.get("net_call", "") == "union" and w.noted("net_call_%d" % w.day), "the student centre rings")
+	var left := w.sick.filter(func(s: Sick) -> bool: return s.group == "wave").size()
+	b.check(left < n, "part of the pack turns round", "%d of %d left" % [left, n])

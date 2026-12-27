@@ -435,15 +435,22 @@ static func step(w: World) -> void:
 				if Cars.bump(w, th.pos, 14.0):
 					th.pos = w.campus.open_near(th.pos + Vector2(0, 14))
 				th._ring = 8.0 if th.kind == "ring" else 0.0
+				if Clubs.landed(w, th):
+					w.things.erase(th.id)
 		elif th._ring > 0.0:       # the alarm clock on the can goes on and on
 			var was := th._ring
 			th._ring -= dt
 			if th._ring <= 0.0:
 				w.things.erase(th.id)
 				w.cue("ring_out", th.pos)
+			elif th.kind == "boom":
+				if int(was / 1.875) != int(th._ring / 1.875):
+					w.cue("boom", th.pos)
+					w.noise(th.pos, Clubs.L_BOOM, "boom", "player")
 			elif int(was / 0.9) != int(th._ring / 0.9):
 				w.cue("ring", th.pos)
 				w.noise(th.pos, Tune.L_RING, "ring", "player")
+	Clubs.tools(w)
 	for d: Door in w.doors.values():
 		_door(w, d, dt)
 
@@ -548,6 +555,8 @@ static func door_hit(w: World, d: Door, power: float, angry: bool) -> void:
 	for m: Mate in w.mates.values():
 		if m.brace == d.id and m.mode == "hold" and m.pos.distance_to(d._mid) < 30.0:
 			soft *= Tune.BRACE_MATE
+	if Clubs.holding(w, d.id):
+		soft *= Tune.BRACE_MATE
 	var before := d.hp
 	power *= soft
 	if d.plank > 0.0 and power > 0.0:       # the boards go first

@@ -98,13 +98,15 @@ static func _people(w: World, out: Array[Dictionary]) -> void:
 		return
 	Friends.reach(w, out)
 	Sports.reach(w, out)
+	Clubs.reach(w, out)
+	InfoClub.reach(w, out)
 	for q in w.crowd:
 		if q.gone or absf(q.pos.x - p.pos.x) > 30.0 or absf(q.pos.y - p.pos.y) > 30.0 or q.mode in ["hit", "down", "flee", "leave", "gape"]:
 			continue
 		var d := q.pos.distance_to(p.pos)
 		if d > 28.0 or not w.sees(p.pos, q.pos, false):
 			continue
-		if q.id.begins_with("f_") or q.id.begins_with("sp_"):
+		if q.id.begins_with("f_") or q.id.begins_with("sp_") or q.id.begins_with("c_") or q.id == "n_head":
 			continue
 		if q.role != "":
 			_add(w, out, "p_" + q.id, q.pos, d, 4.0, "meet", "chat" if q.role.begins_with("stu_") and not w.is_set("met_stu" if q.role == "stu_a" else "met_" + q.role) else "meet_" + q.role, "", "", q.id)
@@ -232,6 +234,10 @@ static func _doors(w: World, out: Array[Dictionary]) -> void:
 						_add(w, out, d.id, c, far, bias, "unlatch", "unlatch")
 					else:
 						_add(w, out, d.id, c, far, bias, "knock", "knock")
+				"lock" when d.id == InfoClub.ROOM and w.is_set("net_key"):
+					_add(w, out, d.id, c, far, bias, "unlock", "unlock")
+				"lock" when d.id == InfoClub.ROOM and InfoClub.knock(w):
+					_add(w, out, d.id, c, far, bias, "knock", "knock")
 				"lock":
 					_add(w, out, d.id, c, far, bias, "pick_lock", "pick_door" if Items.at_hand(w, "pick") > 0 else "locked", "", "", Locks.pins(w, "door:" + d.id))
 				"zhe":
@@ -318,6 +324,8 @@ static func _spots(w: World, out: Array[Dictionary]) -> void:
 			elif w.battery_at("clinic") != null:
 				_spot(w, out, "clinic_plug", "socket_clinic", "clinic_pull", "clinic_pull", int(ceil(w.battery_at("clinic").charge)))
 			_base_power(w, out, bat)
+			if InfoClub.can_call(w):
+				_spot(w, out, "intercom", "intercom", "intercom", "intercom")
 			var bed := w.anchor("bedroll")
 			if bed.distance_to(w.player.pos) < 24.0:
 				var why := Story.can_sleep(w)
@@ -339,7 +347,7 @@ static func _spots(w: World, out: Array[Dictionary]) -> void:
 			if not w.is_set("ate"):
 				_spot(w, out, "breakfast", "seat_player", "breakfast", "breakfast", "", -5.0)
 			_spot(w, out, "board", "blackboard", "plan", "plan", "", 0.0, 34.0)
-			if w.home("cen"):
+			if w.home("cen") or InfoClub.done(w):
 				_spot(w, out, "intercom", "intercom", "intercom", "intercom")
 			if not w.is_set("took_supplies"):
 				_spot(w, out, "supplies", "coop_supplies", "supplies", "supplies")

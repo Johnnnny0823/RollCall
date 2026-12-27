@@ -921,6 +921,10 @@ func test_keys_known() -> void:
 	re.compile("w\\.mutter\\([^,\\n]+, \"([a-z0-9_]+)\"[,)]")
 	for m in re.search_all(src):
 		check(Lines.mutter(m.get_string(1)) != m.get_string(1), "muttering " + m.get_string(1))
+	re.compile("w\\.mutter\\([^\\n]*?\"([a-z0-9_]+)%d\"")          # and the numbered ones: at least the second of each
+	for m in re.search_all(src):
+		var k := m.get_string(1) + "1"
+		check(Lines.mutter(k) != k, "muttering " + k)
 	for key: String in ["eve_shut", "eve_no_book", "life_talk_0"]:
 		hud.mutter.clear()
 		hud.mutter.hear(w, "player", key, "mutter")

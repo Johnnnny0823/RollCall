@@ -288,6 +288,7 @@ static func _blackout(w: World) -> void:
 	w.settle()
 	Setup.night_wave(w)
 	Baby.begin(w)
+	Clubs.night(w)
 	var cen: Mate = w.mates.cen
 	var place: String = w.flags.get("place", "a")
 	if w.is_set("did_cen"):
@@ -732,6 +733,12 @@ static func _choice(w: World, pick: String) -> void:
 			Baby.picked(w, v)
 		"sport":
 			Sports.picked(w, v)
+		"chess":
+			Clubs.picked(w, v)
+		"net":
+			InfoClub.picked(w, v)
+		"call":
+			InfoClub.call_out(w, v)
 		_:
 			Items.choice(w, k, v)
 
@@ -821,5 +828,5 @@ static func goal(w: World) -> String:
 			var plan: String = w.flags.get("plan", "")
 			if plan == "":
 				return "plan" if not w.is_set("planned") else "free"
-			return plan if plan in ["supplies", "gear", "lab", "door", "rest"] else "find_" + plan
+			return plan if plan in ["supplies", "gear", "lab", "net", "door", "rest"] else "find_" + plan
 	return ""

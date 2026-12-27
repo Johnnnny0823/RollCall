@@ -174,7 +174,7 @@ static func hear(w: World, s: Sick, v: Wave, level: float) -> void:
 	var value := level
 	if v.kind in ["bang", "crash"]:
 		value *= 0.5
-	if s.mode == "chase" and value > 3.0 and v.kind in ["song", "alarm", "baby", "ring"] and w.person(s.tgt) is Passer:
+	if s.mode == "chase" and value > 3.0 and v.kind in ["song", "alarm", "baby", "ring", "boom", "mega"] and w.person(s.tgt) is Passer:
 		hunting = false            # somebody who runs is one thing, a song is another
 		s.tgt = ""
 		s.heat = 0.0
@@ -197,7 +197,7 @@ static func hear(w: World, s: Sick, v: Wave, level: float) -> void:
 		s.calm_post = ""       # whatever was behind that door is forgotten
 	if same:
 		return
-	if v.kind in ["can", "ring"]:
+	if v.kind in ["can", "ring", "boom", "mega"]:
 		_herd(w, s, v.at)
 	var spread := clampf(6.0 + value * 0.9, 8.0, 34.0)
 	s._jit = Vector2.from_angle(w.rng.randf() * TAU) * spread * sqrt(w.rng.randf())

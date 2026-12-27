@@ -3,7 +3,7 @@ extends RefCounted
 ## Every word the player reads. Keys are stable, text is Traditional Chinese (Taiwan).
 ## {0} is filled in by the caller.
 
-const NAMES := {"cen": "李晨恩", "you": "李幹機", "man": "大西瓜", "player": "雪諾", "yang": "揚塵家", "huang": "黃羌登", "qian": "千咚咚", "wei": "阿偉", "su": "蘇同學", "zhan": "老詹", "liao": "料子嫌", "ke": "科承佑", "niao": "尿沐風", "jiahao": "嘉豪", "manga": "漫畫通", "believer": "發傳單的人", "warden": "舍監", "teacher": "班導", "yandere": "常幫忙的同學", "magician": "魔術社社長", "net_head": "資訊社社長", "runner_head": "田徑隊隊長", "seven": "七號", "caller": "司儀", "washer": "洗手的人", "viewer": "看電視的同學", "sick206": "發燒的同學", "guard_day": "警衛", "pa": "校園廣播", "guard": "林伯", "girl": "黃外套女生", "zhe": "阿哲", "stu_a": "阿妤", "stu_b": "阿凱", "stu_c": "小昀", "voice": "門後的聲音", "suit": "許先生"}
+const NAMES := {"cen": "李晨恩", "you": "李幹機", "man": "大西瓜", "player": "雪諾", "yang": "揚塵家", "huang": "黃羌登", "qian": "千咚咚", "wei": "阿偉", "su": "蘇同學", "zhan": "老詹", "liao": "料子嫌", "ke": "科承佑", "niao": "尿沐風", "jiahao": "嘉豪", "manga": "漫畫通", "believer": "發傳單的人", "warden": "舍監", "teacher": "班導", "yandere": "常幫忙的同學", "magician": "魔術社社長", "net_head": "棕熊", "dance_head": "熱舞社社長", "go_head": "圍棋社社長", "chess_head": "象棋社社長", "cheer": "啦啦隊隊長", "runner_head": "田徑隊隊長", "seven": "七號", "caller": "司儀", "washer": "洗手的人", "viewer": "看電視的同學", "sick206": "發燒的同學", "guard_day": "警衛", "pa": "校園廣播", "guard": "林伯", "girl": "黃外套女生", "zhe": "阿哲", "stu_a": "阿妤", "stu_b": "阿凱", "stu_c": "小昀", "voice": "門後的聲音", "suit": "許先生"}
 
 const SAY := {
 	"door_worn": "教室的門被撞鬆了。天黑前要釘木板，或用桌子擋住。",
@@ -152,6 +152,8 @@ const SAY := {
 	"cen_wave": "外面有腳步聲…很多。都不要出聲。", "you_wave": "他們往這邊來了。退離門邊。", "man_wave": "你聽，好多人在走路。",
 	"cen_over": "走了。先不要開燈。", "you_over": "他們散了。有沒有人受傷？", "man_over": "走掉了…我剛剛都不敢呼吸。",
 	"cen_hold": "我頂這邊！", "you_hold": "讓開一點，我來頂。", "man_hold": "我也來推！",
+	"net_radio": "有人嗎？我是資訊社的棕熊，被鎖在電學大樓二樓機房。會講話的回我一聲。", "net_done_radio": "通了！別的學校有人在回。救援隊第四天天亮到正門。",
+	"net_part1": "過三分之一了！門關好！", "net_part2": "快好了，再撐一下！", "net_call": "收到，那一棟要響了。",
 	"zhe_away": "走開…不要敲。拜託不要敲。",
 }
 
@@ -177,7 +179,7 @@ const ACT := {
 	"cook": "煮一鍋熱食（用掉 {0} 秒電）", "eat": "吃熱食", "cold": "吃冷罐頭", "lamp_on": "開燈看守門口", "lamp_off": "關燈省電",
 	"sleep": "熄燈，等天亮", "sleep_away": "熄燈，等天亮（{0} 人還在外面）", "sleep_no": "現在還不能休息", "bandage": "讓李幹機包紮", "heal": "包紮傷口",
 	"roll": "開始點名", "clue_cen": "看李晨恩的空位", "clue_you": "看李幹機的空位", "clue_man": "看大西瓜的空位",
-	"breakfast": "吃早餐", "plan": "看今天的黑板", "intercom": "用分區廣播", "supplies": "搬補給箱",
+	"breakfast": "吃早餐", "plan": "看今天的黑板", "intercom": "用分區廣播", "net_key": "翻抽屜", "supplies": "搬補給箱",
 	"pick_plate": "撿起護片（{0}）", "pick_pick": "撿起開鎖工具（{0}）", "pick_lock": "撬開置物櫃（{0} 道鎖）", "need_pick": "置物櫃鎖著", "pick_door": "撬開門鎖（{0} 道鎖）",
 	"ext": "拿滅火器", "pick_ext": "撿起滅火器", "baby_take": "抱起嬰兒", "baby_lay": "把嬰兒放下", "baby_soothe": "哄嬰兒",
 	"stairs_up": "上樓", "stairs_down": "下樓", "look_out": "往窗外看", "stash": "把材料收進箱子（{0}）", "wait_dark": "休息，等天黑", "chat": "搭話",
@@ -193,7 +195,7 @@ const GOAL := {
 	"roll": "到黑板前點名", "eat": "你的位子上有早餐", "plan": "看黑板，決定今天做什麼",
 	"help_cen": "李晨恩倒下了，去扶他起來", "help_you": "李幹機倒下了，去扶他起來", "help_man": "大西瓜倒下了，去扶他起來",
 	"supplies": "把合作社的補給箱搬回教室", "find_cen": "去找李晨恩", "find_you": "去找李幹機", "find_man": "去找大西瓜",
-	"look_gate": "東校門有怪聲，過去看看", "panic": "快跑，離校門遠一點", "gear": "去體育中心更衣室撬置物櫃，找護片", "lab": "去電學大樓 2 樓看看那盞燈",
+	"look_gate": "東校門有怪聲，過去看看", "panic": "快跑，離校門遠一點", "gear": "去體育中心更衣室撬置物櫃，找護片", "lab": "去電學大樓 2 樓看看那盞燈", "net": "去電學大樓 2 樓的機房找棕熊",
 	"door": "把教室的門釘牢或擋住", "rest": "到睡墊躺下等天黑", "free": "看黑板，還可以再選一件事", "dusk": "快天黑了，回教室關門",
 	"wave": "守住教室的門，別出聲", "hold_later": "把門關好，他們晚上會來", "hold_done": "守住了，到睡墊躺下等天亮", "go_sleep": "他們散開了，小心走回教室躺下",
 }
@@ -210,6 +212,7 @@ const WHY := {
 ## Things in the bag: [name, one line about it].
 const ITEM := {
 	"can": ["空罐", "丟出去，附近的感染者會過去看。"], "ring": ["鬧鐘罐", "落地之後會響八秒，引來更多。"],
+	"boom": ["熱舞社的音響", "很重，丟不遠。落地後放二十幾秒的歌，附近的都會過去。只有一次。"], "mega": ["擴音筒", "對準要他們去的地方喊。電池只夠喊一次。"], "flash": ["閃光紙", "丟到他們腳邊，靠近的會有三秒看不見。"],
 	"kit": ["護理包", "傷口全部恢復，也能把倒下的人完全救起來。"], "bandage": ["繃帶", "恢復一格血，扶人起來也比較快。"],
 	"battery": ["電池", "音箱、檯燈和電鍋都靠它。"], "crate": ["補給箱", "要用兩隻手抱。"], "bread": ["麵包", "壓扁了，還能吃。"],
 	"mop": ["拖把", "打得到，但打不痛。容易斷。"], "bat": ["鋁棒", "結實。揮起來很吵。"],
@@ -250,6 +253,9 @@ const MUTTER := {
 	"last30": "…你不要…看我…", "last31": "…燈…亮了嗎…", "last32": "…我認識你…", "last33": "…電梯…壞了…", "last34": "…一二三…木頭人…", "last35": "…快到了…快到了…",
 	"door0": "…有人在嗎？", "door1": "我是…隔壁班的。", "door2": "讓我進去…好不好？", "door3": "我知道…你在裡面。", "door4": "開一下，外面好多人。", "door5": "他們走了…可以開了。", "door6": "我同學…在裡面嗎？", "door7": "…拜託。",
 	"song_far": "歌傳不到這裡，他們根本沒聽見。", "street_dark": "公車後面…整條街都是。不能再過去了。", "street_day": "他們就是從這條街下來的。先不要出去。",
+	"net_panic0": "他們在撞門！他們在撞門！", "net_panic1": "我幫你頂！……我、我幫你加油！", "net_panic2": "左邊！不對，右邊！我不知道！", "net_panic3": "怎麼辦怎麼辦怎麼辦……",
+	"net_heard": "這扇門後面，有人在敲鍵盤。", "net_key": "找到了。鑰匙上貼著『不要弄丟』。", "net_wait": "還在連，先不要跟我講話。", "net_off": "不行，我先拔掉！等他們走！",
+	"go_leaves": "天要黑了，我回圖書館。我怕他一個人。",
 	"race_here": "這裡！快點！", "race_sub": "人呢？候補上！", "race_good": "接到了。", "race_track": "要沿著跑道跑，不能切過去。", "race_thanks": "拿到了！", "race_pull": "一、二，拉！",
 	"race_yell0": "跑啊！跑啊！", "race_yell1": "黃隊加油！", "race_yell2": "那個是我們班的！", "race_yell3": "後面！他在你後面！", "race_yell4": "快到了快到了！", "race_yell5": "衝啊！不要回頭！",
 	"race_athlete0": "棒子要從下面遞，不是用丟的。", "race_athlete1": "等一下七號會追過你，不要難過。", "race_athlete2": "水喝太多了，跑起來會咚咚咚。", "race_athlete3": "起跑線在南邊，別站在跑道上喔。",
@@ -266,7 +272,7 @@ const PA := {
 	"race_call_relay": "下一場，系際接力，三隊請就位。", "race_call_tug": "下一場，拔河。繩子在北邊的跑道上。", "race_call_dash": "下一場，一百公尺，請到南邊起跑線。",
 	"race_ready": "各就各位。預備——", "race_won_0": "黃隊第一！最後一棒七號，又是七號！", "race_won_1": "藍隊第一！黃隊就差一步！", "race_won_2": "紅隊第一！紅隊等這一天等了三年！",
 	"race_dash_7": "七號！今天沒有人追得上七號！", "race_dash_x": "過線了！要看照片才知道是誰！", "race_tug_0": "左邊贏了！右邊的同學請先放開繩子再哭。", "race_tug_1": "右邊贏了！左邊的同學，鞋子撿一下。",
-	"race_siren": "槍響了！各隊已經起跑——咦，現在是哪一場？後面那些人…跑得真拚命！",
+	"race_siren": "槍響了！各隊起跑——咦，現在是哪一場？",
 	"wrong_0": "各位來賓請勿驚慌，請往東校門方向疏散。", "wrong_1": "東校門…請往東校門…那邊的人，你們在做什麼？",
 }
 ## Place and time at the start of a scene.
@@ -277,7 +283,7 @@ const CAPTION := {
 const PLAN := {
 	"find": "去找{0}", "find_note": "最後消息在{0}", "supplies": "搬補給", "supplies_note": "合作社還有一箱，推車載得動", "supplies_done": "已經搬回來了", "supplies_out": "箱子在{0}，還沒搬回來",
 	"gear": "做護具", "gear_note": "護片在體育中心更衣室的置物櫃", "gear_done": "已經做好了", "lab": "去看電學大樓的燈", "lab_note": "昨天半夜，2 樓還有一盞燈亮著",
-	"lab_done": "裡面的人叫阿哲", "lab_gone": "昨晚那盞燈滅了", "door": "補門", "door_note": "兩扇門都要釘木板，或用桌子擋住", "door_done": "兩扇門都補好了",
+	"lab_done": "裡面的人叫阿哲", "lab_gone": "昨晚那盞燈滅了", "net": "去電學大樓的機房", "net_note": "2 樓，棕熊被鎖在裡面", "net_done": "專線接通了", "door": "補門", "door_note": "兩扇門都要釘木板，或用桌子擋住", "door_done": "兩扇門都補好了",
 	"rest": "休息，等天黑", "rest_note": "躺在睡墊上等", "end": "回顧這三天", "end_note": "看完還可以繼續留下來",
 }
 
@@ -296,7 +302,7 @@ static func mutter(key: String) -> String:
 	if key.begins_with("eve_"):
 		var k := key.trim_prefix("eve_")
 		return EveLines.FEW[k] if EveLines.FEW.has(k) else EveLines.MORNING[k.trim_prefix("m").to_int()]
-	return MUTTER.get(key, key)
+	return MUTTER.get(key, SAY.get(key, key))        # some are heard on the radio as well
 
 
 static func pa(key: String) -> String:

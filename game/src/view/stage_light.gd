@@ -956,6 +956,11 @@ func _rooms(w: World, middle: Vector2) -> void:
 	var eye := w.eye()
 	_lamp("eye", eye if w.flags.has("cut") else Vector2.ZERO, 190.0, 90.0, Color(0.17, 0.21, 0.31) * (night if w.flags.has("cut") else 0.0), Vector3.ZERO, w)
 	_lamp("exit", Vector2(736, 146), 104.0, 30.0, green, Vector3.ZERO, w)
+	# the machines of the info club: they stutter while they look for a line, then they are simply on
+	var net := InfoClub.state(w)
+	var shine := 0.0 if not net in ["run", "done"] else (0.55 + 0.45 * flicker(_t, 7.0) if net == "run" else 0.85)
+	for i in 3:
+		_lamp("net%d" % i, Vector2([2516, 2640, 2736][i], [2196, 2214, 2214][i]), 118.0, 40.0, Color(0.36, 0.86, 1.0).lerp(Color(0.45, 1.0, 0.66), 1.0 if net == "done" else 0.0) * shine, Vector3.ZERO, w)
 	# morning sun thrown back up by the floor it lands on
 	var early := Color(0.62, 0.42, 0.22) * (0.55 * (1.0 - smoothstep(560.0, 700.0, w.clock)) if w.phase == "dawn" else 0.0)
 	_lamp("bounce_a", Vector2(110, 200), 150.0, 60.0, early, Vector3.ZERO, w)

@@ -590,7 +590,7 @@ func _plan_set(e: Dictionary, _w: World, _v: Node) -> void:
 
 
 func _horn(e: Dictionary, _w: World, _v: Node) -> void:
-	top.news(Words.fill(Words.HORN_ON, Words.INTERCOM.get(e.get("place", ""), "")))
+	top.news(Words.fill(Words.HORN_ON, Words.INTERCOM.get(e.get("place", ""), Words.MAP_SHORT.get(e.get("place", ""), ""))))
 
 
 func _saved(e: Dictionary, _w: World, _v: Node) -> void:

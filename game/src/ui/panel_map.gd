@@ -25,6 +25,7 @@ var _moved := 0.0
 var _me := Vector2.ZERO
 var _my_level := 1
 var _my_place := ""
+var _tag := Rect2()          ## where the words beside the ring stand
 var _goal := {}               ## {r, level}
 var _goal_parts: Array = []
 var _marks: Array = []        ## [icon, tile position, level]
@@ -363,6 +364,9 @@ func _plan(pen: UiPen, x: int, y: int) -> void:
 		var p: Vector2 = o + m[1] * k
 		if m[2] == _level and _inside(p, 6.0):
 			pen.icon_mid(m[0], p.x, p.y)
+	if _level == 1 and w.flags.get("way", []) is Array:
+		_quiet(o, k, float(pen.u))
+	_tag = Rect2()
 	if not _goal.is_empty():
 		_ring(pen, o, k)
 	var home: Vector2 = o + (UiFacts.on_plan(w, "base").r as Rect2).get_center() * k
@@ -476,6 +480,19 @@ func _name(pen: UiPen, s: String, mid: Vector2, px: int, ink: Color) -> void:
 	pen.hand_middle(s, mid.x, mid.y - px * 0.5, ink, px)
 
 
+func _quiet(o: Vector2, k: int, u: float) -> void:
+	## What the go player has pencilled in: short strokes along the way that keeps furthest from them.
+	var win := Rect2(Vector2(base + SHOW.position), Vector2(SHOW.size)).grow(-2.0)
+	var pts: Array = w.flags.get("way", [])
+	for i in mini(pts.size() - 1, int(t * 60.0)):
+		var a := o + Vector2(pts[i][0], pts[i][1]) * k
+		var b := o + Vector2(pts[i + 1][0], pts[i + 1][1]) * k
+		b = a.lerp(b, 0.62)
+		if win.has_point(a) and win.has_point(b):
+			draw_line(a * u, b * u, Color(UiLook.PAPER, 0.85), 3.4 * u)
+			draw_line(a * u, b * u, UiLook.BLUE, 1.7 * u)
+
+
 func _ring(pen: UiPen, o: Vector2, k: int) -> void:
 	## Drawn twice round with a red pencil, never quite the same way.
 	var r: Rect2 = _goal.r
@@ -501,6 +518,7 @@ func _ring(pen: UiPen, o: Vector2, k: int) -> void:
 		var at := Vector2(clampf(mid.x - wide / 2.0, win.position.x + 2, win.end.x - wide - 2), minf(mid.y + half.y + 3.0, win.end.y - 16))
 		pen.box(at.x, at.y, wide, 14, UiLook.RED)
 		pen.text(s, at.x + 4, at.y + 1, UiLook.PAPER)
+		_tag = Rect2(at, Vector2(wide, 14))
 
 
 func _faces(pen: UiPen, o: Vector2, k: int) -> void:
@@ -512,6 +530,8 @@ func _faces(pen: UiPen, o: Vector2, k: int) -> void:
 		for z in used:
 			if absf(p.x - z.x) < z.z and absf(p.y - z.y) < 14.0:
 				p.x = z.x + z.z
+		if _tag.intersects(Rect2(p - Vector2(7, 7), Vector2(16, 14))):       # not on the words beside the ring
+			p.y = _tag.end.y + 8.0 if _inside(Vector2(p.x, _tag.end.y + 8.0), 7.0) else _tag.position.y - 8.0
 		used.append(Vector3(p.x, p.y, 16.0 if q[2] else 26.0))
 		if not _inside(p, 7.0):
 			continue

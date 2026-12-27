@@ -82,6 +82,7 @@ static func number(w: World) -> void:
 static func step(w: World) -> void:
 	## The loudspeakers of the afternoon.
 	Sports.step(w)
+	Clubs.step(w)
 	if w.is_set("closing") or w.phase_t < 12.0:
 		return
 	if Story._add(w, "pa_t", Tune.DT) < 44.0:

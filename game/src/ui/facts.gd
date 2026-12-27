@@ -148,6 +148,8 @@ static func line(w: World, e: Dictionary) -> String:
 				return Words.fill(t.slept_on, Words.count(int(who)))
 			"rested":
 				return t.rested
+			"net_call":
+				return Words.fill(t.net_call, Words.MAP_SHORT.get(e.get("place", ""), ""))
 			"roll":
 				return Words.fill(t.roll, int(e.get("n", 1)))      # the player is counted already
 	for lead: String in ["down_", "silent_", "dead_", "saved_"]:
@@ -269,6 +271,8 @@ static func later(w: World, most: int) -> PackedStringArray:
 		out.append(p.zhe_safe)
 	elif w.noted("met_zhe"):
 		out.append(p.met_zhe)
+	if InfoClub.done(w):
+		out.append(p.net_done)
 	if w.noted("fed_stu") or w.noted("met_stu"):
 		out.append(p.fed_stu if w.noted("fed_stu") else p.met_stu)
 	if w.noted("bus_story") or w.noted("met_stu_c"):
@@ -375,7 +379,7 @@ static func goal_zone(w: World) -> String:
 					return (w.mates[id] as Mate).last_place
 		"go_base", "hold", "hold_later", "hold_done", "go_sleep", "wave", "roll", "eat", "plan", "free", "rest", "dusk", "door":
 			return "base"
-		"supplies", "gear", "lab":
+		"supplies", "gear", "lab", "net":
 			for row: Array in Story.plans(w):
 				if row[0] == "plan:" + g:
 					return row[4]

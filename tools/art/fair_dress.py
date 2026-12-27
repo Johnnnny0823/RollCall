@@ -23,7 +23,7 @@ BOARD = {"food_stall": 34, "drink_stall": 34, "game_stall": 34, "craft_stall": 3
 WORDS = {"food_stall": iter("炒泡麵 臭豆腐 蔥油餅 章魚燒 烤玉米 地瓜球 雞蛋糕 蚵仔煎 鹽酥雞 車輪餅 滷味 麵線".split()),
          "drink_stall": iter("檸檬汁 冬瓜茶 青草茶 珍奶 楊桃汁 仙草冰 甘蔗汁 豆花 紅茶冰 酸梅湯 木瓜汁 運動水".split()),
          "game_stall": iter("套圈圈 射氣球 撈金魚 夾彈珠 賓果 打地鼠 丟教授 猜拳王".split()),
-         "craft_stall": iter("招新生 手工皂 求歐趴 捐發票 校友會 寫情書 系學會 合唱團 算命社 二手衣 認養貓 問退選".split()),
+         "craft_stall": iter("魔術社 資訊社 求歐趴 捐發票 圍棋社 象棋社 寫情書 系學會 合唱團 算命社 二手衣 認養貓 問退選".split()),
          "food_truck": iter("炸雞排 紅豆餅 熱狗".split())}
 LOST: list[str] = []
 
@@ -94,7 +94,7 @@ for _x, _y in ((13.05, 84.6), (16.8, 83.6), (20.8, 82.7), (24.9, 83.6), (11.5, 9
 put("queue_rope", 12.9, 95.1)
 put("fair_sign_b", 14.4, 91.7)
 # second row: on the green between the palms, looking at the southern lane
-_two = iter("food_stall game_stall drink_stall craft_stall food_stall drink_stall craft_stall food_stall game_stall drink_stall".split())
+_two = iter("food_stall game_stall craft_stall craft_stall food_stall drink_stall craft_stall food_stall game_stall drink_stall".split())
 for _i, _x in enumerate((26.0, 33.5, 48.5, 56.0, 78.5, 86.0, 101.0, 108.5, 116.0, 123.5)):
     put(next(_two), _x, 91.0)
 for _x in (20.35, 39.4, 61.6, 76.25, 99.1, 113.9, 128.9):

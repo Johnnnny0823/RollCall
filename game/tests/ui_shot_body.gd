@@ -438,6 +438,20 @@ func shot_east() -> void:
 	Scenes.four = false
 
 
+func shot_bear() -> void:
+	## Brown Bear, alone with the player and with company.
+	teach()
+	use(Scenes.dawn(3), Vector2(640, 520))
+	for row: Array in [["net_crowd", 1.0, "bear_red"], ["net_ask", 2.0, "bear_calm"]]:
+		await _talk(row[0])
+		if row[1] > 1.0:
+			for i in 4:
+				(hud.panel as UiPage).call("forward")
+		await still(3.0)
+		await snap(row[2])
+		hud._drop_panel()
+
+
 func shot_map() -> void:
 	teach()
 	use(Scenes.dawn(3))
@@ -475,6 +489,11 @@ func shot_map() -> void:
 	hud.panel.call("away")
 	await still(0.2)
 	await snap("map_floor2")
+	hud._drop_panel()
+	w.flags.way = Clubs.quiet(w, (w.doors.base_e as Door)._mid, w.anchor("e201_out"))      # drawn by the head of the go club
+	hud.toggle_map()
+	await still(0.9)
+	await snap("map_way")
 	hud._drop_panel()
 
 
@@ -1011,6 +1030,14 @@ func shot_intercom() -> void:
 	hud.panel.focus("horn:stage")
 	await still(0.2)
 	await snap("intercom")
+	hud._drop_panel()
+	w.flags.net = "done"
+	w.day = 2
+	w.phase = "night"
+	await _panel("intercom", "")
+	hud.panel.focus("call:union")
+	await still(0.2)
+	await snap("intercom_net")
 
 
 func shot_recap() -> void:

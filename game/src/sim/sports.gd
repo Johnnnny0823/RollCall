@@ -582,6 +582,8 @@ static func meet(w: World, id: String) -> void:
 			w.talk("race_seven2" if w.flags.has("ran") else "race_seven")
 		"caller":
 			w.talk("race_caller")
+		"cheer":
+			Clubs.cheer(w)
 		_:
 			var n := (absi(q.id.hash()) + int(w.time / 15.0)) % 4
 			w.mutter(q, "race_%s%d" % [q.who, n])

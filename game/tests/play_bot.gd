@@ -210,8 +210,8 @@ func choose(what: String) -> bool:
 	var kind := what.get_slice(":", 0)
 	if kind in ["make", "stash", "unstash", "wear", "use"]:
 		return await _from_bag(what)
-	var spot: Array = {"duty": ["duty_board", "duty"], "plan": ["blackboard", "board"], "horn": ["intercom", "intercom"]}[kind]
-	if not await go(w.anchor(spot[0]) + (Vector2(0, 16) if kind != "horn" else Vector2.ZERO), 14.0):
+	var spot: Array = {"duty": ["duty_board", "duty"], "plan": ["blackboard", "board"], "horn": ["intercom", "intercom"], "call": ["intercom", "intercom"]}[kind]
+	if not await go(w.anchor(spot[0]) + (Vector2(0, 16) if not kind in ["horn", "call"] else Vector2.ZERO), 14.0):
 		return false
 	_picking = true
 	halt()

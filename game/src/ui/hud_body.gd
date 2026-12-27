@@ -264,7 +264,7 @@ func _carried(w: World) -> void:
 		list.append({"icon": "item_" + arm.kind, "key": "strike", "n": "", "bar": arm.charge if full else arm.hp / Items.full(arm.kind), "tone": "", "gauge": full})
 	var fly := Act.to_throw(w)
 	if fly != null and not p.cradle:
-		list.append({"icon": "item_" + fly.kind, "key": "throw", "n": str(Items.have(w, "can") + Items.have(w, "ring")), "bar": -1.0, "tone": ""})
+		list.append({"icon": "item_" + fly.kind, "key": "throw", "n": str(Clubs.TOSS.reduce(func(a: int, k: String) -> int: return a + Items.have(w, k), 0)), "bar": -1.0, "tone": ""})
 	var heal := w.held("bandage")
 	if heal == null:
 		heal = w.held("kit")

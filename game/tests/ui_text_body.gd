@@ -277,6 +277,19 @@ func look_sheets() -> void:
 		open(together, name)
 		where += " all home"
 		judge(await shoot(), sheet_of(hud.panel))
+	together.flags.net = "done"
+	together.day = 2
+	for name: String in ["book", "plan", "tasks", "recap"]:
+		open(together, name)
+		where += " with the info club"
+		judge(await shoot(), sheet_of(hud.panel))
+	for phase: String in ["dawn", "night"]:
+		together.phase = phase
+		for used: String in ["", "union"]:
+			together.flags.net_call = used
+			open(together, "intercom")
+			where += " of the info club, %s" % phase
+			judge(await shoot(), sheet_of(hud.panel))
 	hud._drop_panel()
 
 

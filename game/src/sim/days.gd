@@ -11,7 +11,7 @@ const LAST := 3              ## the morning on which the story takes stock
 ## Forgotten overnight, because every day asks for them again.
 const DAILY := ["rolled", "rolling", "roll_i", "roll_t", "roll_who", "ate", "breakfast_from", "plan", "horn_used", "horn", "horn_t", "meal_ready", "meal_done",
 	"cold_done", "cooking", "cook_t", "shared_meal", "wave_n", "wave_t", "rest_t", "quiet_t", "once_dusk", "once_storm", "once_rain_up", "once_base_first", "once_wave_soon",
-	"read_cen", "read_you", "read_man", "scene_t"]
+	"read_cen", "read_you", "read_man", "scene_t", "way", "net_call", "net_call_t"]
 
 
 static func morning(w: World) -> void:
@@ -26,7 +26,7 @@ static func morning(w: World) -> void:
 		var q := w.crowd[i]
 		if q.mode in ["hit", "down"]:
 			Visitors._settled(w, q)
-		if q.gone or not q.role in ["zhe", "stu_a", "stu_c"]:
+		if q.gone or not q.role in ["zhe", "stu_a", "stu_c"] and not Clubs.keeps(q) and not InfoClub.keeps(q):
 			w.crowd.remove_at(i)
 	if w.day == 2:               # whatever happened in 102, this one ran and did not look back
 		Cuts.cast(w, "stu_a", "stu_a", w.anchor("shower_in"))
@@ -39,8 +39,10 @@ static func morning(w: World) -> void:
 	if zhe != null:
 		zhe.anim = "work"
 	Friends.morning(w)
+	Clubs.morning(w)
 	Setup.overnight(w)
 	Kinds.roam(w)
+	InfoClub.morning(w)
 	Baby.morning(w)
 	w.fires.clear()
 	w.flags.erase("alarms")
@@ -66,6 +68,8 @@ static func step(w: World) -> void:
 		w.clock = minf(w.clock + Tune.DT / 9.0, 480.0)
 		return
 	Friends.step(w)
+	Clubs.dawn_step(w)
+	InfoClub.step(w)
 	w.clock += Tune.DT * PACE * (DOZE if w.is_set("resting") else 1.0)
 	w.rain = 0.0
 	if w.phase_t > 3.0 and w.tick_n % 60 == 0 and not w.is_set("worn_%d" % w.day):
@@ -114,6 +118,7 @@ static func nightfall(w: World) -> void:
 	w.phase = "night"
 	w.phase_t = 0.0
 	w.clock = DARK
+	Clubs.dark(w)
 	w.flags.wave_n = 0
 	w.doors.e201.latched = not (w.doors.e201 as Door).broken
 	w._dirty = true
@@ -143,6 +148,7 @@ static func waves(w: World) -> Array:
 static func step_night(w: World) -> void:
 	var t := w.phase_t
 	w.clock = DARK + t / Tune.MINUTE
+	InfoClub.step(w)
 	w.rain = clampf(0.4 * smoothstep(150.0, 330.0, t), 0.0, 0.4)
 	var list := waves(w)
 	var n: int = w.flags.get("wave_n", 0)
@@ -324,6 +330,8 @@ static func plans(w: World) -> Array:
 		out.append(["plan:lab", p.lab, p.lab_gone, not w.is_set("lab_seen_after"), "e201"])
 	else:
 		out.append(["plan:lab", p.lab, p.lab_done if w.is_set("met_zhe") else p.lab_note, not w.is_set("met_zhe"), "e201"])
+	if InfoClub.state(w) != "" or w.is_set("net_radio") or w.is_set("net_heard"):
+		out.append(["plan:net", p.net, p.net_done if InfoClub.done(w) else p.net_note, not InfoClub.done(w), "e202"])
 	out.append(["plan:door", p.door, p.door_done if _boarded(w) else p.door_note, not _boarded(w), "base"])
 	if w.day >= LAST and not w.is_set("goal_done"):
 		out.append(["plan:end", p.end, p.end_note, true, "base"])

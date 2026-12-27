@@ -442,7 +442,7 @@ func _card(pen: UiPen, x: int, y: int, high: int) -> void:
 		top += 15
 	elif s.kind == "box":
 		pen.text(Words.fill(Words.STASH.count, s.n), x + 11, top + 1, UiLook.BLUE)
-	elif s.kind_of in ["can", "ring"]:
+	elif s.kind_of in Clubs.TOSS:
 		pen.rich(UiLook.parts(Words.BAG.toss), x + 11, int(top) + 4, UiLook.INK1)
 	elif Items.WEAPON.has(s.kind_of):
 		var m: Dictionary = Items.WEAPON[s.kind_of]
