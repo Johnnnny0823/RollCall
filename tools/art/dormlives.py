@@ -43,7 +43,7 @@ ROOMS: dict[str, tuple[str, list[tuple[str, str, int]]]] = {
     "d3dry": ("收衣服，看得到遠處的救護車燈", [("look", "drying_rack", 2)]),
     "d3tea": ("微波爐", [("cook", "kettle", 1), ("walk", "", 1)]),
     # basement
-    "db_laundry": ("六台洗衣機，一台在轉沒有人來拿的外套", [("wash_clothes", "laundry_basket", 3), ("read", "", 1)]),
+    "db_laundry": ("六台洗衣機，每一台都有人在等", [("wash_clothes", "laundry_basket", 3), ("read", "", 1)]),
     "db_games": ("桌球和撞球", [("pingpong", "pingpong_table", 2), ("billiards", "billiard_table", 2), ("listen", "", 2)]),
     "db_gym": ("啞鈴和一台會響的跑步機", [("lift", "dumbbells", 3), ("run_belt", "treadmill", 1)]),
     "db_copy": ("影印機，點名簿放在上面", [("copy", "copier", 1)]),

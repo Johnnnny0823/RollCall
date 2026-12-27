@@ -24,6 +24,7 @@ func _init() -> void:
 	use_at("eve_bed", false)
 	ok(int(Eve.state(w).step) == Eve.FETCH, "no sleep without the book")
 	ok(walk(Eve.COPIER + Vector2(0, 20), 60.0), "down to the copy room in %.0f s" % w.phase_t)
+	ok(["s2", "s5", "s6"].all(func(id: String) -> bool: return Eve.state(w).signs.has(id)), "the straight way there shows three signs: %s" % [Eve.state(w).signs.keys()])
 	use_at("eve_book", false)
 	if int(Eve.state(w).step) != Eve.BACK:
 		quit(1)
@@ -32,7 +33,7 @@ func _init() -> void:
 	var d := w.to_dict()
 	var again := World.from_dict(JSON.parse_string(JSON.stringify(d)))
 	ok(again != null and again.phase == "eve" and again.crowd.size() == w.crowd.size() and int(Eve.state(again).step) == Eve.BACK, "saved and loaded in the middle of it")
-	for q: Array in [["s5", Vector2(19.9, 182.6)], ["s6", Vector2(101.4, 206.6)], ["s4", Vector2(119.0, 183.4)], ["s7", Vector2(144.6, 207.6)], ["s1", Vector2(233.4, 89.6)], ["s3", Vector2(280.0, 90.6)]]:
+	for q: Array in [["s4", Vector2(119.0, 183.4)], ["s7", Vector2(144.6, 207.6)], ["s1", Vector2(233.4, 89.6)], ["s3", Vector2(280.0, 90.6)]]:
 		ok(walk(q[1] * 16.0, 80.0), "reached the place of sign " + q[0])
 		run(0.6)
 		ok(Eve.state(w).signs.has(q[0]), "sign %s is noticed there" % q[0])

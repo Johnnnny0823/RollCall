@@ -81,6 +81,8 @@ func bit(n: String) -> Dictionary:
 			_bits[n] = {"tex": _dusting(n.hash()), "rect": Rect2(0, 0, 30, 16), "pivot": Vector2(15, 8)}
 		elif n.begins_with("puddle"):
 			_bits[n] = {"tex": _puddle(n.hash()), "rect": Rect2(0, 0, 26, 12), "pivot": Vector2(13, 6)}
+		elif n == "window_open":
+			_bits[n] = {"tex": _window_open(), "rect": Rect2(0, 0, 48, 56), "pivot": Vector2(24, 17)}
 		elif n.begins_with("lantern"):
 			_bits[n] = {"tex": _lantern(n == "lantern1"), "rect": Rect2(0, 0, 9, 14), "pivot": Vector2(4, 14)}
 	if not _bits.has(n):
@@ -165,6 +167,33 @@ static func _dusting(salt: int) -> ImageTexture:
 			var d := Vector2((x + 0.5) / 15.0 - 1.0, (y + 0.5) / 8.0 - 1.0).length()
 			if d < 0.95 and (x * 7 + y * 13 + x * y + salt % 97) % 10 < int(9.0 * (1.05 - d)):
 				im.set_pixel(x, y, Color(0.96, 0.95, 0.91, 0.75))
+	return ImageTexture.create_from_image(im)
+
+
+static func _window_open() -> ImageTexture:
+	## One window of the dormitory wide open, over the painted shut one: two leaves swung into the
+	## room, the gap in the wall and in the front, and a curtain the wind has pulled out of it.
+	var im := Image.create(48, 56, false, Image.FORMAT_RGBA8)
+	im.fill(Color(0, 0, 0, 0))
+	var dark := Color("1b1830")
+	im.fill_rect(Rect2i(4, 14, 40, 7), dark)                  # the gap seen from above
+	im.fill_rect(Rect2i(4, 21, 40, 1), Color("8f848c"))
+	im.fill_rect(Rect2i(3, 31, 42, 15), Color("33564c"))      # and in the front
+	im.fill_rect(Rect2i(4, 32, 40, 13), dark)
+	for y in 13:
+		for q: Array in [[4 - y / 4, 1], [43 + y / 4, -1]]:
+			var x: int = q[0]
+			im.set_pixel(x, 14 - y, Color("b9dbe6"))
+			im.set_pixel(x + int(q[1]), 14 - y, Color("5f8f78"))
+	for y in range(9, 55):
+		var from := 15.0 + sin(y * 0.21) * 2.6 + y * 0.10
+		var wide := 13.0 + sin(y * 0.13 + 1.0) * 2.0 + (3.0 if y > 44 else 0.0)
+		if y > 52 and int(from) % 2 == 0:
+			wide -= 4.0
+		for x in range(int(from), int(from + wide)):
+			var fold := sin((x - from) * 1.15 + y * 0.09)
+			var c := Color("f0e4c6") if fold > 0.2 else Color("cfc0a8") if fold > -0.6 else Color("a0929a")
+			im.set_pixel(x, y, c.darkened(0.22) if y in range(14, 21) or y in range(31, 36) else c)
 	return ImageTexture.create_from_image(im)
 
 

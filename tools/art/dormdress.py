@@ -507,7 +507,7 @@ def wet_rooms() -> None:
         elif n == "d3esc":
             r.put("chairs_stack", 1.0, 5.4), r.put("shelf_metal", 8.8, 5.4), r.put("plant_pot", 4.8, 9.8), r.put("skateboard", 3.4, 7.8)
         else:
-            r.put("cat_bowl", 3.6, 9.2), r.put("cat_bowl", 4.8, 9.6), r.put("cardboard", 1.4, 6.0), r.put("bins_big", 8.6, 6.6)          # the food has not been touched
+            r.put("cardboard", 1.4, 6.0), r.put("bins_big", 8.6, 6.6)
 
 
 # --------------------------------------------------------------------------
@@ -518,8 +518,8 @@ def cellar() -> None:
     r.top(0, "boiler", "boiler", 0.1), r.put("transformer", 8.9, 1.0), r.hang(("switch_panel", 6.5)), r.wal("pipes", 0, 160)
     r.put("shelf_tools", 1.2, 9.9), r.put("cable_reel", 8.8, 6.4), r.put("mop_bucket", 9.2, 9.8), r.put("workbench", 2.0, 6.0), r.flo("tape", 6.8, 1.4, 48, 30, "#e0b23f"), r.flo("spill", 3.0, 2.6, "#4a3a34", 8), r.put("cone", 6.6, 3.6)
 
-    r = R("db_laundry", (8.0, 4.0, WHITE, 0.64, 130))      # six machines, one of them turns a jacket nobody comes for
-    r.top(0, "washer", "washer_ajar", "washer_left", "washer", "washer_ajar", "washer", 0.3, "dryer", "dryer", 0.2, "kitchen_sink")
+    r = R("db_laundry", (8.0, 4.0, WHITE, 0.64, 130))
+    r.top(0, "washer", "washer_ajar", "washer", "washer", "washer_ajar", "washer", 0.3, "dryer", "dryer", 0.2, "kitchen_sink")
     r.put("gym_bench", 7.0, 5.0), r.put("laundry_basket", 4.4, 3.4), r.put("laundry_basket", 9.2, 5.0), r.put("laundry_basket", 12.0, 3.0), r.put("cloth_pile", 9.8, 2.2)
     r.side("l", ("drying_rack", 4.6)), r.put("drying_rack_b", 1.5, 7.2), r.put("sheets_line", 14.6, 6.0), r.put("crates", 1.2, 9.95)
     r.foot(10.1, "shelf_low", 0.1, "magazine_rack", 0.1, "bins")
@@ -615,7 +615,7 @@ def halls() -> None:
             1: [("shoe_rack", 11.4), ("umbrellas", 13.2), ("bench", 27), ("water_cooler", 30.6), ("shoe_rack", 42.6), ("info_board", 62), ("umbrellas", 73.4), ("shoe_rack", 75.4), ("shoe_rack", 93.0), ("bench", 96)],
             2: [("shoe_rack", 11.6), ("boxes_corr", 22.6), ("shoe_rack", 30.4), ("umbrellas", 44), ("shoe_rack", 61.8), ("suitcase_up", 59.6), ("laundry_basket", 78), ("shoe_rack", 80.4), ("bench", 91.4), ("umbrellas", 95.0)],
             3: [("umbrellas", 11.4), ("shoe_rack", 23.0), ("guitar_stand", 25), ("shoe_rack", 41.6), ("boxes_corr", 45), ("shoe_rack", 60.6), ("bikes", 74.4), ("plant_tall", 78.6), ("shoe_rack", 92.0), ("plant_pot", 94.2)],
-            0: [("crate_stack", 10.6), ("bins", 27.4), ("laundry_basket", 25.2), ("bench", 44.0), ("shelf_metal", 62.6), ("mop_bucket", 76.0), ("boxes_corr", 78.0), ("boxes_corr", 94.0)],
+            0: [("crate_stack", 10.6), ("bins", 27.4), ("laundry_basket", 25.2), ("bench", 44.0), ("shelf_metal", 62.6), ("washer_left", 74.6), ("mop_bucket", 76.4), ("boxes_corr", 78.4), ("boxes_corr", 94.0)],
         }[lv]
         for n, x in rows:
             r.put(n, x - ox, 0.95)
@@ -628,7 +628,7 @@ def halls() -> None:
         for n, x in low:
             r.put(n, x - ox, 3.97)
         for x, n in {1: ((23.5, "notice_board"), (40.6, "poster_sea"), (71.6, "sign_fair"), (90.0, "poster_race")), 2: ((26.4, "poster_band"), (42.0, "notice_board"), (71.4, "sign_lights"), (90.0, "photo_wall")),
-                     3: ((21.8, "sign_lights"), (43.6, "poster_stars"), (71.6, "sign_noblow"), (75.4, "notice_board"), (89.6, "sign_fair")), 0: ((31.0, "notice_board"), (75.4, "poster_body"))}[lv]:
+                     3: ((21.8, "sign_lights"), (43.6, "poster_stars"), (71.6, "sign_noblow"), (75.4, "notice_board"), (89.6, "sign_fair")), 0: ((31.0, "notice_board"), (92.2, "poster_body"))}[lv]:
             r.put(n, x - ox, 0.0)
         for x in ((8.6, 29.4, 46, 76, 97.6) if lv else ()):
             r.wal("inner_window", x - 1.2 - ox, 36)
@@ -646,6 +646,7 @@ def halls() -> None:
             h.put("bookshelf", 10.9, 6.2), h.put("armchair", 11.1, 8.2)
         else:
             h.put("locker", 10.4, 6.6), h.put("stage_drum", 11.0, 8.4)
+            h.put("cat_bowl", 3.8, 9.1), h.put("cat_bowl", 5.0, 9.7), h.put("cardboard", 2.0, 9.9)          # the food has not been touched
 
 
 # --------------------------------------------------------------------------

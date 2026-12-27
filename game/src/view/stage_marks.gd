@@ -6,7 +6,7 @@ extends RefCounted
 
 const MOST := 90                  ## the oldest go first
 const NEAR := 11.0                ## the same kind closer than this is the same mark
-const LOOKS := {"blood": ["blood_a", "blood_b", "blood_c"], "drag": ["drag_mark"], "papers": ["papers_a", "papers_b"], "glass": ["shards_a", "shards_b"], "bag": ["bag_lost", "lost_cane", "lost_sash"], "shoe": ["shoe_lost", "lost_hat"], "powder": ["powder_a", "powder_b"], "one_shoe": ["shoe_lost"], "puddle": ["puddle_a", "puddle_b"], "phone": ["phone_lost"], "hand": ["hand_print"]}
+const LOOKS := {"blood": ["blood_a", "blood_b", "blood_c"], "drag": ["drag_mark"], "papers": ["papers_a", "papers_b"], "glass": ["shards_a", "shards_b"], "bag": ["bag_lost", "lost_cane", "lost_sash"], "shoe": ["shoe_lost", "lost_hat"], "powder": ["powder_a", "powder_b"], "one_shoe": ["shoe_lost"], "puddle": ["puddle_a", "puddle_b"], "phone": ["phone_lost"], "hand": ["hand_print"], "window": ["window_open"]}
 const STAINS := ["blood", "drag"]
 
 var _art: StageArt
@@ -83,7 +83,7 @@ func frame(w: World, dt: float, seen: Rect2) -> void:
 		var looks: Array = LOOKS[m[0]]
 		_art.dress(n, looks[salt % looks.size()])
 		n.position = at.round()
-		n.flip_h = salt / 7 % 2 == 1
+		n.flip_h = salt / 7 % 2 == 1 and m[0] != "window"
 		if n.flip_h:
 			n.offset.x = -(n.region_rect.size.x + n.offset.x)
 		var fresh := clampf((_t - float(m[2])) / 1.4, 0.0, 1.0)
@@ -114,6 +114,6 @@ func _add(kind: String, at: Vector2, since: Dictionary, first: bool) -> void:
 		if m[0] == kind and (m[1] as Vector2).distance_to(at) < NEAR:
 			return
 	var i := _campus.cell_index(at)
-	if _campus.cells[i] in [Campus.WALL, Campus.FACE, Campus.VOID]:
+	if kind != "window" and _campus.cells[i] in [Campus.WALL, Campus.FACE, Campus.VOID]:
 		return
 	_all.append([kind, at, since.get("%s %s" % [kind, at], -9.0 if first else _t + 0.3)])

@@ -55,6 +55,7 @@ static func _all(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, 
 	tiles.x = 212.0
 	var k := minf(SIZE.x / tiles.x, SIZE.y / tiles.y)
 	var o := Vector2(x - left * k, y) + ((Vector2(SIZE) - tiles * k) * 0.5).floor()
+	var home := Rect2i()          # the box the ringed place is in
 	for q: Dictionary in w.campus.data.places:
 		var r := Rect2i(Rect2(o + Vector2(q.x, q.y) * k, Vector2(q.w, q.h) * k))
 		var name: String = Words.MAP_SHORT.get(q.id, q.name)
@@ -73,6 +74,8 @@ static func _all(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, 
 		pen.edge(r.position.x, r.position.y, r.size.x, r.size.y, ink)
 		pen.box(r.position.x + 1, r.end.y, r.size.x, 1, Color(ink, 0.4))
 		pen.hand_middle(name, r.get_center().x, r.get_center().y - 5, ink, 9)
+		if r.has_point(Vector2i(o + (ring.r as Rect2).get_center() * k)):
+			home = r
 	var c := o + (ring.r as Rect2).get_center() * k
 	var half := Vector2(UiLook.icon_size("ui_circle")) / 2.0
 	c = c.clamp(Vector2(x, y) + half - Vector2(5, 5), Vector2(x, y) + Vector2(SIZE) - half + Vector2(5, 5)).round()
@@ -81,8 +84,11 @@ static func _all(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, 
 		var s: String = Words.MAP.cellar if int(ring.level) == 0 else Words.fill(Words.MAP.floor, ring.level)
 		var wide := UiLook.width(s) + 6
 		var tx := c.x + half.x - 6 if c.x + half.x + wide < x + SIZE.x + 6 else c.x - half.x - wide + 6
-		pen.box(tx, c.y + 5, wide, 13, UiLook.RED)
-		pen.text(s, tx + 3, c.y + 6, UiLook.PAPER)
+		var ty := c.y + 5.0
+		if home.has_area():          # under the box or on top of it, never across its name
+			ty = home.end.y + 2.0 if home.end.y + 15 < y + SIZE.y + 6 else home.position.y - 14.0
+		pen.box(tx, ty, wide, 13, UiLook.RED)
+		pen.text(s, tx + 3, ty + 1, UiLook.PAPER)
 
 
 static func _dashed(pen: UiPen, r: Rect2i, ink: Color) -> void:

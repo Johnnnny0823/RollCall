@@ -26,8 +26,9 @@ const LOOKS := {"sleep": "lie", "night": "lie", "fever": "lie", "sleep_desk": "s
 	"pingpong": "dance", "billiards": "work", "try_on": "idle", "watch_door": "idle", "cut": "floor", "keeper": "idle", "magic": "work", "tarot": "floor", "face_mask": "sit", "count": "work", "film": "phone",
 	"stretch": "lift", "cry": "floor", "comfort": "floor", "water": "eat", "pack": "work", "run_belt": "run", "copy": "work", "repair": "work", "wash": "wash"}
 ## id, zone, what to look at, conversation when the player asks about it
-const SIGNS := [["s1", "d_lounge", [233.1, 85.0], "eve_s1"], ["s2", "dorm3_cor", [0, 0], ""], ["s3", "d_porter", [281.4, 89.2], "eve_s3"], ["s4", "d2bath_m", [0, 0], ""], ["s5", "db_laundry", [19.9, 181.6], "eve_s5"],
-	["s6", "db_esc", [101.2, 208.6], "eve_s6"], ["s7", "d206", [144.6, 208.6], "eve_s7"]]
+## Three of them (s2, s6, s5) lie on the straight way to the copy room; the others take a few steps aside.
+const SIGNS := [["s1", "d_lounge", [233.1, 85.0], "eve_s1"], ["s2", "dorm3_cor", [0, 0], ""], ["s3", "d_porter", [281.4, 89.2], "eve_s3"], ["s4", "d2bath_m", [0, 0], ""], ["s5", "dorm_b_cor", [74.6, 193.8], "eve_s5"],
+	["s6", "dorm_b_hall", [52.2, 189.4], "eve_s6"], ["s7", "d206", [144.6, 208.6], "eve_s7"]]
 const LATE_SIGNS := [["s9", "d206", [144.6, 208.6], "eve_s9"], ["s10", "dorm_yard", [265.6, 112.6], "eve_s10"]]
 ## The room of the player and the room next door, where the friends are.
 const FRIENDS := {"huang": [243.0, 204.2, "stretch", -1], "su": [241.2, 206.8, "study", 1], "wei": [234.2, 204.6, "game", 0], "qian": [236.6, 204.8, "game", 0], "zhan": [239.8, 203.6, "talk", -1]}
@@ -146,15 +147,27 @@ static func _daybreak(w: World) -> void:
 				_resident(w, q, room)
 	for q: Array in [[147.4, 208.6], [148.6, 208.9], [149.9, 208.7], [151.2, 209.0]]:       # from the basin to the window
 		w.mark("puddle", Vector2(q[0], q[1]) * T)
+	w.mark("window", Vector2(152.0, 210.44) * T)
 	w.mark("one_shoe", Vector2(265.6, 112.6) * T)
 	var from := ["dorm_lobby", "dorm1_cor", "dorm1_hall", "dorm3_cor", "dorm2_cor", "dorm_yard"]
+	var out: Array[Passer] = []
 	for i in 64:
 		var room: String = from[i % from.size()]
 		var at := _spot_in(w, room)
 		var q := _resident(w, {"x": at.x / T, "y": at.y / T, "act": "walk"}, room)
 		q.job = "morning"
-		q.look = PEOPLE[(i / from.size() * 5 + i % from.size() * 3) % PEOPLE.size()]       # no two alike in one place
 		q.wait = w.rng.randf_range(0.0, 34.0)
+		out.append(q)
+	out.sort_custom(func(a: Passer, b: Passer) -> bool: return _leaves(a) < _leaves(b))
+	var worn := {}                     # nobody looks like anyone who starts in the same place, nor like the six who go out just before
+	for i in out.size():
+		var taken: Array = worn.get_or_add(out[i].room, [])
+		for n in PEOPLE.size():
+			var look: int = PEOPLE[(i * 5 + n) % PEOPLE.size()]
+			if not look in taken and not out.slice(maxi(0, i - 6), i).any(func(q: Passer) -> bool: return q.look == look):
+				out[i].look = look
+				break
+		taken.append(out[i].look)
 	for i in 5:
 		var at := Vector2(265.6, 112.6) * T + Vector2.from_angle(i * 1.15 - 0.4) * Vector2(34, 22)
 		var q := _resident(w, {"x": at.x / T, "y": at.y / T, "act": "talk"}, "dorm_yard")
@@ -170,6 +183,12 @@ static func _daybreak(w: World) -> void:
 		m._prev = m.pos
 		m.last_place = "d306"
 		m.last_clock = 380.0               # ten minutes before the player got up
+
+
+static func _leaves(q: Passer) -> float:
+	## Roughly when somebody comes out of the front door: tiles to the stairs or the door, and from there on.
+	var way: Array = {"dorm_lobby": [266.0, 6.0], "dorm1_hall": [266.0, 24.0], "dorm1_cor": [266.0, 16.0], "dorm2_cor": [159.5, 44.0], "dorm3_cor": [275.5, 72.0]}.get(q.room, [207.0, -58.0])
+	return q.wait + (absf(q.pos.x / T - float(way[0])) + float(way[1])) * T / q.speed
 
 
 static func _spot_in(w: World, room: String) -> Vector2:

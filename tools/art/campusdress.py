@@ -1017,8 +1017,8 @@ C.SIGNS[-1].update(size=12, painted=True)
 for _x in (169, 183):                       # two small pitches side by side, their goals face the viewer
     put("goal_big", _x, 18.3)
     put("goal_big", _x, 33.4)
-for _y in (22.4, 27.6):
-    row("hurdle", (153.9, 155.1, 156.3, 157.5), _y, True)
+for _y in (20.4, 29.2):                     # put away on the grass: today they run on the track
+    row("hurdle", (187.6, 188.8, 190.0, 191.2), _y, True)
 for _x, _y in ((149.2, 8.6), (202.8, 8.6), (149.2, 42.2), (202.8, 42.2)):
     put("floodlight", _x, _y, False)
     C.lamp("stadium", _x + (3 if _x < 170 else -3), _y + 3, 40, 20, 230, 90, (0.92, 0.98, 1.0), 0.62)
