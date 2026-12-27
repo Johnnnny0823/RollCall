@@ -28,17 +28,19 @@ static func step(w: World) -> void:
 			continue
 		var turn := w.tick_n + q._n
 		var many := 1.0
-		if q.mode != "act" and at.distance_squared_to(q.pos) > FAR * FAR:
+		if not q.mode in ["act", "race"] and at.distance_squared_to(q.pos) > FAR * FAR:
 			var every := 4 if q.mode in ["flee", "trip"] else 6
 			if turn % every != 0:
 				continue
 			many = every
 		q.t += Tune.DT * many
-		if panic and (many > 1.0 or turn % 6 == 0) and not q.mode in ["flee", "trip", "hit", "down", "act", "hide"]:
+		if panic and (many > 1.0 or turn % 6 == 0) and not q.mode in ["flee", "trip", "hit", "down", "act", "race", "hide"]:
 			_startle(w, q)
 		match q.mode:
 			"act":
 				_perform(w, q)
+			"race":
+				pass                     # Sports moves their feet
 			"hit":
 				q.vel = q.vel.move_toward(Vector2.ZERO, 5.0)
 				if q.t > 0.5:
@@ -149,7 +151,7 @@ static func fates(w: World) -> void:
 	## player is up to the infected and to luck.
 	var all := 0
 	for q in w.crowd:
-		if q.mode == "act" or q.gone:
+		if q.mode in ["act", "race"] and not q.id.begins_with("sp_") or q.gone:
 			continue
 		all += 1
 		if q.safe:
@@ -209,7 +211,7 @@ static func _startle(w: World, q: Passer) -> void:
 
 
 static func run(w: World, q: Passer) -> void:
-	if q.mode in ["hit", "down", "act", "flee", "trip"]:
+	if q.mode in ["hit", "down", "act", "race", "flee", "trip"]:
 		return
 	if q.fate == "hide" and not w.danger_near(q.pos, 120.0):
 		q.enter("hide")
@@ -406,7 +408,7 @@ static func _late(w: World) -> void:
 
 static func _make_way(w: World, q: Passer) -> void:
 	var p := w.player
-	if p.grab == "" or q.mode in ["act", "hit", "down", "flee", "trip", "hide"]:
+	if p.grab == "" or q.mode in ["act", "race", "hit", "down", "flee", "trip", "hide"]:
 		return
 	var th: Thing = w.things[p.grab]
 	var d := q.pos - th.pos

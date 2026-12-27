@@ -252,6 +252,8 @@ static func wound(w: World, s: Sick, dmg: float, dir: Vector2, power: float, by:
 
 static func _die(w: World, s: Sick, paid := true) -> void:
 	s.enter("fallen")
+	if s.role == "seven":
+		w.flags.seven_down = true
 	s.burn = 0.0
 	s.vel = Vector2.ZERO
 	s.door = ""

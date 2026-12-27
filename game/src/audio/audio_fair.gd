@@ -52,6 +52,10 @@ func event(e: Dictionary, w: World, at: Vector2) -> bool:
 			d.many(w, "trip", at, 16.0)
 			var who: String = e.get("who", "")
 			d._later(0.12, func() -> void: d.many(w, "startled_" + AudioDirector.voice_of(w, who), at, 20.0, 0.0, AudioDirector.pitch_of(w, who)))
+		"gun":
+			d.away(w, "slam_metal", at, 60.0, -2.0, 1.5)
+		"baton":
+			d.away(w, "shove", at, 12.0, -8.0, 1.3)
 		"fair_pa":
 			d.talk.fair_pa(e.key, Lines.pa(e.key))
 		"cover":

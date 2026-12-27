@@ -66,6 +66,9 @@ func fair_pa(key: String, text: String) -> void:
 	## The loudspeakers of the fair. `calm_`: somebody who smiles while speaking. `wrong_`: the same person
 	## an hour later; the microphone is picked up too fast, and put down before the sentence is over.
 	_drop("pa")
+	if key.begins_with("race"):         # the microphone at the field is on all the time, nobody rings first
+		_line("pa", text, 0.1, false, 4.2, 1.16)
+		return
 	if not key.begins_with("wrong"):
 		_ring(1.06)
 		_line("pa", text, 2.5, false, 4.2, 1.07)

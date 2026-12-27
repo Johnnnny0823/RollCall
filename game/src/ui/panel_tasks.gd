@@ -36,6 +36,9 @@ func _rows() -> Array:
 		for j: Array in Words.JOBS:
 			var done := w.is_set("did_" + String(j[0]))
 			out.append(["job:" + String(j[0]), j[1], Words.DUTY.done if done else String(j[2]).replace("|", ""), not done, {"clear": "courtyard", "cen": "stage", "power": "store"}[j[0]]])
+		if not w.is_set("closing"):
+			var ran: bool = w.flags.has("ran")
+			out.append(["race", Words.TASKS.race, Words.TASKS.race_done if ran else Words.TASKS.race_note, not ran, "stadium"])
 		return out
 	if w.phase == "dawn" and w.is_set("rolled"):
 		for r: Array in super():

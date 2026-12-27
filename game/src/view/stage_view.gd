@@ -19,6 +19,7 @@ var _cast: StageCast
 var _fx: StageFx
 var _marks: StageMarks
 var _blaze: StageBlaze
+var _sport: StageSport
 var _eye: StageEye
 var _dev: StageDev
 var _world: SubViewport
@@ -75,6 +76,7 @@ func _build() -> void:
 	_fx = StageFx.new(_art, _light, _set, _cast, campus, layers)
 	_marks = StageMarks.new(_art, _light, campus, layers.marks)
 	_blaze = StageBlaze.new(_art, _light, _set, _fx, _marks, campus, layers)
+	_sport = StageSport.new(_light, layers)
 	_eye = StageEye.new(campus)
 	_dev = StageDev.new()
 	_world.add_child(_dev)
@@ -168,6 +170,7 @@ func frame(w: World, alpha: float, dt: float) -> void:
 	_marks.frame(w, dt, seen)
 	_fx.frame(w, dt, seen)
 	_blaze.frame(w, dt, seen)
+	_sport.frame(w, alpha, dt, _eye.at)
 	_target(w)
 	_cast.ghosts(w, _present, _corner)
 	_world.canvas_transform = Transform2D(0.0, -_corner)

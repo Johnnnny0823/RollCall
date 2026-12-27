@@ -730,6 +730,8 @@ static func _choice(w: World, pick: String) -> void:
 			Days.picked(w, k, v)
 		"suit":
 			Baby.picked(w, v)
+		"sport":
+			Sports.picked(w, v)
 		_:
 			Items.choice(w, k, v)
 
@@ -786,6 +788,8 @@ static func goal(w: World) -> String:
 		"eve":
 			return Eve.goal(w)
 		"day":
+			if Sports.goal(w) != "":
+				return Sports.goal(w)
 			if not w.is_set("tested"):
 				return "test" if w.speaker().socket != "" else "place"
 			if w.is_set("strange"):

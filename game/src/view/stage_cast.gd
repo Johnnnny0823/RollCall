@@ -184,6 +184,8 @@ func _actor(b: Body, kind: String, skin: String) -> Actor:
 static func skin_of(b: Body, kind := "") -> String:
 	## Name of the sheet for a visitor or an infected.
 	if b is Sick:
+		if (b as Sick).role == "seven" and kind == "runner":
+			return "sick_seven"
 		return "sick_" + (kind if kind != "" else ((b as Sick).role if (b as Sick).role != "" else "c%d" % (b as Sick).look))
 	var q := b as Passer
 	return "crowd_" + (q.role if q.role != "" else "c%d" % q.look)

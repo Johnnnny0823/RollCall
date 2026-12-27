@@ -66,6 +66,20 @@ const NOTED := {
 }
 
 const TALK := {
+	# --- the race ---
+	"race_ask": [["runner_head", "tense", "欸，你會跑步嗎？我們第三棒吃了校慶的炸魷魚，現在人在廁所。"], ["player", "calm", "我只會跑教室。"],
+		["runner_head", "glad", "那就是會。站在我前面這條跑道上，接到棒子就往右邊跑，繞半圈，交給七號。"], ["runner_head", "calm", "別一開始就衝，會撐不到對面。跑不跑？"]],
+	"race_again": [["runner_head", "glad", "又是你！腿還行嗎？我們第三棒還在廁所。再來一場？"]],
+	"race_wait": [["runner_head", "tense", "跟我講話幹嘛，看跑道！人快過來了！"]],
+	"race_busy": [["runner_head", "calm", "你手上那個先放好再來。我們缺的是腿，不是音箱。"]],
+	"race_quit": [["runner_head", "calm", "棒子呢？……算了，跑一半人不見的不只你一個。想跑再來。"]],
+	"race_won": [["runner_head", "glad", "第一！你看到七號最後那段沒有？你那棒交得剛剛好！"], ["player", "calm", "我現在看什麼都有兩個。"],
+		["runner_head", "glad", "先不要坐下，走一走，晚上腿才不會廢掉。田徑隊的門永遠為你開，真的，那個門鎖壞了。"]],
+	"race_lost": [["runner_head", "calm", "沒關係啦，七號追了半圈，差一點而已。"], ["player", "calm", "是我那棒慢了。"],
+		["runner_head", "glad", "你肯跑就很好了，我們問了二十個人。走一走再坐，腿跑開了，晚上會比較有力。"]],
+	"race_seven": [["seven", "calm", "嗯？我是最後一棒。你把棒子交過來就好，後面不用擔心。"], ["player", "calm", "你都不會累喔？"], ["seven", "glad", "會啊。只是停下來更累。"]],
+	"race_seven2": [["seven", "glad", "剛才那棒接得很順。下次換你跑最後，我想看別人的背影一次。"]],
+	"race_caller": [["caller", "calm", "麥克風借我擋一下太陽……喔，有開著？"], ["player", "calm", "全操場都聽到了。"], ["caller", "glad", "各位來賓，剛剛那句是贊助商廣告！"]],
 	# --- the day after: the same faces at the festival ---
 	"fair_huang": [["huang", "glad", "雪諾！拔河第二輪，你欠我一次。"], ["player", "calm", "我在推音箱。"], ["huang", "calm", "推完再來。我們的繩子不會跑。"]],
 	"fair_qian": [["qian", "glad", "咚、咚、咚。等等開場就是這個。"], ["qian", "tense", "欸，你有沒有覺得地上也在咚？"]],

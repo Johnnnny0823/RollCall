@@ -20,6 +20,7 @@ if os.environ.get("ROLLCALL_ART_OUT"):
 import people_rig as rig  # noqa: E402
 from people_cast import AFTER, FAIR, SUIT  # noqa: E402
 from people_friends import CAST5, TURNED  # noqa: E402
+from people_sport import NAMED, TEAM  # noqa: E402
 from people_students import LOOKS  # noqa: E402
 from people_mutants import MUTANTS  # noqa: E402
 from px import Img  # noqa: E402
@@ -41,6 +42,10 @@ def cast() -> dict:
     out.update({f"crowd_{n}": ("crowd", person(b)) for n, b in CAST5.items()})
     out.update({f"sick_{n}": ("sick", person(b)) for n, b in TURNED.items()})
     out.update({f"crowd_c{n}": ("crowd", person(b)) for n, b in LOOKS.items()})
+    for look, b in TEAM.items():
+        out[f"crowd_c{look}"], out[f"sick_c{look}"] = ("crowd", person(b)), ("sick", person(b.infected(keep=0.8)))
+    out.update({f"crowd_{n}": ("crowd", person(b)) for n, b in NAMED.items()})
+    out["sick_cheer"] = ("sick", person(NAMED["cheer"].infected(keep=0.8)))
     out["crowd_suit"] = ("crowd", person(SUIT))
     out["sick_suit"] = ("sick", person(SUIT.infected()))
     out.update({f"sick_{n}": ("sick", f) for n, f in MUTANTS.items()})

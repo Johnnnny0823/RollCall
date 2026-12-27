@@ -35,11 +35,20 @@ static func roam(w: World) -> void:
 			return
 		if s.group == "far" and s.kind == "" and s.role == "" and s.tag == "" and s.pos.distance_to(w.player.pos) > 500.0:
 			make(s, want.pop_front())
+			if w.day == 2 and s.kind == "runner" and Sports.seven(w) == null and not w.is_set("seven_down"):
+				s.role = "seven"           # the fastest one of the afternoon
 
 
 static func meet(w: World) -> void:
 	## The first look at each kind.
 	for s in w.sick:
+		if s.role == "seven" and s.kind == "runner" and s.delay <= 0.0 and not w.is_set("met_seven") and s.pos.distance_to(w.player.pos) < 260.0 and w.shows(s):
+			w.flags.met_seven = true
+			w.flags.met_runner = true
+			w.mutter(w.player, "met_seven_ran" if w.flags.has("ran") else "met_seven")
+			w.note("met_seven_ran" if w.flags.has("ran") else "met_seven")
+			w.note("met_runner")
+			return
 		if s.kind == "" or s.delay > 0.0 or w.is_set("met_" + s.kind) or s.pos.distance_to(w.player.pos) > 260.0 or not w.shows(s):
 			continue
 		w.flags["met_" + s.kind] = true

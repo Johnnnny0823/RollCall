@@ -17,6 +17,9 @@ const DAILY := ["rolled", "rolling", "roll_i", "roll_t", "roll_who", "ate", "bre
 static func morning(w: World) -> void:
 	## Called by Story.sleep() after everybody has been put where the night left them.
 	w.day += 1
+	w.player.limber = 0.0
+	w.player.stamina_max = minf(w.player.stamina_max, w.player.air_max())
+	w.player.stamina = minf(w.player.stamina, w.player.stamina_max)
 	for k: String in DAILY:
 		w.flags.erase(k)
 	for i in range(w.crowd.size() - 1, -1, -1):        # whoever was bitten has made up their mind by now
@@ -216,6 +219,11 @@ static func _send(w: World, n: int, many: int) -> void:
 		s.via = Vector2(w.rng.randf_range(57.0, 75.0), w.rng.randf_range(16.6, 20.4)) * 16.0
 		if i < lead.size():
 			Kinds.make(s, lead[i])
+			if s.kind == "runner" and w.day == 2 and not w.is_set("met_seven"):       # they have not crossed paths yet: tonight they will
+				var other := Sports.seven(w)
+				if other != null and not w.shows(other):
+					other.role = ""
+					s.role = "seven"
 			if s.kind == "breaker":
 				s.delay += 6.0
 

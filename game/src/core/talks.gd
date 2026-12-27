@@ -128,6 +128,8 @@ const T := {
 	],
 }
 const ASK := {
+	"race_ask": [["好，我跑一棒。", "sport:yes"], ["我還要推音箱。", "sport:no"]],
+	"race_again": [["再跑一次。", "sport:yes"], ["先讓我活著。", "sport:no"]],
 	"suit_door": [["開門讓他進來。", "suit:open"], ["不開。", "suit:no"]],
 	"suit_known": [["開門讓他進來。", "suit:open"], ["不開。", "suit:no"]],
 	"zhe_first": [["把燈關掉。他們會跟著光走。", "zhe:dark"], ["燈開著吧。有光，他們就不會只往教室來。", "zhe:light"], ["我晚點再回來。", "zhe:later"]],

@@ -70,7 +70,7 @@ static func panic(w: World) -> void:
 	Visitors.fates(w)
 	var n := 0
 	for q in w.crowd:
-		if q.pos.distance_to(gate._mid) < 330.0 and not q.mode in ["act", "hit", "down"] and not q.gone:
+		if q.pos.distance_to(gate._mid) < 330.0 and not q.mode in ["act", "race", "hit", "down"] and not q.gone:
 			q.drop_path()
 			if w.sees(q.pos, gate._mid + Vector2(-20, 0), false):
 				Visitors.run(w, q)
@@ -83,6 +83,7 @@ static func panic(w: World) -> void:
 
 static func step(w: World) -> void:
 	var t := w.phase_t
+	Sports.siren(w)
 	if t > IN and w.tick_n % 80 == 0:
 		_let_in(w)
 	if t > WRONG and Story._once(w, "wrong_1"):

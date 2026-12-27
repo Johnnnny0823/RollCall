@@ -15,7 +15,8 @@ func _init() -> void:
 
 
 func all() -> Dictionary:
-	return {"eve_room": eve_room, "eve_next": eve_next, "eve_lounge": eve_lounge, "eve_bath": eve_bath, "eve_games": eve_games, "eve_net": eve_net, "eve_corridor": eve_corridor, "eve_court": eve_court, "eve_fever": eve_fever, "eve_awake": eve_awake, "eve_dawn": eve_dawn, "eve_lobby": eve_lobby,
+	return {"eve_room": eve_room, "eve_next": eve_next, "eve_lounge": eve_lounge, "eve_bath": eve_bath, "eve_games": eve_games, "eve_net": eve_net, "eve_corridor": eve_corridor, "eve_court": eve_court, "eve_fever": eve_fever, "eve_awake": eve_awake, "eve_dawn": eve_dawn, "eve_lobby": eve_lobby, "eve_window": eve_window, "eve_copy": eve_copy,
+		"sport_relay": sport.bind("relay", 21.0, Sports.lap(0.04)), "sport_hand": sport.bind("relay", 23.6, Sports.lap(0.5)), "sport_tug": sport.bind("tug", 20.0, Sports.TUG * 16.0 + Vector2(0, 60)), "sport_dash": sport.bind("dash", 17.6, Vector2(176, 36) * 16.0), "sport_wait": sport.bind("relay", 13.0, Sports.CAP * 16.0 + Vector2(0, 30), true), "sport_seven": sport_seven,
 		"day_stage": day_stage, "night_stage": night_stage, "dawn_base": dawn_base, "corridor": corridor, "clinic": clinic, "cart": cart, "barricade": barricade,
 		"home": home, "yard": yard, "stalls": stalls, "push": push, "shove": shove, "tell": tell, "hurt": hurt, "throw": throw_can, "flicker": flicker,
 		"blackout": blackout, "bolt": bolt, "rest": rest, "roll": roll, "glass": glass, "siege": siege, "pack_1": pack.bind(1.6), "pack_2": pack.bind(4.2), "pack_3": pack.bind(8.6), "pack_4": pack.bind(16.0), "siege_day": siege.bind(true), "base_day": base_day, "down": down, "dev": dev, "hidden": hidden, "doors": doors, "lock_day": lock_day, "lock_night": lock_night, "lock_dawn": lock_dawn,
@@ -1401,3 +1402,35 @@ func eve_dawn() -> void:
 
 func eve_lobby() -> void:
 	_eve(266.0, 95.4, Eve.MORNING, 3.0)
+
+
+func eve_window() -> void:
+	_eve(150.0, 206.6, Eve.MORNING, 2.0)
+
+
+func eve_copy() -> void:
+	_eve(84.0, 194.6)
+
+
+func sport(ev: String, sec: float, at: Vector2, mine := false) -> void:
+	## The afternoon on the big field, `sec` after the call.
+	var f := World.fresh(4)
+	f.player.pos = f.campus.open_near(at)
+	f.player._prev = f.player.pos
+	bind(f)
+	play(0.1)
+	Sports._next(f, ev)
+	if mine:
+		Sports.join(f)
+	for i in int((sec - 1.0) * 60.0):
+		f.tick(Orders.new())
+		f.events.clear()
+	play(1.0)
+
+
+func sport_seven() -> void:
+	kind_of("runner", "pant")
+	for s in w.sick:
+		if s.kind == "runner":
+			s.role = "seven"
+	play(0.05)

@@ -106,7 +106,7 @@ static func _evening(w: World) -> void:
 static func _name(p: Passer, k: String) -> void:
 	p.who = k
 	p.role = k if k in WITH_SHEET else ""
-	p.look = {"washer": 24, "net_head": 22}.get(k, p.look)      # the same faces as in UiLook.SAME_LOOK
+	p.look = {"washer": 24, "net_head": 22, "runner_head": 14}.get(k, p.look)      # the same faces as in UiLook.SAME_LOOK
 
 
 static func _at(w: World, at: Vector2) -> Passer:

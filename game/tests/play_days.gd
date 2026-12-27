@@ -449,3 +449,48 @@ static func evening(b: Bot) -> void:
 	b._dodge_until = 0.0
 	var q := b.w.passer("f_huang")
 	b.check(q != null and await b.go(q.pos, 23.0, true) and await b.tap("p_f_huang"), "a friend from the dormitory is there and talks")
+
+
+# --------------------------------------------------------------------------
+# The clubs and the sports day
+# --------------------------------------------------------------------------
+static func sports_day(b: Bot) -> void:
+	## Over to the big field, a place in the relay, half a lap on one's own feet, and what is left of it in the evening.
+	var w := b.w
+	await b.wait(1.0)
+	b.check(await b.go(Sports.who(w, "cap").pos + Vector2(0, 14), 14.0, true, false, 90.0), "over to the field", str(w.player.pos / 16.0))
+	var yes := await b.reply("p_sp_cap", "sport:yes")
+	await C.ticks(b, 3)
+	b.check(yes and Story.goal(w) == "race_wait", "asked, and said yes", Story.goal(w))
+	b.check(await b.go(Sports.lap(0.0, 11.6), 9.0), "in position on the track")
+	await C.frames(b, 20)
+	b.check(await b.until(func() -> bool: return Story.goal(w) != "race_wait", 60.0) and Story.goal(w) == "race_run", "the baton comes", Story.goal(w))
+	b.tap_key("quick_save")
+	var p := w.player
+	var t0 := w.time
+	while Story.goal(w) == "race_run" and w.time < t0 + 35.0:
+		var u := Sports.along(p.pos).x
+		b.o.move = b.quant((Sports.lap(minf(0.497, (u if u < 0.8 else 0.0) + 0.025), 11.6) - p.pos).normalized())
+		b.o.run = p.stamina > 4.0
+		await b.framed
+	b.halt()
+	b.check(int(w.flags.sport.teams[0].leg) == 3, "handed over to number seven", "%.1f s, breath %.0f" % [w.time - t0, p.stamina])
+	b.check(await b.until(func() -> bool: return w.flags.has("ran"), 30.0), "the race ends", "place %s" % str(w.flags.get("ran", "-")))
+	b.check(p.stamina_max > Tune.STAMINA and w.noted("ran_won") != w.noted("ran_lost"), "with warm legs, and a line in the book", "%.0f" % p.stamina_max)
+	b.check(await b.go(Sports.who(w, "cap").pos + Vector2(0, 14), 14.0) and await b.tap("p_sp_cap"), "the captain says thank you")
+	b.tap_key("tasks")
+	await C.frames(b, 30)
+	b.check(b.main.hud.panel_name == "tasks", "it is on the list as done")
+	b.tap_key("tasks")
+	await C.frames(b, 20)
+	if not await C.load_slot(b, "quick"):
+		return
+	w = b.w
+	b.check(Story.goal(w) == "race_run" and not w.flags.has("ran"), "loading in the middle of the race puts one back on the track", Story.goal(w))
+	b.o.move = Vector2.UP
+	b.o.run = true
+	b.check(await b.until(func() -> bool: return Story.goal(w) != "race_run", 45.0), "who walks off is not held to it", Story.goal(w))
+	b.halt()
+	b.check(not w.flags.has("ran") and w.player.air_max() == Tune.STAMINA, "and has nothing from it")
+	await P.afternoon(b, "a", ["clear"])
+	b.check(b.failed == "" and w.is_set("did_clear"), "there is still time for the festival", b.failed)

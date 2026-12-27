@@ -8,6 +8,7 @@ Joints here are meant for the wearer itself (`raw`), not for the standard build.
 """
 from __future__ import annotations
 
+import copy
 import math
 
 import chars_acts as acts
@@ -81,12 +82,28 @@ RUN = ill(Body("runner", FACES["runner"], cut(
     crown=4, low=(3, 2), stride=1.1))
 
 
-def runner(a: str, d: str, i: int, n: int) -> Img:
-    b, p = RUN, i / n
+def seventh() -> Body:
+    """Number seven of the sports day, the evening after: the runner in the yellow vest, the bib still legible."""
+    b = copy.copy(RUN)
+    b.name = "seven"
+    b.cut = cut(
+        ["..TSST..", "sTTSSTTs", "sWWWWWWs", ".WKKKWt.", ".WWWKWt.", ".WWKWWt.", ".WWKWst.", ".TTTTTt.", ".tTsTTt.", "..TssTt.", "..t.sT.."],
+        ["..TSST..", "sTTSsTTs", "SWWWWWWs", ".WKKKWt.", ".WWWKWt.", ".WWKWWt.", ".WWKWWt.", ".TTTTTt.", ".tTTTTt.", "..TTTtt.", "..t.TT.."],
+        ["..TTS.", ".STTTS", "sSTLTT", "TTTWWT", "TTTWWT", "TTTWWt", "TTTTTt", "tTTTTt", "tTTTtt", ".TTtt.", ".t.t.."], (4, 11), (3, 11))
+    b.okey = {**b.okey, **trio("TtL", "#d9a02c"), "W": rgb("#ece6d4"), "K": rgb("#1f1822")}
+    b.spots = False
+    return b
+
+
+SEVEN = seventh()
+
+
+def runner(a: str, d: str, i: int, n: int, b: Body = RUN) -> Img:
+    p = i / n
     opened = "open" if a in ("run", "lunge", "alert", "windup") else ""
     if a in ("wail", "stagger", "bang", "down", "rise", "feed", "knock"):
         if a == "rise" and i == n - 1:
-            return runner("idle", "r", 0, 6)
+            return runner("idle", "r", 0, 6, b)
         if a == "wail":
             a, n = "idle", 6
         else:
@@ -464,4 +481,4 @@ def finished(draw):
     return one
 
 
-MUTANTS = {"runner": finished(runner), "wailer": finished(wailer), "breaker": finished(breaker)}
+MUTANTS = {"runner": finished(runner), "seven": finished(lambda a, d, i, n: runner(a, d, i, n, SEVEN)), "wailer": finished(wailer), "breaker": finished(breaker)}

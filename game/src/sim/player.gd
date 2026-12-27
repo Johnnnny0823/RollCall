@@ -5,6 +5,7 @@ var hp := Tune.HP_MAX
 var stamina := Tune.STAMINA
 var stamina_max := Tune.STAMINA
 var stamina_wait := 0.0
+var limber := 0.0            ## breath more, from the race in the afternoon until the first night is over
 var sneak := false
 var running := false
 var iframe := 0.0
@@ -52,4 +53,4 @@ var _blocked := 0.0
 
 
 func air_max() -> float:
-	return Tune.STAMINA + 12.0 * int(skill.body)
+	return Tune.STAMINA + 12.0 * int(skill.body) + limber

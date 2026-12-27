@@ -97,13 +97,14 @@ static func _people(w: World, out: Array[Dictionary]) -> void:
 	if w.phase == "siren":
 		return
 	Friends.reach(w, out)
+	Sports.reach(w, out)
 	for q in w.crowd:
 		if q.gone or absf(q.pos.x - p.pos.x) > 30.0 or absf(q.pos.y - p.pos.y) > 30.0 or q.mode in ["hit", "down", "flee", "leave", "gape"]:
 			continue
 		var d := q.pos.distance_to(p.pos)
 		if d > 28.0 or not w.sees(p.pos, q.pos, false):
 			continue
-		if q.id.begins_with("f_"):
+		if q.id.begins_with("f_") or q.id.begins_with("sp_"):
 			continue
 		if q.role != "":
 			_add(w, out, "p_" + q.id, q.pos, d, 4.0, "meet", "chat" if q.role.begins_with("stu_") and not w.is_set("met_stu" if q.role == "stu_a" else "met_" + q.role) else "meet_" + q.role, "", "", q.id)

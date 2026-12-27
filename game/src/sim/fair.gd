@@ -81,11 +81,16 @@ static func number(w: World) -> void:
 
 static func step(w: World) -> void:
 	## The loudspeakers of the afternoon.
+	Sports.step(w)
 	if w.is_set("closing") or w.phase_t < 12.0:
 		return
 	if Story._add(w, "pa_t", Tune.DT) < 44.0:
 		return
 	w.flags.pa_t = 0.0
+	if Story._once(w, "race_pa"):         # the first thing they say is where one can take part
+		w.flags.pa_t = 20.0
+		w.cue("fair_pa", w.anchor("bell"), {"key": "calm_7"})
+		return
 	var n := int(w.flags.get("pa_n", w.seed_value % 7))
 	w.flags.pa_n = n + 1
 	w.cue("fair_pa", w.anchor("bell"), {"key": "calm_%d" % (n % 7)})
