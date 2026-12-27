@@ -51,7 +51,7 @@ func _init() -> void:
 	ok(w.crowd.all(func(q: Passer) -> bool: return q.job in ["night", "fever"]), "and nobody else is about")
 	ok((w.doors.dorm_s as Door).latched and (w.doors.dorm_w as Door).latched, "the front doors are locked")
 	for id: String in ["you", "cen", "man", "yang"]:
-		ok(EveLines.TALK.has("eve_%s_night" % id), "%s has something to say at this hour" % id)
+		ok(["", "_back", "_night", "_dawn"].all(func(t: String) -> bool: return EveLines.TALK.has("eve_" + id + t)), "%s has something else to say at every hour" % id)
 	ok(walk(Eve.BED + Vector2(0, -22), 20.0), "back to bed")
 	use_at("eve_bed", true)
 	run(32.0)

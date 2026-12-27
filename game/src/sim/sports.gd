@@ -379,6 +379,7 @@ static func join(w: World) -> void:
 	if e.ev != "relay" or float(e.t) > READY - 8.0:
 		_next(w, "relay")
 	w.flags.sport.join = true
+	w.flags.sport.erase("last")
 	_home(w, ["y2"])
 
 
@@ -566,11 +567,15 @@ static func meet(w: World, id: String) -> void:
 	var e: Dictionary = w.flags.get("sport", {})
 	match q.who:
 		"runner_head":
-			if e.get("join", false):
+			if e.has("ran") and not e.has("last"):
+				w.mutter(q, "race_last")
+			elif e.get("join", false) and not e.has("ran"):
 				w.talk("race_wait")
 			elif e.has("last"):
 				w.talk("race_won" if int(e.last) == 1 else "race_lost")
 				e.erase("last")
+			elif e.has("ran"):
+				w.mutter(q, "race_rest")
 			elif e.get("quit", false):
 				w.talk("race_quit")
 				e.erase("quit")

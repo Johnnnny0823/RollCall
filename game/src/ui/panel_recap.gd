@@ -86,15 +86,54 @@ func _three(pen: UiPen, x: int, y: int) -> void:
 		pen.hand(q[1], x + 192, top, Color(UiLook.BLUE, k), 15)
 		top += 21
 	_tag(pen, x + 196, y + 168, Words.DAYS.then, "cen")
-	for i in _rest.size():
-		var k := clampf((t - 0.9 - i * 0.12) * 3.0, 0.0, 1.0)
-		var tx := x + 200 + (i / 3) * 198
-		var ty := y + 191 + (i % 3) * 18
-		pen.box(tx, ty + 6, 4, 4, Color(UiLook.INK4, k))
-		pen.hand(_rest[i], tx + 10, ty, Color(UiLook.INK2, k), 14)
+	var wide := 0
+	for id: String in Story.friends(w) + ["player"]:
+		wide = maxi(wide, UiLook.hand_width(_say(id), 13))
+	var x0 := maxi(200, 24 + 82 + wide + 14)
+	var cols := columns(_rest, extent.x - 20 - x0)
+	var i := 0
+	for col: Array in cols:
+		for j in col.size():
+			var k := clampf((t - 0.9 - i * 0.12) * 3.0, 0.0, 1.0)
+			pen.box(x + x0, y + 191 + j * 18 + 6, 4, 4, Color(UiLook.INK4, k))
+			pen.hand(col[j], x + x0 + 10, y + 191 + j * 18, Color(UiLook.INK2, k), 14)
+			i += 1
+		x0 += _broad(col) + 10 + 16
 	var n := w.home_mates().size() + 1
-	var s: String = Words.DAYS.all if n == 4 else (Words.DAYS.alone if n == 1 else Words.fill(Words.DAYS.some, n))
+	var s: String = Words.fill(Words.DAYS.all, Words.COUNT[n]) if n == Story.friends(w).size() + 1 else (Words.DAYS.alone if n == 1 else Words.fill(Words.DAYS.some, n))
 	pen.hand(s, x + 200, y + 22, Color(UiLook.RED0, clampf((t - 0.6) * 2.0, 0.0, 1.0)), 17)
+
+
+static func _broad(col: Array) -> int:
+	return col.reduce(func(m: int, s: String) -> int: return maxi(m, UiLook.hand_width(s, 14)), 0)
+
+
+static func columns(all: Array, room: int) -> Array:
+	## Two columns of three lines in which no line runs into its neighbour. What finds no room is left out, the least telling first.
+	for n in range(mini(6, all.size()), 0, -1):
+		var best := [all.slice(0, n), []] if n <= 3 and _broad(all.slice(0, n)) + 10 <= room else []
+		var least := room + 1 if best.is_empty() else 0
+		for bits in 1 << n:
+			var a := range(n).filter(func(i: int) -> bool: return bits >> i & 1 == 0).map(func(i: int) -> String: return all[i])
+			var b := range(n).filter(func(i: int) -> bool: return bits >> i & 1 == 1).map(func(i: int) -> String: return all[i])
+			if a.size() > 3 or b.size() > 3 or b.is_empty():
+				continue
+			var wide := _broad(a) + _broad(b) + 36
+			if wide < least:
+				least = wide
+				best = [a, b]
+		if not best.is_empty():
+			return best
+	return [all.slice(0, 1), []]
+
+
+func _say(id: String) -> String:
+	if id == "player" or UiFacts.home(w, w.mates[id]):
+		return Words.RECAP.here
+	var m: Mate = w.mates[id]
+	if m.known_dead:
+		return Words.RECAP.gone
+	return Words.fill(Words.DAYS.away, UiFacts.spot(w, m.last_place)) if _days else Words.fill(Words.RECAP.away, UiFacts.spot(w, m.last_place), Lines.clock(m.last_clock))
 
 
 func _string(x0: float, x1: float, y: float, k: float, i: int) -> void:
@@ -125,11 +164,5 @@ func _people(pen: UiPen, x: int, y: int) -> void:
 			var u := pen.u
 			draw_polyline(PackedVector2Array([Vector2(x + 3, cy + 9) * u, Vector2(x + 6, cy + 14) * u, Vector2(x + 16, cy - 2) * u]), UiLook.RED, 2.2 * u, true)
 		pen.hand(Words.name_of(id), x + 24, cy, UiLook.INK1, 17)
-		var say: String = Words.RECAP.here
-		if not here:
-			var m: Mate = w.mates[id]
-			say = Words.RECAP.gone if m.known_dead else Words.fill(Words.RECAP.away, UiFacts.spot(w, m.last_place), Lines.clock(m.last_clock))
-		if _days and not here and not w.mates[id].known_dead:
-			say = Words.fill(Words.DAYS.away, UiFacts.spot(w, w.mates[id].last_place))
-		pen.hand(say, x + 82, cy + 4, UiLook.INK4 if here else UiLook.RED0, 13)
+		pen.hand(_say(id), x + 82, cy + 4, UiLook.INK4 if here else UiLook.RED0, 13)
 		i += 1

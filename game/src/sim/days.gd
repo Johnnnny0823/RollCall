@@ -11,7 +11,7 @@ const LAST := 3              ## the morning on which the story takes stock
 ## Forgotten overnight, because every day asks for them again.
 const DAILY := ["rolled", "rolling", "roll_i", "roll_t", "roll_who", "ate", "breakfast_from", "plan", "horn_used", "horn", "horn_t", "meal_ready", "meal_done",
 	"cold_done", "cooking", "cook_t", "shared_meal", "wave_n", "wave_t", "rest_t", "quiet_t", "once_dusk", "once_storm", "once_rain_up", "once_base_first", "once_wave_soon",
-	"read_cen", "read_you", "read_man", "scene_t", "way", "net_call", "net_call_t"]
+	"read_cen", "read_you", "read_man", "scene_t", "way", "net_call", "net_call_t", "net_call_at"]
 
 
 static func morning(w: World) -> void:
@@ -340,7 +340,7 @@ static func plans(w: World) -> Array:
 		out.append(["plan:net", p.net, p.net_done if InfoClub.done(w) else p.net_note, not InfoClub.done(w), "e202"])
 	if w.noted("pals_where") and out.size() < 7:
 		var both := Pals.at_home(w, "huang") and Pals.at_home(w, "qian")
-		out.append(["plan:pals", p.pals, p.pals_done if both else p.pals_note, not both, "t301" if Pals.at_home(w, "huang") else "fitness"])
+		out.append(["plan:pals", p.pals, p.pals_done if both else (p.pals_qian if Pals.at_home(w, "huang") else (p.pals_huang if Pals.at_home(w, "qian") else p.pals_note)), not both, "t301" if Pals.at_home(w, "huang") else "fitness"])
 	if w.day >= 2 and out.size() < 8:
 		out.append(Finds.line(w))
 	out.append(["plan:door", p.door, p.door_done if _boarded(w) else p.door_note, not _boarded(w), "base"])

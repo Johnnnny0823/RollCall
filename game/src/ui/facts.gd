@@ -274,11 +274,14 @@ static func later(w: World, most: int) -> PackedStringArray:
 	if InfoClub.done(w):
 		out.append(p.net_done)
 	var came := PackedStringArray()
+	var alone := PackedStringArray()          # nobody fetched them, they were simply there at dusk
 	for id: String in Pals.COME:
 		if Pals.at_home(w, id):
-			came.append(Words.name_of(id))
+			(came if Pals.fetched(w, id) else alone).append(Words.name_of(id))
 	if not came.is_empty():
 		out.append(Words.fill(p.pals, "、".join(came)))
+	if not alone.is_empty():
+		out.append(Words.fill(p.came, "、".join(alone)))
 	if w.noted("fed_stu") or w.noted("met_stu"):
 		out.append(p.fed_stu if w.noted("fed_stu") else p.met_stu)
 	if w.noted("bus_story") or w.noted("met_stu_c"):
@@ -387,6 +390,12 @@ static func goal_zone(w: World) -> String:
 			return "base"
 		"pharm", "sci", "bell":
 			return Finds.place(g)
+		"net_run", "net_tell":
+			return "e202"
+		"race_wait", "race_run":
+			return "stadium"
+		"pals_huang", "pals_qian":
+			return "fitness" if g == "pals_huang" else "t301"
 		"supplies", "gear", "lab", "net", "pals":
 			for row: Array in Story.plans(w):
 				if row[0] == "plan:" + g:

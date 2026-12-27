@@ -35,6 +35,11 @@ static func at_home(w: World, who: String) -> bool:
 	return state(w, who) == "home" and w.passer("pal_" + who) != null
 
 
+static func fetched(w: World, who: String) -> bool:
+	## Whether the player went and got them, or they came through the door by themselves.
+	return not w.is_set("pal_alone_" + who)
+
+
 static func keeps(q: Passer) -> bool:
 	return q.id.begins_with("pal_") and not q.gone and q.mode in ["act", "tag"]
 
@@ -539,6 +544,7 @@ static func _mirror(w: World, q: Passer) -> void:
 static func _alone(w: World, q: Passer) -> void:
 	_doors(w, q)
 	if w.campus.in_zone(q.pos, "base"):
+		w.flags["pal_alone_" + q.who] = true
 		_arrive(w, q)
 		var d: Door = w.doors.base_e if q.pos.distance_to((w.doors.base_e as Door)._mid) < q.pos.distance_to((w.doors.base_s as Door)._mid) else w.doors.base_s
 		if d._mid.distance_to(w.player.pos) > 24.0:

@@ -7,6 +7,9 @@ static var learned := {}
 
 const ONCE := {"ext": 9.0, "baby": 9.0, "fire": 6.0, "alarm": 5.0, "blind": 5.0}      ## said once: seconds after which it counts as read
 
+const URGENT := ["strike", "shove", "revive", "blind", "baby", "fire", "fire_hold", "alarm", "ext", "lock"]
+const READ := 5.0          ## so long a note stays once it is there, unless something urgent comes up or it has been done
+
 var _now := ""
 var _t := 0.0
 var _w := 0
@@ -109,7 +112,7 @@ func frame(w: World, dt: float) -> void:
 	if _look <= 0:          # conditions change slowly; five looks a second are enough
 		_look = 12
 		var next := _wants(w)
-		if next != _now and (_now == "" or next == "" or _t > 1.2):
+		if next != _now and (_now == "" or _t > (1.2 if next in URGENT or _now in URGENT else READ)):
 			_now = next if _quiet <= 0.0 else ""
 			_t = 0.0
 	_quiet = maxf(0.0, _quiet - dt)

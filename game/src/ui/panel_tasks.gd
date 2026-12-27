@@ -17,6 +17,17 @@ func layout() -> void:
 	super()
 
 
+func _first() -> int:
+	## The line that belongs to what presses right now is the one under the cursor, and so the ring is where one has to go.
+	var zone := UiFacts.goal_zone(w)
+	if w.phase == "day" and Story.goal(w) in ["race_wait", "race_run"]:
+		zone = "stadium"
+	for i in spots.size():
+		if spots[i].kind == "note" and spots[i].on and spots[i].place == zone:
+			return i
+	return super()
+
+
 func press(s: Dictionary) -> void:
 	if s.id == "close":
 		chosen.emit("close")

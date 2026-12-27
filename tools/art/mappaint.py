@@ -298,7 +298,7 @@ def cap_cells(im: Img) -> None:
                 im.rect(X + 14, Y, 2, T, lo)
             if not same(x, y + 1):
                 im.rect(X, Y + 13, T, 3, lo)
-            if gtop:
+            if gtop and not vert:                   # a pane that runs along the wall has no second one across it
                 im.rect(X, Y + 5, T, 5, rgb("#4d7189"))
                 im.hl(X, Y + 5, T, rgb("#86b7ce"))
             if vert:

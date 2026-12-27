@@ -152,6 +152,8 @@ func _friends() -> void:
 	var before := Days.waves(w).map(func(r: Array) -> int: return r[1])
 	for who: String in ["huang", "qian"]:
 		_bring(who)
+		if who == "huang":
+			ok(Story.goal(w) == "pals_qian" and UiFacts.goal_zone(w) == "t301", "with one of them home the other one is the goal: %s" % Story.goal(w))
 	ok(w.flags.plan == "" and w.noted("plan_pals_2"), "the line is done")
 	var after := Days.waves(w).map(func(r: Array) -> int: return r[1])
 	ok(after[0] == before[0] - Pals.DRAWN, "the drums lead some of each pack astray: %s instead of %s" % [str(after), str(before)])
@@ -209,6 +211,8 @@ func _name(how: String) -> void:
 	w.flags.jiahao = how
 	var q := w.passer("pal_jiahao")
 	_put(q.pos + Vector2(14, 8))
+	print("      nearest of them: %.0f px" % w.sick.reduce(func(m: float, s: Sick) -> float: return minf(m, s.pos.distance_to(q.pos)), 1e9))
+	w.sick.clear()                     # with one of them near he would only whisper
 	Pals.meet(w, "pal_jiahao")
 	run(0.1)
 	ok(talks.back() == ("found_jiahao_t" if how == "told" else "found_jiahao"), "%s: he is found in front of a mirror" % how)

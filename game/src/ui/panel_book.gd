@@ -20,7 +20,7 @@ func layout() -> void:
 		var s := UiFacts.line(w, e)
 		if s == "":
 			continue
-		var part := UiLook.wrap(s, 224, 14)
+		var part := UiLook.wrap(s, 211, 14)
 		if _pages[-1].size() + part.size() > LINES:
 			_pages.append([])
 		for i in part.size():

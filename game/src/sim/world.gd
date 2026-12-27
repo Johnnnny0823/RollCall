@@ -220,7 +220,8 @@ func _look_around() -> void:
 
 
 func saw(m: Mate, note: String) -> void:
-	m.last_place = campus.zone_id(m.pos)
+	# somebody who runs calls out where to: the book, the board and the map all name that place
+	m.last_place = campus.zone_id(m.hide_at if m.mode == "flee" else m.pos)
 	m.last_clock = clock
 	if note != "":
 		m.last_note = note

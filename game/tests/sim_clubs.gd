@@ -13,6 +13,7 @@ func _init() -> void:
 	_tools()
 	_guests(true)
 	_guests(false)
+	_choices()
 	print("sim_clubs: %d failed" % bad)
 	quit(1 if bad else 0)
 
@@ -208,3 +209,34 @@ func _hear() -> void:
 			talks.append(e.id)
 		cues[e.e] = int(cues.get(e.e, 0)) + 1
 	w.events.clear()
+
+
+func _choices() -> void:
+	## Something to decide at every stall, and what comes of it.
+	w = World.fresh(6)
+	run(2.0)
+	for key: String in ["club_magic", "club_dance", "club_cheer", "club_go", "club_net", "club_chess"]:
+		ok(Talks.choices(key).size() == 2, "%s asks something" % key)
+		for c: Array in Talks.choices(key):
+			ok(String(c[1]).get_slice(":", 0) in ["club", "chess"], "%s: %s" % [key, c[1]])
+	for v: String in ["card", "watch", "nogo", "quiet", "fries"]:       # saying no costs nothing
+		o.choose = "club:" + v
+		run(0.1)
+	ok(not w.is_set("magic_pocket") and not w.is_set("dance_tip") and not w.is_set("mega_full") and not w.is_set("net_aside"), "nothing comes of a no")
+	for q: Array in [["sleeve", "club_magic_yes"], ["dance", "club_danced"], ["yell", "club_yelled"], ["go", "club_played"], ["aside", "club_net_aside"]]:
+		o.choose = "club:" + q[0]
+		run(0.1)
+		ok(talks.back() == q[1], "%s: %s" % q)
+	ok(w.player.xp >= 10, "the game of go teaches something")
+	Outbreak.panic(w)
+	run(30.0)
+	ok(w.player.bag.any(func(id: String) -> bool: return (w.things[id] as Thing).kind == "flash"), "the paper is in the pocket after dark")
+	var th := _have("mega")
+	Clubs.shout(w, th, w.player.pos + Vector2(100, 0))
+	ok(th.id in w.player.bag, "the megaphone has power left")
+	run(3.0)
+	Clubs.shout(w, th, w.player.pos + Vector2(100, 0))
+	ok(not th.id in w.player.bag, "for one more shout")
+	th = Items.spawn(w, "boom", w.player.pos)
+	Clubs.landed(w, th)
+	ok(th._ring > Clubs.BOOM_T * 1.4, "the loud box plays longer: %.0f s" % th._ring)

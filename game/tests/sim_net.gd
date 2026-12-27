@@ -97,8 +97,19 @@ func _second_day() -> void:
 	ok(most >= 3, "%d come up the stairs, the first after %.0f s" % [most, first])
 	o.use = false
 	ok(InfoClub.done(w) and t >= 44.0, "through after %.0f s, door at %.0f of 140" % [t, d.hp])
-	ok(w.noted("net_done") and ("net_done" in talks or "net_done_radio" in said), "and other schools answer")
-	run(1.0)
+	ok(w.noted("net_done") and not "net_done_radio" in said, "and other schools answer, with the player in the room")
+	# those who are left at the only door
+	var pack := func() -> int: return w.sick.filter(func(s: Sick) -> bool: return s.hp > 0.0 and w.campus.region_of(s.pos) == w.campus.region_of(d._mid) and s.pos.distance_to(d._mid) < 300.0).size()
+	var had: int = pack.call()
+	t = 0.0
+	while not "net_done" in talks and t < 60.0:
+		run(0.5)
+		t += 0.5
+	ok("net_done" in talks and had > 0, "%d stood at the door; they are called away and he tells the rest %.0f s later" % [had, t])
+	ok("net_shoo" in said, "and says how")
+	run(20.0)
+	ok(pack.call() == 0, "after that %d of them are left up here" % pack.call())
+	ok(not w.flags.has("net_call"), "and tonight's call is still to be had")
 	ok(w.noted("plan_net_2") and w.flags.plan == "", "the line on the board is done")
 	var e := World.from_dict(JSON.parse_string(JSON.stringify(w.to_dict())))
 	ok(InfoClub.done(e) and InfoClub.him(e) != null, "saved with it")
@@ -206,6 +217,12 @@ func _nervous() -> void:
 	ok(q.role == "net_red" and far > 200.0, "somebody at the door, and he runs %.0f px up and down" % far)
 	ok(said.any(func(k: String) -> bool: return k.begins_with("net_panic")), "crying out")
 	w.sick.erase(s)
+	m.pos = d._mid + Vector2(0, -14)
+	m._prev = m.pos
+	m.post = m.pos
+	ok(InfoClub.company(w) == 2, "somebody who leans against the door from inside is in the room")
+	m.pos = w.anchor("bedroll")
+	m.post = m.pos
 	run(6.0)
 	ok(q.role == "net_head" and q.anim == "work" and q.pos.distance_to(InfoClub.SEAT * 16.0) < 20.0, "then he sits down again as if nothing had been")
 	# what he has known all along
