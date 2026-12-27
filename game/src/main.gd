@@ -37,6 +37,9 @@ var _was_blocked := false
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = true
+	Art.warm()
+	UiLook.pix()
+	UiLook.pen()
 	for n: Node in [view, hud, menu, audio]:
 		add_child(n)
 	hud.pick.connect(_picked)

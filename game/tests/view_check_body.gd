@@ -27,7 +27,7 @@ func _all() -> void:
 	view = poses.view
 	await get_tree().process_frame
 	var want := OS.get_cmdline_user_args()
-	for n: String in ["rebind", "events", "things", "people", "roles", "regions", "scenes", "windows", "leaves", "jump", "ground", "rises", "alarms", "burnt", "pools", "bystanders", "panic", "perf", "pixels", "scroll"]:
+	for n: String in ["pictures", "rebind", "events", "things", "people", "roles", "regions", "scenes", "windows", "leaves", "jump", "ground", "rises", "alarms", "burnt", "pools", "bystanders", "panic", "perf", "pixels", "scroll"]:
 		if want.is_empty() or n in want:
 			ears.heard.clear()
 			view.camera_lock = Vector2.INF
@@ -79,6 +79,20 @@ func count(n: Node) -> int:
 
 
 # --------------------------------------------------------------------------
+func pictures() -> void:
+	## Everything is read ahead: nobody who walks into view may hold a frame for the disk.
+	Art.warm()
+	for i in 1200:
+		if Art.ready_now():
+			break
+		await get_tree().process_frame
+	var late: Array[String] = []
+	for f in ResourceLoader.list_directory(Art.PICTURES):
+		if f.ends_with(".png") and not (Art._kept.get(Art.PICTURES + f) is Texture2D and ResourceLoader.has_cached(Art.PICTURES + f)):
+			late.append(f)
+	say(Art.ready_now() and Art._kept.size() > 80 and late.is_empty(), "pictures: all %d are there ahead of time %s" % [Art._kept.size(), late])
+
+
 func rebind() -> void:
 	var sizes := {}
 	var objects: Array[int] = []

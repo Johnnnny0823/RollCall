@@ -183,11 +183,16 @@ func way_out(east := false) -> Flow:
 	## Shared by everybody who runs. east = to the gate the loudspeaker is talking about.
 	var i := 1 if east else 0
 	if _flows[i] == null:
-		var goals: Array = [anchor("gate_man")] if east else Visitors.OUT.map(func(q: Array) -> Vector2: return Vector2(q[0], q[1]) * 16.0)
-		_flows[i] = Flow.new(self, goals)
+		_plan_way(east)
 	if not _flows[i].done and phase != "day":
 		_flows[i].fill(1 << 20)
 	return _flows[i]
+
+
+func _plan_way(east := false) -> void:
+	## Only begins it: `tick` fills in a little at a time, and `way_out` the rest if somebody runs before that.
+	var goals: Array = [anchor("gate_man")] if east else Visitors.OUT.map(func(q: Array) -> Vector2: return Vector2(q[0], q[1]) * 16.0)
+	_flows[1 if east else 0] = Flow.new(self, goals)
 
 
 func _look_around() -> void:
@@ -767,4 +772,6 @@ static func from_dict(d: Dictionary) -> World:
 	Sound.rebuild_cost(w)
 	for e: Dictionary in d.get("waves", []):
 		Sound.resume(w, e)
+	if w.phase == "dawn":          # a game that was not loaded still has it from the first day; made at nightfall it would cost a frame
+		w._plan_way()
 	return w

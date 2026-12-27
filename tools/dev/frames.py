@@ -1,10 +1,13 @@
 """Measures frame times of the real program at 1920x1080 while the key-driven player plays.
 
-  python tools/dev/frames.py [WIDTHxHEIGHT] [eve] [day] [night] [dawn] [walk] [siege]
+  python tools/dev/frames.py [--cold] [WIDTHxHEIGHT] [eve] [day] [night] [dawn] [walk] [siege]
+--cold first drops the pictures from the Windows file cache, as after switching the computer on.
 walk is the way across the big campus on the second day, siege the second night in the classroom.
 Run it alone: anything else that uses the computer spoils the numbers. The window is off screen,
 vertical sync is off, and sound goes to the Dummy driver. One part after the other: about ten minutes in all, the siege alone takes four.
 """
+import ctypes
+import glob
 import os
 import re
 import shutil
@@ -23,8 +26,21 @@ def engines() -> int:
     return out.decode("ascii", "replace").count("Godot_v4.8")
 
 
+def forget() -> None:
+    """Opening a file unbuffered makes Windows drop its cached pages, so the next read comes from the disk."""
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateFileW.restype = ctypes.c_void_p
+    k.CloseHandle.argtypes = [ctypes.c_void_p]
+    for f in glob.glob(r"D:\AI-Workspace\scratch\RollCall\sbx\main\.godot\imported\*.ctex"):
+        h = k.CreateFileW(ctypes.c_wchar_p(f), ctypes.c_uint32(0x80000000), 7, None, 3, 0x20000000, None)
+        if h in (None, ctypes.c_void_p(-1).value):
+            raise ctypes.WinError(ctypes.get_last_error())
+        k.CloseHandle(h)
+
+
 def main() -> int:
-    a = sys.argv[1:]
+    cold = "--cold" in sys.argv
+    a = [x for x in sys.argv[1:] if x != "--cold"]
     size = next((x for x in a if "x" in x), "1920x1080")
     only = [x for x in a if "x" not in x]
     text = []
@@ -45,7 +61,10 @@ def main() -> int:
         shutil.copytree(os.path.join(CASES, "_played"), saves)
         if step:
             shutil.copy(os.path.join(saves, "steps", step + ".json"), os.path.join(saves, step.split("_")[0] + ".json"))
-        r = subprocess.run([sys.executable, "tools/dev/sbx.py", "main", *([] if name == "day" else ["--no-import"]), "--timeout", "330" if name == "siege" else "150", "--", "--resolution", size, "--disable-vsync", "--audio-driver", "Dummy",
+        if cold:
+            subprocess.run([sys.executable, "tools/dev/sbx.py", "main"], capture_output=True)
+            forget()
+        r = subprocess.run([sys.executable, "tools/dev/sbx.py", "main", *([] if name == "day" and not cold else ["--no-import"]), "--timeout", "330" if name == "siege" else "150", "--", "--resolution", size, "--disable-vsync", "--audio-driver", "Dummy",
                             "-s", "res://tests/play_keys.gd", "++", *args, "--saves", saves.replace("\\", "/"), "--unattended", "--times"], capture_output=True)
         going[0] = False
         out = r.stdout.decode("utf-8", "replace")

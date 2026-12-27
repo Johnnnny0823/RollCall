@@ -449,6 +449,11 @@ func _test_repeat() -> void:
 	_check(seen.all(func(c: Array) -> bool: return c == want), "saves: five saves and loads keep counts", "%s %s" % [want, seen.back()])
 	var row: Dictionary = Saves.list()[0]
 	_check(row.ok and row.phase == w.phase and row.seed == 1 and row.saved_at > 0 and row.home is Array, "saves: list details", str(row))
+	row.home.append("nobody")
+	row.phase = "?"
+	var quick := Saves.list()
+	Saves._known.clear()
+	_check(quick == Saves.list() and quick[0].phase == w.phase, "saves: the remembered list is the same as a fresh one", str(quick[0]))
 	Saves.discard("crisis")
 
 
@@ -465,9 +470,13 @@ func _test_old_saves() -> void:
 		var w: World = r.world
 		_check(w.things.has("bat_1") and w.player.bag is Array and w.player.gear.size() == 3, "old save %s: has the new things" % name)
 		_check(w.passer("zhe") != null and w.doors.has("e201") and w.sick.size() > (25 if slot == "dawn" else 5), "old save %s: the big campus is lived in" % name, str(w.sick.size()))
+		if slot == "dawn":
+			_check(w._flows[0] != null and not w._flows[0].done, "old save %s: the way out is begun, not finished in one go" % name)
 		for i in 1800:
 			w.tick(Orders.new())
 			w.events.clear()
+		if slot == "dawn":
+			_check(w._flows[0].done, "old save %s: the way out is known before the evening" % name)
 		_check(w.player.hp > 0 or slot == "crisis", "old save %s: runs for half a minute" % name, "%s %.0f" % [w.phase, w.phase_t])
 		_check(w.mates.size() == 3 and w.doors.size() == w.campus.doors.size() and World.from_dict(w.to_dict()) != null, "old save %s: three friends, every door, and it can be saved again" % name)
 		Saves.discard(slot)

@@ -16,6 +16,7 @@ static var fail_at := ""     ## test hook: stop after "temp", "verify", "backup"
 
 static var _task := -1
 static var _done: Array[Dictionary] = []
+static var _known := {}     ## checksum of a file -> what `list` says about it, so that opening a menu does not take every save apart again
 
 
 static func write(slot: String, w: World) -> String:
@@ -79,8 +80,10 @@ static func _put(slot: String, state: Dictionary) -> String:
 		return "unwritable"
 	if fail_at == "temp":
 		return "aborted"
-	if FileAccess.get_file_as_string(tmp) != text or not _load(tmp).ok:
+	var written := _load(tmp)
+	if FileAccess.get_file_as_string(tmp) != text or not written.ok:
 		return "damaged"
+	_known[text.md5_text()] = _told(written)
 	if fail_at == "verify":
 		return "aborted"
 	if not _retire(slot):
@@ -140,18 +143,35 @@ static func list() -> Array[Dictionary]:
 	settle()
 	var out: Array[Dictionary] = []
 	for slot: String in SLOTS:
-		var r := _load(_file(slot, "json"))
+		var r := _look(_file(slot, "json"))
 		if not r.ok:
-			var back := _load(_file(slot, "bak"))
+			var back := _look(_file(slot, "bak"))
 			if back.ok:
 				r = back
 			elif r.why == "missing":
 				r = back
 		var row := {"slot": slot, "ok": r.ok, "why": r.why, "saved_at": 0, "phase": "", "clock": 0.0, "seed": 0, "home": []}
-		if r.ok:
-			row.merge(_info(r), true)
+		row.merge(r.info.duplicate(true), true)
 		out.append(row)
 	return out
+
+
+static func _look(file: String) -> Dictionary:
+	## {ok, why, info} of one file. It is only taken apart when its content is new.
+	if not FileAccess.file_exists(file):
+		return {"ok": false, "why": "missing", "info": {}}
+	var sum := FileAccess.get_md5(file)
+	if sum == "":
+		return _told(_load(file))
+	if not _known.has(sum):
+		if _known.size() > 40:
+			_known.clear()
+		_known[sum] = _told(_load(file))
+	return _known[sum]
+
+
+static func _told(r: Dictionary) -> Dictionary:
+	return {"ok": r.ok, "why": r.why, "info": _info(r) if r.ok else {}}
 
 
 static func discard(slot: String) -> void:
