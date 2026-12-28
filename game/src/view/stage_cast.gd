@@ -307,6 +307,14 @@ func _moved(seen: Rect2) -> bool:
 	return from.distance_to(_last) < 24.0
 
 
+static func _wades(campus: Campus, p: Vector2) -> bool:
+	## In the water with both feet. On its edge the picture is already grass and stones.
+	for d: Vector2 in [Vector2.ZERO, Vector2(0, 10), Vector2(-7, 2), Vector2(7, 2)]:
+		if not campus.shallow[campus.cell_index(p + d)]:
+			return false
+	return true
+
+
 func _step(a: Actor, b: Body, alpha: float) -> bool:
 	## Shared bookkeeping. True while they are actually covering ground.
 	a.at = b._prev.lerp(b.pos, alpha)
@@ -321,7 +329,7 @@ func _step(a: Actor, b: Body, alpha: float) -> bool:
 	if a.act != "":
 		a.act_t += _dt
 	var campus := _set.campus
-	a.deep = move_toward(a.deep, DEEP if campus.shallow[campus.cell_index(b.pos)] else 0.0, _dt * 60.0)
+	a.deep = move_toward(a.deep, DEEP if _wades(campus, b.pos) else 0.0, _dt * 60.0)
 	return a.still < 0.07
 
 
