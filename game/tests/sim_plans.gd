@@ -118,6 +118,32 @@ static func seal(b: Bot) -> bool:
 	return true
 
 
+static func clear_room(b: Bot) -> void:
+	## The bedroll says that one of them is in the room. Whoever reads that takes the mop from the wall and sees to it.
+	var w := b.w
+	if Act.armed(w) == null and w.things.has("mop_1") and w.campus.in_zone((w.things.mop_1 as Thing).pos, "base"):
+		await b.fetch("mop_1")
+		b.failed = ""
+	var end := w.time + 40.0
+	b.say("one of them is in the room, in hand: %s" % (Act.armed(w).kind if Act.armed(w) != null else "nothing"))
+	while w.time < end and w.player.hp > 0:
+		var near: Sick = null
+		for s in w.sick:
+			if s.delay <= 0.0 and s.hp > 0.0 and s.tag == "" and w.campus.in_zone(s.pos, "base") and (near == null or s.pos.distance_squared_to(w.player.pos) < near.pos.distance_squared_to(w.player.pos)):
+				near = s
+		if near == null:
+			break
+		if near.pos.distance_to(w.player.pos) > 25.0:
+			b.o.move = b.quant(b._heading(w.player.pos, near.pos, w.nav.walk))
+		else:
+			b.o.move = Vector2.ZERO
+			if w.player.shove_t <= 0.0 and w.player.swing_t <= 0.0:
+				b.hit(near.pos)
+		await b.ticked
+	b.halt()
+	b.say("in the room: %d, hp %d" % [_count_in(w, "base"), w.player.hp])
+
+
 static func night_rest(b: Bot) -> bool:
 	var w := b.w
 	if not await b.travel(w.anchor("bedroll"), 14.0):
@@ -130,6 +156,10 @@ static func night_rest(b: Bot) -> bool:
 				if s.delay <= 0.0 and s.pos.distance_to(w.player.pos) < 240.0:
 					near.append("%d %s>%s at %s in %s door %s heat %.1f ear %s calm %s" % [s.n, s.mode, s.tgt, (s.pos / 16.0).snapped(Vector2(0.1, 0.1)), w.campus.zone_id(s.pos), s.door, s.heat, s.ear, s.calm_post])
 			return b.fail("never quiet enough to sleep: %s, doors e %s s %s, %s near %s" % [Story.can_sleep(w), w.doors.base_e.open, w.doors.base_s.open, b.state(), near])
+		if Story.can_sleep(w) == "inside":
+			await clear_room(b)
+			await b.travel(w.anchor("bedroll"), 14.0)
+			b.failed = ""
 		if Story.can_sleep(w) == "door" and b.threats(200.0).is_empty():      # somebody ran out and left it open
 			await seal(b)
 			b.failed = ""
@@ -218,6 +248,8 @@ static func wait_for_dark(b: Bot) -> bool:
 		if not Story.sealed(w) and b.threats(200.0).is_empty():
 			if not await seal(b):
 				return false
+		if Days.can_wait(w) == "inside":
+			await clear_room(b)
 		if not await b.travel(w.anchor("bedroll"), 14.0):
 			return false
 		if Days.can_wait(w) == "" and not w.is_set("resting"):
@@ -270,6 +302,8 @@ static func keep_watch(b: Bot) -> bool:
 			continue
 		if w.player.brace != "":
 			await b.let_go()
+		if Story.can_sleep(w) == "inside":
+			await clear_room(b)
 		if Story.can_sleep(w) == "":
 			await b.travel(w.anchor("bedroll"), 14.0)
 			await b.press_long("bed")

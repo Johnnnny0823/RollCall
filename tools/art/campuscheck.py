@@ -22,7 +22,7 @@ GAP = (18 * T, 46 * T, 24 * T, 50 * T)          # the window of the old block th
 
 
 # The changing room has no other wall for its two lockers. They stand beside the door leaf; the lane through it is free.
-KNOWN = {("locker", 98.6), ("locker", 104.6), ("roll_bell", 400.5)}       # the last: its anchor is its own
+KNOWN = {("locker", 98.6), ("locker", 104.6), ("roll_bell", 400.5), ("office_desk", 374.6)}       # the last two: the anchor is their own
 
 
 def boxes():

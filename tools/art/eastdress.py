@@ -245,7 +245,7 @@ def literature() -> None:
     r = R("l_sem", (5, 4.0, GOLD, 0.48, 120))
     r.put("meeting_table", 5.4, 5.0), r.put("whiteboard", 5.4, 1.0), r.put("plant_pot", 10.2, 1.0)
     r = R("l_prof", (5, 4.0, GOLD, 0.44, 110))
-    r.put("office_desk", 5.6, 3.6), r.put("office_chair", 5.6, 2.4), r.put("bookshelf", 1.1, 1.0), r.put("bookshelf", 3.1, 1.0), r.put("book_pile", 8.2, 6.0), r.put("armchair", 3.4, 5.4)
+    r.put("office_desk", 5.6, 3.6, own="prof_phone"), r.put("office_chair", 5.6, 2.4), r.put("bookshelf", 1.1, 1.0), r.put("bookshelf", 3.1, 1.0), r.put("book_pile", 8.2, 6.0), r.put("armchair", 3.4, 5.4)
     r = R("l_tea", (4.5, 4.0, GOLD, 0.50, 110))
     r.put("tea_counter", 4.6, 1.0), r.put("coffee_table", 4.6, 5.0), r.put("sofa", 4.6, 3.2)
 

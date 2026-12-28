@@ -17,7 +17,8 @@
 ## 現在在哪裡
 
 - **0.6「社團與運動會」做完了**，第二次獨立驗收的結論是可以發布：運動會、社團攤位、資訊社與棕熊、人物的戲份。內容與結果在 `STATUS.md`，當初的決定在 `docs/NEXT.md`。
-- **0.6 可以直接上傳 GitHub**（使用者 2026-12-28 同意，前提是通過獨立驗收）。**0.7 在分支 `v0.7-campus` 做並開 PR，使用者說 0.6 驗收過了才可以合併。**
+- **0.6.0 已經上傳 GitHub**，Release `v0.6.0` 附執行檔（2026-12-28）。
+- **0.7「新校區」在分支 `v0.7-campus`**，工作資料夾 `D:\AI-Workspace\worktrees\RollCall-07`。內容在 `STATUS.md`，計畫與完成條件在 `docs/CAMPUS.md`。**使用者說 0.6 驗收過了，這個分支的 PR 才可以合併。**
 - 原始碼公開在 https://github.com/Johnnnny0823/RollCall （使用者 2026-12-27 同意）。除了上面那一條，之後的推送仍要先問。
 - `scratch\RollCall\v05` 是舊的工作副本，內容已合回，之後**直接在正式專案改**。
 - 測試細節與數字在 `STATUS.md`。
@@ -25,8 +26,8 @@
 ## 接下來做什麼
 
 1. 請使用者驗收 0.6，並問：試玩心得與音量、好友們的性別與長相、角色分配好不好、宿舍的細節、開場能不能跳過、校慶路人裡的小孩要不要留。
-2. 0.7 新校園在分支 `v0.7-campus`（工作資料夾 `D:\AI-Workspace\worktrees\RollCall-07`），完成條件在那個分支的 `docs/CAMPUS.md`。**使用者說 0.6 驗收過了才合併 PR。**
-3. 之後照 `docs/M3.md`：0.8 班導與病嬌的主要戲份、`docs/M2.md` 的三群人與救援隊。
+2. 0.6 驗收過了之後，合併 0.7 的 PR，匯出 0.7.0（`export.py`），再問使用者要不要放 Release。
+3. 之後照 `docs/M3.md`：0.8 班導與病嬌的主要戲份（線頭已經埋在 0.7：生命科學館的紀錄、系辦值班表、分機 6108）、`docs/M2.md` 的三群人與救援隊。
 
 ## 0.5 第一次獨立驗收的結果（2026-12-27，沒看過實作的子代理，用真鍵盤玩）
 
@@ -94,10 +95,10 @@
 
 ## 程式怎麼分
 
-- `game/src/sim`：規則，每秒 60 步，不碰畫面。`world.gd` 是核心；`eve.gd` 前一晚；`friends.gd` 校慶的朋友；`mates.gd` 同伴；`infected.gd` 感染者；`days.gd` 日夜；`visitors.gd` 校慶人潮；`outbreak.gd` 出事；`campus.gd` 地圖。
+- `game/src/sim`：規則，每秒 60 步，不碰畫面。`world.gd` 是核心；`eve.gd` 前一晚；`friends.gd` 校慶的朋友；`mates.gd` 同伴；`infected.gd` 感染者；`days.gd` 日夜；`east.gd` 新校區的規則（淺水、點名鐘、布簾、鐵捲門）；`finds.gd` 要讀的東西與鑰匙；`visitors.gd` 校慶人潮；`outbreak.gd` 出事；`campus.gd` 地圖。
 - `game/src/view` 畫面、`game/src/ui` 介面、`game/src/audio` 聲音：只讀世界狀態，靠 `world.events` 得知發生什麼。
 - `game/src/core/lines.gd`、`eve_lines.gd`：台詞。`game/src/ui/words.gd`：介面文字。
-- `game/data/map.json` 由 `tools/art` 的程式產生（宿舍在 `dormdef.py`、`dormdress.py`），不要手改。地圖 328×213 格，每格 16 像素；樓上與地下室畫在地面層下方。
+- `game/data/map.json` 由 `tools/art` 的程式產生（宿舍在 `dormdef.py`、`dormdress.py`；新校區在 `eastdef.py`、`eastdress.py`、`eastpaint.py`），不要手改。地圖 512×213 格，每格 16 像素；樓上與地下室畫在地面層下方。
 - 世界新增欄位時，`World.to_dict` 要手動列；其他類別的欄位會自動存。存檔版本 `World.VERSION`，舊版要能讀。
 
 ## 測試指令（在專案或 v05 的資料夾內執行）
@@ -128,4 +129,7 @@ git 一律這樣下（D 槽是 exFAT）：
 - `python ... | cut` 會把輸出憋到最後才出現；輸出請直接寫進檔案。
 - PowerShell 與 Bash 語法不要混用；含中文或跳脫字元的多行程式寫成檔案再跑。
 - 使用者的遊戲開著、電腦降速時，幀時間會變成兩倍，不能當結論。
+- `put()` 會默默不放擋到「要留空的地方」的家具：點名鐘和研究室的辦公桌都這樣消失過。看 `campuspaint.py` 印出的 `refused by put()`；東西本來就屬於那個錨點時，加 `own="錨點名"`。
+- `sbx.py` 每次都重新複製原始碼。測試在跑的時候改 `game/`，會混到新舊兩版；要改就開另一個 git worktree。
+- 新校區離宿舍東牆只有幾步。凡是「補一隻感染者」「算舊校區有幾隻」的地方都要用 `East.here` 分開。
 - 完成前一定要請一位沒看過程式的子代理獨立驗收，作者不能驗自己。
