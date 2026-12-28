@@ -77,6 +77,7 @@ var lab: AudioSpot             ## the one room that still has current
 var jam: AudioSpot             ## too many people at one door
 var horde: AudioSpot           ## the group that is on its way to the classroom, wherever it is
 var parade: AudioSpot          ## the marching band, practising
+var tune := 0.0                ## seconds for which other music is close by; two tunes at two speeds are only a mess
 var still := 0.0               ## 1 = everything out there holds its breath, for a few seconds
 var sky := 1.0                 ## how much of the outside reaches the ear
 var danger := 0.0
@@ -533,6 +534,8 @@ func _alarm(w: World, dt: float) -> void:
 			parade.start("parade", _band, BAND_REACH, 0.0, _bank.rng.randf() * 30.0, 2.5)
 	elif parade.id != "":      # they put their instruments down one after the other
 		parade.stop(2.5 if w.phase == "day" else 0.5)
+	tune = 1.0 if w.speaker().playing else maxf(0.0, tune - dt)
+	parade.level = 0.0 if tune > 0.0 else 1.0
 	parade.step(w, dt)
 	if w.is_set("lit_ee2"):
 		if lab.id == "":

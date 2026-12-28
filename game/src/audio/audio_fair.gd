@@ -67,6 +67,8 @@ func event(e: Dictionary, w: World, at: Vector2) -> bool:
 		"gun":
 			d.away(w, "gun", at, 70.0)
 		"boom":
+			if at.distance_to(AudioEar.at) < 24.0 * 16.0:
+				d.places.tune = 2.6                # a little longer than one bar, so it does not come up between two
 			d.away(w, "beat", at, 24.0 if e.get("soft", false) else Clubs.L_BOOM, -8.0 if e.get("soft", false) else 0.0)
 		"mega":
 			d.own("mega")
