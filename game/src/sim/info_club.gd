@@ -224,7 +224,7 @@ static func at_door(w: World) -> void:
 		return
 	w.flags.net = "met"
 	w.note("net_met")
-	w.talk("net_door")
+	w.talk("net_door2" if w.is_set("net_aside") else "net_door")
 
 
 static func key(w: World) -> void:

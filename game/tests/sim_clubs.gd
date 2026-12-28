@@ -25,7 +25,7 @@ func _afternoon() -> void:
 		var q := Clubs.person(w, id)
 		ok(q != null and w.fits(q.pos, 5.0), "%s stands at %s" % [id, str((q.pos / 16.0).snapped(Vector2(0.1, 0.1)))])
 	ok(Clubs.person(w, "dance").anim == "dance", "they dance")
-	for q: Array in [["magic", "club_magic"], ["magic", "club_magic2"], ["dance", "club_dance"], ["chess", "club_chess0"], ["go", "club_go"], ["go", "club_go2"], ["chess", "club_chess"]]:
+	for q: Array in [["magic", "club_magic0"], ["magic", "club_magic2"], ["dance", "club_dance"], ["chess", "club_chess0"], ["go", "club_go"], ["go", "club_go2"], ["chess", "club_chess"]]:
 		Clubs.meet(w, "c_" + q[0])
 		_hear()
 		ok(talks.back() == q[1] and not Talks.lines(q[1]).is_empty(), "%s: %s" % q)
@@ -215,7 +215,7 @@ func _choices() -> void:
 	## Something to decide at every stall, and what comes of it.
 	w = World.fresh(6)
 	run(2.0)
-	for key: String in ["club_magic", "club_dance", "club_cheer", "club_go", "club_net", "club_chess"]:
+	for key: String in ["club_magic", "club_magic0", "club_dance", "club_cheer", "club_go", "club_net", "club_chess"]:
 		ok(Talks.choices(key).size() == 2, "%s asks something" % key)
 		for c: Array in Talks.choices(key):
 			ok(String(c[1]).get_slice(":", 0) in ["club", "chess"], "%s: %s" % [key, c[1]])

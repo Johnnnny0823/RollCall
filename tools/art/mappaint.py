@@ -540,8 +540,8 @@ def decals(im: Img) -> None:
 
 def boards(im: Img) -> None:
     """Fixtures painted onto wall faces."""
-    # blackboard in the home classroom
-    X, Y, w = 6 * T, T + 3, 11 * T
+    # blackboard in the home classroom: wide enough for four names with a tick behind each (stage_set.gd)
+    X, Y, w = 6 * T - 5, T + 3, 200
     im.rect(X, Y, w, 24, rgb("#885843"))
     im.hl(X, Y, w, rgb("#d6a870"))
     im.rect(X + 3, Y + 3, w - 6, 18, rgb("#2b5049"))
@@ -549,7 +549,6 @@ def boards(im: Img) -> None:
     for _ in range(9):
         x, y0, l = int(r.integers(X + 6, X + w - 40)), int(r.integers(Y + 5, Y + 18)), int(r.integers(12, 34))
         im.blend(x, y0, l, 2, rgb("#6f978a"), 0.22)
-    im.vl(X + w - 40, Y + 4, 16, rgb("#7fa99a"))
     im.rect(X, Y + 22, w, 3, rgb("#b37f55"))
     for i, c in enumerate((rgb("#f8f1de"), rgb("#e56a58"), rgb("#fad676"))):
         im.rect(X + 30 + i * 6, Y + 21, 4, 1, c)
