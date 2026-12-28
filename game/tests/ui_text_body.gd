@@ -347,17 +347,17 @@ func look_map() -> void:
 		w.flags["searched_" + id] = true
 	open(w, "map")
 	var p: UiPage = hud.panel
-	for k: int in 8:
+	for k: int in 12:
 		var level := k % 4
 		p._near = false
-		p._east = k > 3
+		p._page = k / 4
 		p.turn(level)
 		p._refit()
 		for q: Dictionary in w.campus.data.places:
 			if p.find("place:" + String(q.id)).is_empty():
 				continue
 			p._near = false
-			p._east = k > 3
+			p._page = k / 4
 			p._refit()
 			p.focus("place:" + String(q.id))
 			p.moved()

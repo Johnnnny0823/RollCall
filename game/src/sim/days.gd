@@ -7,10 +7,12 @@ const DUSK := 1040.0         ## 17:20
 const DARK := 1080.0         ## 18:00
 const PACE := 1.15           ## minutes per second once the roll has been called
 const DOZE := 4.0            ## the afternoon is that much shorter for somebody on the bedroll
+const FAR_HOME := 920.0     ## 15:20, said to somebody in the new campus
+const FAR_RUN := 975.0      ## 16:15
 const LAST := 3              ## the morning on which the story takes stock
 ## Forgotten overnight, because every day asks for them again.
 const DAILY := ["rolled", "rolling", "roll_i", "roll_t", "roll_who", "ate", "breakfast_from", "plan", "horn_used", "horn", "horn_t", "meal_ready", "meal_done",
-	"cold_done", "cooking", "cook_t", "shared_meal", "wave_n", "wave_t", "rest_t", "quiet_t", "once_dusk", "once_storm", "once_rain_up", "once_base_first", "once_wave_soon",
+	"cold_done", "cooking", "cook_t", "shared_meal", "wave_n", "wave_t", "rest_t", "quiet_t", "once_dusk", "once_storm", "once_rain_up", "once_base_first", "once_wave_soon", "once_far_home", "once_far_run",
 	"read_cen", "read_you", "read_man", "scene_t", "way", "net_call", "net_call_t", "net_call_at"]
 
 
@@ -84,6 +86,11 @@ static func step(w: World) -> void:
 		var why := can_wait(w)
 		if why != "":
 			Story.stop_rest(w, why)
+	if w.clock < DARK and w.tick_n % 30 == 0 and East.here(w, w.player.pos) and not w.is_set("resting"):
+		if w.clock >= FAR_HOME and Story._once(w, "far_home"):          # two minutes on foot: at twenty past five it is too late to be told
+			w.say("player", "far_home")
+		elif w.clock >= FAR_RUN and Story._once(w, "far_run"):
+			w.say("player", "far_run")
 	if w.clock >= DUSK and Story._once(w, "dusk"):
 		if w.is_set("resting"):
 			Story.stop_rest(w, "dusk")
@@ -341,6 +348,8 @@ static func plans(w: World) -> Array:
 	if w.noted("pals_where") and out.size() < 7:
 		var both := Pals.at_home(w, "huang") and Pals.at_home(w, "qian")
 		out.append(["plan:pals", p.pals, p.pals_done if both else (p.pals_qian if Pals.at_home(w, "huang") else (p.pals_huang if Pals.at_home(w, "qian") else p.pals_note)), not both, "t301" if Pals.at_home(w, "huang") else "fitness"])
+	if w.day >= 2 and out.size() < 8:
+		out.append(Finds.line(w))
 	out.append(["plan:door", p.door, p.door_done if _boarded(w) else p.door_note, not _boarded(w), "base"])
 	if w.day >= LAST and not w.is_set("goal_done"):
 		out.append(["plan:end", p.end, p.end_note, true, "base"])
@@ -376,6 +385,10 @@ static func check(w: World) -> void:
 		return
 	if plan in w.mates and w.home(plan):
 		done(w, "find_" + plan)
+		return
+	if plan in Finds.LINES:
+		if Finds.finished(w, plan):
+			done(w, plan)
 		return
 	for row: Array in plans(w):
 		if row[0] == "plan:" + plan:

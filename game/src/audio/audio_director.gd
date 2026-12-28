@@ -24,7 +24,7 @@ const SILENT := {
 ## How far an ear follows a noise that hardly reaches the infected, tiles.
 const REACH := {"step": 6.5, "scratch": 6.5, "door": 7.0, "shove": 9.0, "growl": 13.0, "put": 4.0, "bump": 8.0, "crash": 24.0, "bang": 12.0, "fall": 10.0}
 const FLOOR := {"t": "tile", "k": "tile", "n": "tile", "p": "tile", "d": "tile", "y": "tile", "c": "conc", "b": "conc", "e": "conc", "s": "conc",
-	"r": "track", "g": "grass", "w": "wood",
+	"r": "track", "g": "grass", "w": "wood", "W": "wood", "z": "wade", "m": "grass", "Y": "grass",
 	"a": "conc", "i": "conc", "q": "wet", "h": "court", "j": "rubber", "o": "carpet", "l": "carpet", "u": "bathroom", "f": "vinyl"}
 const WORK := {"unlatch": "grab", "unlock": "unlock", "clinic_plug": "wires", "eat": "eat_hot", "cold": "eat_cold", "sleep": "blanket",
 	"breakfast": "eat_bread", "bandage": "bandage", "heal": "bandage", "supplies": "rummage", "board": "cloth", "bread": "cloth"}
@@ -333,6 +333,8 @@ static func _cell(p: Vector2) -> Vector2i:
 
 
 func _surface(w: World, g: String, at: Vector2) -> String:
+	if g == "z":
+		return "wade"
 	if w.rain > 0.24 and not w.campus.indoor(at) and g != "g":
 		return "wet"
 	return FLOOR.get(g, "conc")
@@ -355,7 +357,7 @@ func _heard(e: Dictionary, w: World) -> void:
 			return
 		"cart", "alarm", "spray":
 			return             # loops, see _rolling and AudioFair
-		"wail", "baby", "phone":
+		"wail", "baby", "phone", "toll", "beep", "queue":
 			return             # heard from its cue, at once: nobody waits for the wave of a scream
 	if src == "player":
 		return                 # played when it happened
@@ -423,7 +425,7 @@ func _blow(e: Dictionary, w: World, part: float, walls: float) -> void:
 		else:
 			voices.place("scratch", side, part, dull, 0.0, 0.86 if kind in ["metal", "shutter"] else 1.0)
 		return
-	var sound: String = {"metal": "bang_metal", "shutter": "bang_metal", "gate": "gate_bang", "table": "bang_table"}.get(kind, "bang_slide")
+	var sound: String = {"metal": "bang_metal", "shutter": "bang_metal", "gate": "gate_bang", "table": "bang_table", "curtain": "drape"}.get(kind, "bang_slide")
 	voices.place(sound, side, part, dull, 1.5 * (1.0 - q.get("hp", 1.0)))
 
 
@@ -433,6 +435,8 @@ func _swing(q: Dictionary, side: float, part: float, dull: int) -> void:
 	match q.get("kind", "slide"):
 		"metal", "gate":
 			voices.place("metal_open", side, part, dull, (-11.0 if quiet else 0.0) - (0.0 if opens else 7.0), 1.0 if opens else 0.9)
+		"curtain":
+			voices.place("drape", side, part, dull, -8.0 if quiet else 0.0)
 		"shutter":
 			voices.place("shutter", side, part, dull, -9.0 if quiet else 0.0, 1.0 if opens else 0.93)
 		_:
@@ -460,6 +464,23 @@ func _event(e: Dictionary, w: World) -> void:
 			if e.who == "player":
 				var soft: bool = e.get("sneak", false)
 				own(("soft_" if soft else "step_") + _surface(w, e.g, at), 2.5 if e.get("run", false) else 0.0)
+				if e.g == "Y":
+					own("corn", -6.0 if soft else 0.0)
+		# --- the new campus ---
+		"creak":
+			own("creak")
+		"roll_bell":
+			away(w, "roll_bell", at, 120.0, 0.0, 1.0, 0.30)
+		"cold_beep":
+			away(w, "cold_beep", at, 26.0)
+		"cold_door":
+			away(w, "cold_door", at, 24.0)
+		"queue_call":
+			away(w, "queue", at, 30.0)
+		"duck":
+			away(w, "duck", at, 22.0)
+		"splash":
+			away(w, "splash", at, 24.0)
 		"shove":
 			own("whoosh")
 		"shove_miss":
@@ -491,7 +512,7 @@ func _event(e: Dictionary, w: World) -> void:
 			var heavy: bool = e.get("kind", "") in ["bat", "spike"]
 			_later(maxf(0.0, land - 0.12), func() -> void: own("swing_heavy" if heavy else "swing"))
 		"swing_hit":
-			beside(w, CLUB.get(e.get("kind", ""), "club"), at, -6.0 if e.get("weak", false) else 0.0, 1.12 if e.get("kind", "") == "spear" else 1.0)
+			beside(w, CLUB.get(e.get("kind", ""), "club"), at, -6.0 if e.get("weak", false) else 0.0, 1.12 if e.get("kind", "") in ["spear", "pole"] else 1.0)
 		"sick_hit":
 			if e.get("left", 0.0) > 0.0:
 				_later(0.07, func() -> void: away(w, "stagger", at, 9.0, -2.0))
@@ -950,7 +971,7 @@ func _shut(e: Dictionary, w: World, at: Vector2) -> void:
 	match d._kind if d != null else "slide":
 		"metal", "gate":
 			away(w, "metal_shut", at, 6.0 if quiet else 16.0, -16.0 if quiet else 0.0)
-		"shutter":
+		"shutter", "curtain":
 			pass               # its own sound ends in the thump
 		_:
 			away(w, "shut_soft" if quiet else "shut", at, 6.0 if quiet else 11.0)

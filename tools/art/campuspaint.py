@@ -26,6 +26,7 @@ import fair_out  # noqa: E402  before anything that asks px.py where to write
 import campusdef as C  # noqa: E402
 import campusfloors as F  # noqa: E402
 import campuswalls as WL  # noqa: E402
+import eastpaint as EP  # noqa: E402
 import mappaint as MP  # noqa: E402
 from campusfloors import N1, N2, N3, PH, PW, Pad, noise  # noqa: E402
 from px import ART, DATA, INK, Img, lerp_c, ramp, rgb, rng, shade, text, text_width, write_json  # noqa: E402
@@ -37,6 +38,10 @@ except ImportError:
 
 if D:                                       # every room of the dormitory in its own colours
     WL.INSIDE.update(D.dormdress.walls(WL.style))
+    WL.INSIDE.update(D.eastdress.walls(WL.style))
+    WL.OUTSIDE.update(D.eastdress.fronts(WL.style))
+    WL.WINS.update({k: getattr(WL, v) for k, v in D.eastdress.WINDOW.items()})
+    WL.PLATE.update({k: v for k, v in D.eastdress.PLATE.items()})
 
 T, W, H, GROUND = C.T, C.W, C.H, C.GROUND
 OW, OH = C.M.W, C.M.H                       # the old quad, tiles
@@ -44,7 +49,7 @@ CODE, FLOOR, ROOF = WL.CODE, WL.FLOOR, WL.ROOF
 GAP = (18, 46, 6, 4)                        # the only tiles of the old block that may change: the south gate
 DARK = rgb("#15121c")
 OUT_EAST = ((50, 56), (122, 126))           # rows where a road runs on past the eastern edge
-EDGE = 325                                  # and the first column of what lies beyond
+EDGE = 509                                  # and the first column of what lies beyond
 
 
 def up(m: np.ndarray) -> np.ndarray:
@@ -59,7 +64,7 @@ MAT = {
     "c": lambda p: F.slabs(p, "#a39b95", "#bcb2a6", 24, 12),
     "square": lambda p: F.slabs(p, "#b5a791", "#cfc2a8", 32, 16, "#8c8072"),
     "forecourt": lambda p: F.bricks(p, ("#8c7f86", "#9a8d90", "#a89b9a", "#93868c"), "#6f6670"),
-    "infield": lambda p: F.lawn(p, 48, "x"), "green": lambda p: F.lawn(p, 24, "x"), "yard": lambda p: F.lawn(p, 40, "y"),
+    "infield": lambda p: F.lawn(p, 48, "x"), "meadow": lambda p: F.lawn(p, 0), "z": F.water, "w": F.planks, "m": F.earth, "Y": F.earth, "W": F.planks, "green": lambda p: F.lawn(p, 24, "x"), "yard": lambda p: F.lawn(p, 40, "y"),
     "trees": F.trees, "d": lambda p: F.terrazzo(p, "#8f8478", "#9d9183"),
     # 教學大樓: warm terrazzo, honey tiles in the classrooms
     "teach.t": lambda p: F.terrazzo(p, "#b3a28a", "#c4b397"), "teach.k": lambda p: F.tiles(p, "#c6b28e", "#b9a482"),
@@ -94,6 +99,7 @@ MAT = {
 
 if D:
     MAT.update(D.dormdress.floors(F))
+    MAT.update(D.eastdress.floors(F))
 
 
 def material(x: int, y: int) -> str:
@@ -101,7 +107,7 @@ def material(x: int, y: int) -> str:
     if x < OW and y < OH and not (GAP[0] <= x < GAP[0] + GAP[2] and GAP[1] <= y):
         return ""
     if f == "x":
-        return "trees" if CODE[y, x] in (C.VOID, C.TALL, C.LOW) and y < GROUND + 4 else ""
+        return "trees" if CODE[y, x] in (C.VOID, C.TALL, C.LOW) and (y < GROUND + 4 or 390 <= x < 406 and y < 141) else ""     # and behind the bridge
     if f == "d":
         return "d"
     b, storey = WL.home_of(x, y)
@@ -113,7 +119,7 @@ def material(x: int, y: int) -> str:
     if f == "i":
         return "forecourt" if y < 50 else ("square" if 139 <= x and 58 <= y < 122 else "i")
     if f == "g":
-        return "infield" if y < 44 and x > 146 else ("green" if 89 <= y <= 90 else "yard")
+        return "meadow" if y < 50 and x > 324 else "infield" if y < 44 and x > 146 else ("green" if 89 <= y <= 90 else "yard")
     return f
 
 
@@ -203,6 +209,8 @@ def edges(im: Img) -> None:
                 continue
             f = FLOOR[y, x]
             X, Y = x * T, y * T
+            if f == "a" and x > 404 and 85 < y < 123:
+                continue                                   # the slanting road has straight rims of its own (eastpaint.py)
             if f == "a":
                 for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
                     xx, yy = x + dx, y + dy
@@ -1004,6 +1012,8 @@ def sprite_size(n: str, v=None):
 
 CROWN = {"royal_palm": (27, 9, 104, 140), "camphor": (40, 26, 34, 74), "pine": (17, 12, 24, 68), "palm": (24, 10, 74, 92)}
 TALLS = {"dorm": 62, "teach": 62, "union": 48, "biz": 54, "ee": 54, "lib": 58, "sport": 48}
+if D:
+    TALLS.update(D.eastdress.TALLS)
 
 
 def sun_mask(dx: float, dy: float, day: bool) -> np.ndarray:
@@ -1014,7 +1024,8 @@ def sun_mask(dx: float, dy: float, day: bool) -> np.ndarray:
     for b in C.BUILDINGS:
         q = (slice(b["y"], b["y"] + b["h"]), slice(b["x"], b["x"] + b["w"]))
         b_h[q] = TALLS[b["style"]]                         # the storeys above are there, even if we look into the ground floor
-    b_h[:50, 205:] = np.maximum(b_h[:50, 205:], 30)
+    b_h[:50, 205:325] = np.maximum(b_h[:50, 205:325], 30)
+    b_h[:2, 325:] = np.maximum(b_h[:2, 325:], 30)
     b_h[:, EDGE:] = np.maximum(b_h[:, EDGE:], 30)
     for y0, y1 in OUT_EAST:
         b_h[y0:y1, EDGE:] = 0
@@ -1136,6 +1147,7 @@ def paint() -> Img:
     streets(im)
     forecourt(im)
     library_square(im)
+    EP.ground(im)
     if D:
         for pts, r in D.TRODDEN:
             trodden(im, pts, r)
@@ -1445,6 +1457,9 @@ def mock(out: str, x: float, y: float, w: float, h: float, scale: int = 1, light
     for d in C.DOORS:
         r = d["rect"]
         n = f"door_{d['kind']}_{d['axis']}" + ("2" if d["axis"] == "h" and d["size"] == 2 else "")
+        if d["kind"] == "curtain":
+            things.append((r[1] + r[3], "bay_drape_open" if d["open"] else "bay_drape", r[0] + r[2] // 2, r[1] + r[3], None))
+            continue
         if not d["open"] and n in sheets:
             things.append((r[1] + r[3], n, r[0] + r[2] // 2, r[1] + r[3], None))
         if d["axis"] == "h" and f"lintel_h{d['size']}" in sheets:

@@ -63,7 +63,7 @@ func _run() -> void:
 	_t0 = Time.get_ticks_msec()
 	var case := false
 	var from: GDScript = load("res://tests/sim_plans.gd")
-	for path: String in ["res://tests/play_cases.gd", "res://tests/play_days.gd"]:
+	for path: String in ["res://tests/play_cases.gd", "res://tests/play_days.gd", "res://tests/play_east.gd"]:
 		var cases: GDScript = load(path)
 		if cases != null and cases.can_instantiate() and cases.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == a[0]):
 			from = cases

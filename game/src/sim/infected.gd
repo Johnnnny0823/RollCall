@@ -354,7 +354,10 @@ static func _act(w: World, s: Sick, dt: float) -> void:
 		"gather":
 			Walk.brake(s)
 			s.turn_to(s.goal - s.pos, 0.1)
-			if s.mem <= Tune.MEMORY - 2.4:
+			if s.ear == "roll":        # the bell keeps them for as long as it still hums
+				if s.mem <= 0.0:
+					_calm(w, s)
+			elif s.mem <= Tune.MEMORY - 2.4:
 				_search(w, s)
 		"search":
 			s.wait -= dt
@@ -400,6 +403,8 @@ static func _act(w: World, s: Sick, dt: float) -> void:
 
 static func _calm(w: World, s: Sick) -> void:
 	s.home = s.pos
+	if East.go_back(w, s):
+		return
 	s.tgt = ""
 	s.door = ""
 	s.notice = 0.0
@@ -411,7 +416,7 @@ static func _calm(w: World, s: Sick) -> void:
 static func _wants_roof(w: World, s: Sick) -> bool:
 	## Heavy rain sends them under cover. Nothing is spawned: the corridor fills up again
 	## with the same ones the song pulled out of it.
-	if w.phase != "night" or s.group in ["far", "wave"] or w.rain < Tune.SHELTER_RAIN + 0.045 * (s.n % 9) or s.group == "street" or w.campus.indoor(s.pos):
+	if w.phase != "night" or s.group in ["far", "wave", "east"] or w.rain < Tune.SHELTER_RAIN + 0.045 * (s.n % 9) or s.group == "street" or w.campus.indoor(s.pos):
 		return false
 	for q: Array in SHELTERS:
 		if s.pos.distance_squared_to(Vector2(q[0], q[1]) * 16.0) < 900.0:
@@ -486,7 +491,7 @@ static func _go_scratch(w: World, s: Sick) -> bool:
 
 
 static func _seek(w: World, s: Sick) -> void:
-	var speed := Tune.SICK_SEEK * (1.18 if s.heat > 18.0 else 1.0)
+	var speed := Tune.SICK_SEEK * (1.4 if s.ear == "roll" else (1.18 if s.heat > 18.0 else 1.0))
 	var goal := s.goal + s._jit
 	if not w.fits(goal, 5.0):
 		goal = s.goal
@@ -494,7 +499,7 @@ static func _seek(w: World, s: Sick) -> void:
 	if _blocked(w, s):
 		return
 	if there or s.pos.distance_to(s.goal) < 13.0:
-		if s.ear == "song" and s.mem > Tune.MEMORY - 2.0:
+		if s.ear == "roll" or (s.ear == "song" and s.mem > Tune.MEMORY - 2.0):
 			s.enter("gather")
 		else:
 			_search(w, s)
@@ -531,7 +536,7 @@ static func _chase(w: World, s: Sick) -> void:
 		if there and s.unseen > 0.4:
 			_search(w, s)
 			return
-	if s.unseen > (Tune.DAY_MEMORY if w.phase == "dawn" else Tune.MEMORY):
+	if s.unseen > (Tune.DAY_MEMORY if w.phase == "dawn" else Tune.MEMORY) * (0.5 if w.campus.shallow[w.campus.cell_index(s.seen)] else 1.0):      # water keeps no tracks
 		_search(w, s)
 
 

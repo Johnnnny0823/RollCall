@@ -16,8 +16,8 @@ const BRACING := "頂住門了，放開 {use} 離開"
 const BUSY := {
 	"unlatch": "拉開門閂", "pry": "拆木板", "unlock": "開鎖", "board": "扶大西瓜上車", "bandage": "包紮", "clinic_plug": "接上電池",
 	"eat": "吃熱食", "cold": "吃冷罐頭", "sleep": "按住 {use} 躺下來", "breakfast": "吃早餐", "supplies": "把箱子搬出來",
-	"heal": "包紮", "search": "翻找", "revive": "扶人起來", "make": "動手做", "bread": "吃麵包", "lock": "撬鎖", "force": "把鎖扳開", "stash": "收進箱子",
-	"baby_take": "把他抱起來", "baby_soothe": "輕輕拍他",
+	"heal": "包紮", "search": "翻找", "revive": "扶人起來", "make": "動手做", "bread": "吃麵包", "yam_eat": "啃番薯", "lock": "撬鎖", "force": "把鎖扳開", "stash": "收進箱子",
+	"baby_take": "把他抱起來", "baby_soothe": "輕輕拍他", "bell": "拉繩子", "yam": "挖土", "card": "接上電池",
 }
 const BUSY_ANY := "先等一下"
 
@@ -73,7 +73,7 @@ const HEARD := {
 	"bang": "撞門聲", "scratch": "抓門聲", "crash": "門破了", "door": "開關門", "knock": "敲門聲", "can": "罐子落地",
 	"growl": "低吼聲", "cook": "鍋子滾了", "step": "腳步聲", "run": "奔跑聲", "voice": "說話聲", "cart": "推車聲", "roll": "輪子聲", "table": "拖桌聲",
 	"bump": "碰撞聲", "shove": "推撞聲", "hit": "打鬥聲", "fall": "有東西倒下", "ring": "鬧鐘響了", "drum": "舞台後面的鍋子在響", "boom": "音響在放歌", "mega": "擴音筒的回音", "fan": "機器的風扇聲", "put": "放東西", "horn": "分區廣播", "song": "音樂", "siren": "警報聲", "phone": "手機震動",
-	"scream": "尖叫聲", "slap": "有人拍窗戶", "bell": "火警鈴", "drip": "滴水聲", "odd": "奇怪的聲音",
+	"scream": "尖叫聲", "slap": "有人拍窗戶", "bell": "火警鈴", "toll": "點名鐘", "beep": "冷藏室在叫", "drip": "滴水聲", "odd": "奇怪的聲音",
 	"alarm": "車子警報", "spray": "噴滅火器", "wail": "嚎叫聲", "lock": "撬鎖聲", "baby": "嬰兒哭聲",
 }
 const SECTION := ["前奏", "安靜段", "副歌", "尾奏"]
@@ -81,7 +81,7 @@ const SECTION := ["前奏", "安靜段", "副歌", "尾奏"]
 # --- short notices ------------------------------------------------------------------
 const NOTICE := {
 	"save_wait": "等這一段演完再存檔",
-	"door_blocked": "門口有東西，關不起來", "stash_no": "身上沒有要收進箱子的材料", "bell": "火警鈴響了", "no_mates": "附近沒有人聽見", "table_moved": "擋門的桌子被推開了",
+	"door_blocked": "門口有東西，關不起來", "stash_no": "身上沒有要收進箱子的材料", "bell": "火警鈴響了", "toll": "新校區的人都往鐘走過來了", "no_mates": "附近沒有人聽見", "table_moved": "擋門的桌子被推開了",
 	"meal_ready": "熱食煮好了", "ate_hot": "體力上限恢復了", "ate_cold": "體力上限恢復一點", "lamp_out": "電池用完，燈滅了",
 	"bandaged": "包紮好了", "wedge": "桌子擋住門了", "rain_up": "雨變大了，聲音傳不遠", "storm": "風雨蓋過了大部分聲音",
 	"supplies": "補給箱要用兩隻手搬", "unlatch": "門閂拉開了", "unlock": "門鎖開了", "battery_in": "音箱有電了，{0} 秒",
@@ -148,6 +148,7 @@ const GOT := "找到{0}"
 const MADE := "做好了：{0}"
 const BROKE := "{0}壞了"
 const PUT_ON := "裝備了{0}"
+const STOWED := "{0}收進背包了"
 const LEVEL_UP := "升到 {0} 級，打開背包學一樣本事"
 const LEARNED := "{0}進步了"
 
@@ -313,7 +314,10 @@ const LOG := {
 	"net_aside": "棕熊說，資訊社攤位的抽屜有機房鑰匙，學校停電那條線也會通。", "club_cheer": "啦啦隊借了一支很大聲的擴音筒。",
 	"chess_peace": "圍棋社和象棋社和好了，決定下五子棋。", "go_came": "圍棋社社長一早來敲門。他在圖書館躲了一晚。", "chess_came": "圍棋社和象棋社兩個社長一早來敲門。他們在圖書館躲了一晚，要一起留下來。",
 	"net_eve": "資訊社的棕熊說，學校的網路整晚有人一直連進來，像在找誰。", "net_radio": "無線電裡的人叫棕熊，被鎖在電學大樓二樓的機房。", "net_met": "隔著門跟棕熊說到話。鑰匙在資訊社攤位的抽屜。",
-	"net_key": "在資訊社攤位的抽屜找到機房鑰匙。", "net_open": "打開機房的門。", "net_done": "專線接通了，別的學校也有人活著。救援隊第四天天一亮到正門，兩台車。", "net_call": "請棕熊讓{0}的廣播響起來。",
+	"net_key": "在資訊社攤位的抽屜找到機房鑰匙。", "net_open": "打開機房的門。", "rang_bell": "敲了點名鐘。整個新校區都聽得到。",
+	"pharm_key": "在健康中心的診間找到藥房鑰匙。", "pharm_open": "打開健康中心的藥房。", "office_open": "用冷藏室門邊的鑰匙打開生科系辦公室。", "dug_yams": "在實驗田挖到番薯。", "cold_open": "用電池打開生命科學館的冷藏室。",
+	"clue_cold": "冷藏室的紀錄：校慶前兩天晚上，有人從分機 61 借走六個冷藏盒。", "clue_duty": "生科系的值班表撕掉了一格，下面印著「代班，分機 61」。",
+	"sci_truth": "分機 61 是老師的研究室。有一位老師，早兩天就知道了。", "prof_room": "分機 6108 在文學院的教授研究室。桌曆上寫著「先不要跟學生說」。名牌被拆掉了。", "sci_bear": "棕熊看到那份文件，跟冷藏盒被借走，是同一個晚上。", "net_done": "專線接通了，別的學校也有人活著。救援隊第四天天一亮到正門，兩台車。", "net_call": "請棕熊讓{0}的廣播響起來。",
 	"go_way": "圍棋社社長在地圖上畫了一條人最少的路。", "used_mega": "用擴音筒把他們喊到別的地方去。", "used_boom": "把熱舞社的音響丟出去放。", "used_flash": "用閃光紙閃了他們一下。",
 	"ran_won": "替黃隊跑了第三棒，跑第一。", "ran_lost": "替黃隊跑了第三棒，第 {0} 名。", "met_seven": "跑很快的那個穿著七號的號碼布。校慶那天他跑第一。", "met_seven_ran": "跑很快的那個是七號。校慶那天，我把接力棒交給他。",
 	"met_runner": "有一種跑很快，幾秒後就要喘。", "met_wailer": "有一種先大叫，把附近的都叫來。", "met_breaker": "吉祥物裝的打不太動，很會撞門。",
@@ -400,16 +404,25 @@ const LOCK := {"left": "剩 {0} 支", "set": "開了一道", "miss": "沒對準"
 
 # --- the campus map -------------------------------------------------------------------------------------------------
 const MAP := {
-	"east": "宿舍區 →", "west": "← 校園", "cellar": "地下", "no_cellar": "這裡沒有地下室", "down": "在地下室",
-	"title": "校園地圖", "floor": "{0} 樓", "you": "你在{0}", "goal": "現在：", "home": "基地",
+	"east": ["", "宿舍區 →", "新校區 →"], "west": ["← 校園", "← 宿舍區", ""], "cellar": "地下", "no_cellar": "這裡沒有地下室", "down": "在地下室",
+	"title": "校園地圖", "floor": "{0} 樓", "you": "你在{0}", "beside": "{0}附近", "goal": "現在：", "home": "基地",
 	"people": "同伴最後的消息", "with": "在你旁邊", "legend": "記號", "ring": "現在的目標", "tick": "翻過了", "lock": "試過，鎖著", "stairs": "樓梯", "door": "門",
 	"searched": "翻過 {0}／{1} 處", "rooms": "這層有", "shut": "鎖著：{0}", "here": "{0}最後在這裡", "single": "這裡沒有 {0} 樓", "near": "看近一點", "far": "看全部",
 	"move": "移動", "pick": "選地方", "level": "樓層", "close": "收起來", "up": "在 {0} 樓", "bed": "把嬰兒放這裡",
 }
 ## Shorter names for a small sketch.
+const MAP_TINY := {"health": "健康"}          ## on the small sketch, when the house next door has a name as well
 const MAP_SHORT := {
 	"teach": "教學大樓", "union": "活動中心", "biz": "商學院", "ee": "電學大樓", "lib": "圖書館", "sport": "體育中心", "old": "舊校區", "stadium": "大操場",
-	"avenue": "向陽大道", "pond": "鴨母池", "main_gate": "正門", "dorm": "洛克齋",
+	"avenue": "向陽大道", "pond": "荷花池", "main_gate": "正門", "dorm": "洛克齋",
+	"ducks": "鴨寮", "pool": "游泳館", "nteach": "新教學樓", "sci": "生科館", "health": "健康中心", "common": "共同大樓", "snack": "小吃部", "lit": "文學院",
+	"glass1": "溫室 1", "glass2": "溫室 2", "lake": "鴨母池", "bell_way": "鐘大道", "farm": "實驗田",
+}
+## What there is to say about a place that has no rooms.
+const MAP_WHAT := {
+	"lake": "池邊水淺，走得過去，但是走不快。兩座橋通到湖心亭。", "bell_way": "點名鐘在路中間。", "farm": "玉米田裡蹲下，外面看不到人。",
+	"glass1": "一間大溫室，兩排苗床。", "glass2": "一間大溫室，兩排苗床。", "ducks": "養鴨的小屋。",
+	"stadium": "", "pond": "", "avenue": "", "main_gate": "",
 }
 
 ## Things and recipes that Lines may not describe yet.

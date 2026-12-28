@@ -73,7 +73,7 @@ func _read(w: World) -> void:
 		id = "busy"
 		_aim(p.pos, "mate")
 		bar = clampf(p.busy_t / maxf(0.01, p.busy_need), 0.0, 1.0)
-		key = "busy|" + p.busy
+		key = "busy|" + ("yam_eat" if p.busy == "bread" and w.things.has(p.busy_on) and (w.things[p.busy_on] as Thing).kind == "yam" else p.busy)
 	else:
 		var f := Act.focus_info(w)
 		if not f.is_empty():
@@ -112,7 +112,7 @@ func _read(w: World) -> void:
 			"brace":
 				rows.append(_strip(Words.BRACING))
 			"busy":
-				rows.append(_strip(Words.BUSY.get(p.busy, Words.BUSY_ANY)))
+				rows.append(_strip(Words.BUSY.get(key.get_slice("|", 1), Words.BUSY_ANY)))
 		_rows = rows
 		_resize()
 	if id != _id:

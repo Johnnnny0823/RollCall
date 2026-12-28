@@ -14,7 +14,7 @@ const ALARM := Color(1.0, 0.42, 0.26)
 const PADDING := Color(0.50, 0.64, 0.92)      ## what flies off a vest or a sleeve
 const IRON := Color(0.72, 0.76, 0.84)
 const DUST := {"t": Color(0.90, 0.84, 0.74), "y": Color(0.92, 0.86, 0.72), "c": Color(0.78, 0.74, 0.76), "b": Color(0.80, 0.77, 0.80), "r": Color(0.90, 0.56, 0.46),
-	"g": Color(0.66, 0.70, 0.46), "w": Color(0.80, 0.66, 0.50), "k": Color(0.92, 0.84, 0.66), "n": Color(0.86, 0.94, 0.90), "p": Color(0.86, 0.90, 0.92), "e": Color(0.80, 0.76, 0.72), "d": Color(0.86, 0.80, 0.74)}
+	"g": Color(0.66, 0.70, 0.46), "w": Color(0.80, 0.66, 0.50), "k": Color(0.92, 0.84, 0.66), "W": Color(0.80, 0.66, 0.50), "m": Color(0.66, 0.50, 0.38), "Y": Color(0.66, 0.50, 0.38), "z": Color(0.80, 0.90, 0.92), "n": Color(0.86, 0.94, 0.90), "p": Color(0.86, 0.90, 0.92), "e": Color(0.80, 0.76, 0.72), "d": Color(0.86, 0.80, 0.74)}
 
 
 class Bit:
@@ -533,7 +533,9 @@ func event(e: Dictionary, w: World) -> void:
 			if not near:
 				return
 			var foot := at + Vector2(_rng.randf_range(-3, 3), 1)
-			if wet and _campus.ground(at) != "g":
+			if _campus.ground(at) == "z":
+				splash(foot, e.run or not e.sneak)
+			elif wet and _campus.ground(at) != "g":
 				splash(foot, e.run)
 			elif e.run:
 				dust(foot, 1, 0.8)
@@ -544,10 +546,18 @@ func event(e: Dictionary, w: World) -> void:
 		"wheel":
 			if near:
 				for x: float in [-9.0, 9.0]:
-					if wet:
+					if wet or _campus.ground(at) == "z":
 						splash(at + Vector2(x, 2))
 					else:
 						dust(at + Vector2(x, 2), 1, 0.7, 8.0)
+		"splash":
+			for i in 4:
+				splash(at + Vector2(_rng.randf_range(-7, 7), _rng.randf_range(-3, 4)), true)
+		"creak":
+			dust(at, 2, 0.6, 7.0)
+		"roll_bell":
+			dust(at + Vector2(0, -6), 3, 0.5, 9.0)
+			shake(0.12, at)
 		"scrape":
 			if near:
 				dust(at + Vector2(-13, 7), 1, 0.9, 8.0)
@@ -780,7 +790,7 @@ func _sweep(at: Vector2, dir: Vector2, size: float) -> void:
 
 func _cut(at: Vector2, dir: Vector2, kind: String, size: float) -> void:
 	## What the eye keeps of a blow that has just gone through.
-	var thrust := kind == "spear"
+	var thrust := kind in ["spear", "pole"]
 	for i in 2 if thrust else 3:
 		var b := _take(true, "spark3", at + (dir * (22.0 + i * 8.0) if thrust else Vector2.ZERO))
 		var s := b.node

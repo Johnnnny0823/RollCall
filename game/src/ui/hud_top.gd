@@ -12,6 +12,7 @@ var _queue: Array = []
 var _last_goal := ""
 const LASTING := ["hold", "hold_missing", "hold_done", "go_base", "go_sleep",       ## nothing else says how the night ends
 	"eve_book", "eve_bed", "eve_out", "place", "test"]                              ## the first things one is ever asked to do: a friend walked a whole round before they saw that there was a task
+var _was_in := false
 var _goal_t := 99.0
 var _news_t := 99.0
 var _card_t := 99.0
@@ -232,6 +233,11 @@ func frame(w: World, view: Node, dt: float) -> void:
 		_last_goal = tag
 		if g != "" and g != "closing":
 			_goal_t = 0.0
+	if _goal_t > 55.0 and w.phase == "dawn" and not room:
+		_goal_t = 0.0                    # the way to another part of the campus is long
+	if _was_in and not room and w.phase == "dawn":
+		_goal_t = 0.0                    # and out of the door is where one asks oneself where to
+	_was_in = room
 	if covered:
 		_goal_t = 0.0
 	_goal.want = 1.0 if g != "" and not quiet and not shy and not covered and (_goal_t < 6.0 or goal_hold or g in LASTING) and _card_t > 2.6 else 0.0

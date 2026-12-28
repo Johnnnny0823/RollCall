@@ -11,7 +11,7 @@ uniform float sun_flat = 0.8;
 uniform float eyes = 0.0;               // how much pale eye pixels ignore the dark
 uniform float rim = 0.0;
 instance uniform vec4 fx = vec4(0.0);   // flash, flat silhouette, red tell, extra light
-instance uniform vec4 lamp_way = vec4(0.0, -1.0, 0.0, 0.0);   // one texel toward the strongest lamp, in sheet space
+instance uniform vec4 lamp_way = vec4(0.0, -1.0, 0.0, 0.0);   // one texel toward the strongest lamp, in sheet space; z: how deep in water
 
 #ifdef MOVER
 uniform float mark = 0.5;
@@ -53,14 +53,20 @@ void fragment() {
 	if (distance(t.rgb, vec3(0.918, 0.965, 0.847)) < 0.03) {      // the eyes of the infected keep a little light, behind glass too
 		c = max(c, vec3(0.50, 0.58, 0.40) * mix(0.75, 1.15, fx.y));
 	}
+	if (lamp_way.z > 0.0 && wp.y > foot.y - 1.0) {               // where the water meets them
+		c = mix(c, vec3(0.62, 0.80, 0.86) * clamp(lit + 0.15, 0.0, 1.0), 0.75);
+	}
 	c = mix(c, vec3(0.86, 0.2, 0.18), fx.z);
 	c = mix(c, vec3(1.0, 0.97, 0.88), fx.x);
 #ifdef MOVER
 	if (t.a < 0.5) {
 		discard;
 	}
+	if (lamp_way.z > 0.0 && wp.y > foot.y) {
+		discard;
+	}
 	COLOR = vec4(c, mark);
 #else
-	COLOR = vec4(c, t.a);
+	COLOR = vec4(c, lamp_way.z > 0.0 && wp.y > foot.y ? 0.0 : t.a);
 #endif
 }

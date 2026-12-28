@@ -20,7 +20,7 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 			w.noise(p.pos, 3.0, "put", "player")
 			Act.start_work(w, "search", 1.5 - 0.25 * int(p.skill.hand), id.trim_prefix("s_"))
 		"pick_lock":
-			if id.begins_with("s_"):
+			if id.begins_with("s_") and not w.doors.has(id):         # a cupboard; doors of the science hall begin like that too
 				Locks.begin(w, id.trim_prefix("s_"), Items.spot_at(id.trim_prefix("s_")))
 			else:
 				Locks.begin(w, "door:" + id, (w.doors[id] as Door)._mid)
@@ -117,6 +117,10 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 			Pals.meet(w, f.arg)
 		"notes":
 			Pals.book(w, id)
+		"bell":
+			East.pull(w)
+		"yam", "pharm_key", "card", "clue_east":
+			Finds.use(w, verb, f.arg)
 		"net":
 			InfoClub.meet(w)
 		"net_key":
@@ -225,6 +229,10 @@ static func finish(w: World, kind: String, on: String) -> void:
 			Baby.take(w)
 		"baby_soothe":
 			Baby.soothe(w)
+		"bell":
+			East.ring(w)
+		"yam", "card":
+			Finds.finish(w, kind, on)
 		"unlatch":
 			var d: Door = w.doors[on]
 			d.latched = false
@@ -244,7 +252,7 @@ static func finish(w: World, kind: String, on: String) -> void:
 			d.latched = false
 			w._dirty = true
 			w.cue("unlock", d._mid, {"id": on})
-			w.note("net_open" if on == InfoClub.ROOM else "used_key")
+			w.note({InfoClub.ROOM: "net_open", "h_pharm": "pharm_open", "s_office": "office_open"}.get(on, "used_key"))
 			Gear.swing(w, d, true, p.sneak, "player")
 		"board":
 			var m: Mate = w.mates[on]
@@ -303,9 +311,9 @@ static func finish(w: World, kind: String, on: String) -> void:
 			Items.spend(w, th.kind, 1)
 		"bread":
 			if on in p.bag:
+				Items.feed(w, float(Items.FOOD.get((w.things[on] as Thing).kind, Tune.BREAD)))
 				w.things.erase(on)
 				p.bag.erase(on)
-				Items.feed(w, Tune.BREAD)
 				w.cue("munch", p.pos)
 		"make":
 			Items.made(w, on)

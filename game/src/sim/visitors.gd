@@ -5,7 +5,8 @@ extends RefCounted
 ## others see somebody run and wonder, until they see why. Nobody is ever taken off the campus:
 ## each of them reaches a way out, hides, or lies where they fell until they get up again.
 
-const OUT := [[2.4, 89.5], [322.0, 53.0], [322.0, 124.0]]     ## where the roads leave the campus, in tiles
+const OUT := [[508.6, 53.0], [508.6, 123.0], [2.4, 89.5]]     ## where the roads leave the campus, in tiles
+const HEAD := [0, 0, 186]    ## and that many steps later: from the old campus the ways to the east look as long as they were
 const FAR := 620.0           ## people this far from the picture are only moved now and then
 const CELL := 128.0          ## fear spreads through a grid this coarse
 const QUAD_LIE := 6
@@ -201,7 +202,7 @@ static func _startle(w: World, q: Passer) -> void:
 			if there != null and (there as Vector2).distance_squared_to(q.pos) < 150.0 * 150.0 and w.sees(q.pos, there, false):
 				from = there
 				break
-	if from.is_finite() or (w.is_set("bell") and w.rng.randf() < 0.07):
+	if from.is_finite() or (w.is_set("bell") and not EastLife.deaf(w, q) and w.rng.randf() < 0.07):
 		q.enter("gape")
 		q.heed = w.rng.randf_range(1.8, 5.0) if from.is_finite() else w.rng.randf_range(2.5, 9.0)
 		if from.is_finite():
@@ -258,7 +259,8 @@ static func _flee(w: World, q: Passer, many: float) -> void:
 	var f := w.way_out(q.fate == "east" and w.phase == "siren")
 	if q._aim == Vector2.ZERO or q.pos.distance_squared_to(q._aim) < 120.0 or (w.tick_n + q._n) % 20 == 0 or many > 1.0:
 		q._aim = f.ahead(q.pos, 1 if q._held > 0 else (3 if many == 1.0 else 2))
-	if f.left(q.pos) <= 2 or q.t > 90.0:
+	# whoever ran past the dormitories is on the road out; where nobody looks that is far enough
+	if f.there(q.pos) or q.t > 90.0 or (many > 1.0 and q.pos.x > East.EDGE and not q.id.begins_with("east_") and not _watched(w, q.pos)):
 		if q.fate == "east":
 			q.fate = ""        # nobody gets out there
 			q._aim = Vector2.ZERO

@@ -36,7 +36,7 @@ static func fill(w: World) -> void:
 			continue
 		_hold(q, best)
 	var lanes: Array = data.get("fair_paths", [])
-	var first: int = w.campus.lanes.size() - lanes.size()
+	var first: int = w.campus.lanes.size() - lanes.size() - (data.get("east_paths", []) as Array).size()
 	for i in lanes.size():
 		for k in 4:
 			var q := person(w, "g%d_%d" % [i, k], WALKERS[(i * 4 + k + w.seed_value) % WALKERS.size()])
@@ -56,6 +56,7 @@ static func fill(w: World) -> void:
 				child.mode = "stand"
 				_hold(child, q)
 				w.crowd.append(child)
+	EastLife.fill(w)
 	number(w)
 
 

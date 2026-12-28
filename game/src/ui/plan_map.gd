@@ -50,17 +50,29 @@ static func draw(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, 
 
 
 static func _all(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, ring: Dictionary) -> void:
-	var tiles := Vector2(UiMapArt.size(w.campus))
-	var left := tiles.x - 212.0 if (ring.r as Rect2).get_center().x > 204.0 else 0.0       # one page of the plan, as in the big one
-	tiles.x = 212.0
+	var left := float(UiMapArt.page_from(w.campus, UiMapArt.page_of((ring.r as Rect2).get_center().x)))       # one page of the plan, as in the big one
+	var tiles := Vector2(UiMapArt.PAGE, UiMapArt.size(w.campus).y)
 	var k := minf(SIZE.x / tiles.x, SIZE.y / tiles.y)
 	var o := Vector2(x - left * k, y) + ((Vector2(SIZE) - tiles * k) * 0.5).floor()
 	var home := Rect2i()          # the box the ringed place is in
 	var names: Array[Rect2] = []
-	for q: Dictionary in w.campus.data.places:
+	var list: Array = (w.campus.data.places as Array).duplicate()       # the ringed one is named first, then the large ones
+	var mid := (ring.r as Rect2).get_center()
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ina := Rect2(a.x, a.y, a.w, a.h).has_point(mid)
+		return ina if ina != Rect2(b.x, b.y, b.w, b.h).has_point(mid) else a.w * a.h > b.w * b.h)
+	var boxes: Array[Rect2i] = []
+	for q: Dictionary in list:
 		var r := Rect2i(Rect2(o + Vector2(q.x, q.y) * k, Vector2(q.w, q.h) * k))
-		var name: String = Words.MAP_SHORT.get(q.id, q.name)
+		var name: String = Words.MAP_SHORT.get(q.id, q.name) if q.id != "glass1" else "溫室"
 		if q.id in ["pond", "main_gate"] or q.x < left or q.x + q.w > left + tiles.x:
+			continue
+		if q.id == "bell_way":
+			_dashed(pen, r, soft)
+			var at := o + Vector2(q.x + q.w + 22.0, 112.0) * k          # beside its lower end, where nothing else is
+			pen.hand_middle(name, at.x, at.y - 5, ink, 9)
+			var half := UiLook.hand_width(name, 9) / 2.0
+			names.append(Rect2(at.x - half - 1, at.y - 6, half * 2.0 + 2, 12))
 			continue
 		if q.id in ["avenue", "stadium"]:
 			if q.id == "avenue":                 # too narrow at this size to carry its name
@@ -71,14 +83,25 @@ static func _all(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, 
 			continue
 		var short := UiLook.hand_width(name, 9) + 5 - r.size.x
 		if short > 0:
-			r = r.grow_individual(short / 2, 0, (short + 1) / 2, 0)
+			var wider := r.grow_individual(short / 2, 0, (short + 1) / 2, 0)
+			if boxes.any(func(b: Rect2i) -> bool: return b.intersects(wider)):
+				name = Words.MAP_TINY.get(q.id, "")
+				if name == "" and not r.has_point(Vector2i(o + mid * k)):          # no room for its name: a sketch leaves such a house out
+					continue
+			else:
+				r = wider
+		boxes.append(r)
 		pen.edge(r.position.x, r.position.y, r.size.x, r.size.y, ink)
 		pen.box(r.position.x + 1, r.end.y, r.size.x, 1, Color(ink, 0.4))
-		pen.hand_middle(name, r.get_center().x, r.get_center().y - 5, ink, 9)
-		var long := UiLook.hand_width(name, 9)
-		names.append(Rect2(r.get_center().x - long / 2.0 - 1, r.get_center().y - 6, long + 2, 12))
-		if r.has_point(Vector2i(o + (ring.r as Rect2).get_center() * k)):
+		if r.has_point(Vector2i(o + mid * k)):
 			home = r
+		if name == "":
+			continue
+		var long := UiLook.hand_width(name, 9)
+		if r.size.y < 12:                    # too low for its name: no line of the box runs through it
+			pen.box(r.get_center().x - long / 2 - 1, r.position.y, long + 2, r.size.y + 1, UiLook.PAPER if ink != UiLook.CHALK else Color("29574e"))
+		pen.hand_middle(name, r.get_center().x, r.get_center().y - 5, ink, 9)
+		names.append(Rect2(r.get_center().x - long / 2.0 - 1, r.get_center().y - 6, long + 2, 12))
 	var c := o + (ring.r as Rect2).get_center() * k
 	var half := Vector2(UiLook.icon_size("ui_circle")) / 2.0
 	c = c.clamp(Vector2(x, y) + half - Vector2(5, 5), Vector2(x, y) + Vector2(SIZE) - half + Vector2(5, 5)).round()

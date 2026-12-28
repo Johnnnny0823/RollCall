@@ -6,6 +6,7 @@ extends RefCounted
 const NAMES := {"cen": "李晨恩", "you": "李幹機", "man": "大西瓜", "player": "雪諾", "yang": "揚塵家", "huang": "黃羌登", "qian": "千咚咚", "wei": "阿偉", "su": "蘇同學", "zhan": "老詹", "liao": "料子嫌", "ke": "科承佑", "niao": "尿沐風", "jiahao": "嘉豪", "manga": "漫畫通", "believer": "發傳單的人", "warden": "舍監", "teacher": "班導", "yandere": "常幫忙的同學", "magician": "魔術社社長", "net_head": "棕熊", "dance_head": "熱舞社社長", "go_head": "圍棋社社長", "chess_head": "象棋社社長", "cheer": "啦啦隊隊長", "runner_head": "田徑隊隊長", "seven": "七號", "caller": "司儀", "washer": "洗手的人", "viewer": "看電視的同學", "sick206": "發燒的同學", "guard_day": "警衛", "pa": "校園廣播", "guard": "林伯", "girl": "黃外套女生", "zhe": "阿哲", "stu_a": "阿妤", "stu_b": "阿凱", "stu_c": "小昀", "voice": "門後的聲音", "suit": "許先生"}
 
 const SAY := {
+	"far_home": "從新校區走回教室要兩分鐘。想在天黑前到，差不多該走了。", "far_run": "再不走就來不及了。用跑的。",
 	"door_worn": "教室的門被撞鬆了。天黑前要釘木板，或用桌子擋住。",
 	# --- 揚塵家 signs when somebody can see it, and writes a message when nobody can ---
 	"yang_arrived": "（敲兩下桌子：到。）", "yang_home": "（比了比教室的方向，點頭。）", "yang_hurt": "（甩開那隻手，退了兩步。）", "yang_flee": "（訊息）有人追我。我先躲。",
@@ -129,7 +130,8 @@ const SAY := {
 	"blocked_sick": "路上有他們，我繞一下。",
 	"blocked_way": "這邊走不通。",
 	"lost_you": "我跟丟了，先待在這裡。",
-	"locked_key": "鎖著，要鑰匙。", "locked_chain": "鐵鍊纏死了，這裡出不去。", "need_pick": "要有開鎖工具。零件可以磨一支。", "boarded": "從裡面釘死了。", "bus_gone": "校車都開走了，外面上了鎖。",
+	"locked_key": "鎖著，要鑰匙。", "locked_chain": "鐵鍊纏死了，這裡出不去。", "need_pick": "要有開鎖工具。零件可以磨一支。", "boarded": "從裡面釘死了。",
+	"bell_tied": "繩子捲上去打結了。今天敲過了。", "card_dead": "門禁沒有電。要有電池，剩一點也可以。大教室樓上的放映室應該有備用的。", "bell_day": "校慶敲這個，會被廣播點名。", "bell_siren": "現在敲，只會讓更多人往這裡跑。", "bus_gone": "校車都開走了，外面上了鎖。",
 	"meal_cen": "泡麵加蛋，校慶限定。",
 	"meal_you": "吃慢一點，燙。",
 	"meal_man": "等我，我有帶吐司邊。",
@@ -166,7 +168,8 @@ const ACT := {
 	"push_cart": "推車", "unload": "扶大西瓜下車", "take_cargo_battery": "拿起電池", "take_cargo_crate": "搬起補給箱",
 	"load_cargo_battery": "電池放上推車", "load_cargo_crate": "補給箱放上推車", "push_table": "搬折桌",
 	"pick_can": "撿起空罐", "pick_kit": "撿起護理包", "pick_battery": "拿起電池（{0} 秒）", "pick_crate": "搬起補給箱",
-	"pick_mop": "拿起拖把", "pick_bat": "拿起鋁棒", "pick_spike": "拿起釘棒", "pick_spear": "拿起長柄刀", "pick_sleeve": "撿起護臂", "pick_pad": "撿起護具",
+	"pick_mop": "拿起拖把", "pick_bat": "拿起鋁棒", "pick_spike": "拿起釘棒", "pick_spear": "拿起長柄刀", "pick_pole": "拿起救生長竿", "pick_yam": "撿起番薯", "pick_alcohol": "撿起酒精（{0}）",
+	"yam": "挖番薯", "card": "用電池打開門禁（{0} 秒電）", "card_dead": "門禁沒有電", "cold_log": "看門邊的紀錄", "duty_torn": "看牆上的值班表", "prof_phone": "看桌上的電話", "pick_sleeve": "撿起護臂", "pick_pad": "撿起護具",
 	"pick_pack": "撿起登山背包", "pick_cloth": "撿起布條（{0}）", "pick_tape": "撿起膠帶（{0}）", "pick_wood": "撿起木條（{0}）", "pick_scrap": "撿起零件（{0}）",
 	"pick_bandage": "撿起繃帶", "pick_ring": "撿起鬧鐘罐", "pick_bread": "撿起麵包", "search": "翻找", "tear": "撕床單", "revive": "扶起{0}",
 	"early": "請李晨恩提早交班", "talk_cen": "跟李晨恩說話", "talk_you": "欸欸李幹機", "talk_man": "跟大西瓜說話",
@@ -174,6 +177,7 @@ const ACT := {
 	"board": "扶大西瓜上車", "support": "扶著大西瓜走", "you_push": "請李幹機直接推回教室", "you_along": "請李幹機推著車跟你走",
 	"follow_cen": "請李晨恩跟上", "follow_you": "請李幹機跟上", "follow_man": "請大西瓜跟上",
 	"wait_cen": "請李晨恩在這裡等", "wait_you": "請李幹機在這裡等", "wait_man": "讓大西瓜在這裡等",
+	"bell": "敲點名鐘", "bell_tied": "點名鐘", "drape_open": "拉開布簾", "drape_shut": "拉上布簾", "roller_open": "推起鐵捲門（很吵）", "roller_shut": "拉下鐵捲門（很吵）",
 	"shut": "關門", "shut_after": "進去順手關門", "shut_soon": "門會帶上", "open": "開門", "brace": "頂住門", "unlatch": "拉開門閂", "knock": "敲門", "unlock": "用鑰匙開門", "locked": "鎖住了", "pry": "拆下木板", "boarded": "釘死了",
 	"duty": "看值班表", "clinic_plug": "電池接上保健室插座", "clinic_pull": "拔下電池（{0} 秒）",
 	"strip_plug": "電池接上延長線（{0} 秒）", "strip_pull": "拔下電池（{0} 秒）",
@@ -197,6 +201,7 @@ const GOAL := {
 	"help_cen": "李晨恩倒下了，去扶他起來", "help_you": "李幹機倒下了，去扶他起來", "help_man": "大西瓜倒下了，去扶他起來",
 	"supplies": "把合作社的補給箱搬回教室", "find_cen": "去找李晨恩", "find_you": "去找李幹機", "find_man": "去找大西瓜",
 	"look_gate": "東校門有怪聲，過去看看", "panic": "快跑，離校門遠一點", "gear": "去體育中心更衣室撬置物櫃，找護片", "lab": "去電學大樓 2 樓看看那盞燈", "pals": "去健身房和音樂教室，把朋友接回來", "pals_qian": "去音樂教室，把千咚咚接回來", "pals_huang": "去健身房，把黃羌登接回來", "net_run": "頂住機房的門，等它連上", "net_tell": "過去看棕熊的螢幕", "net": "去電學大樓 2 樓的機房找棕熊",
+	"pharm": "去健康中心，找藥房的鑰匙", "pharm_in": "打開藥房，找藥帶回去", "sci": "去生命科學館，看誰來過冷藏室", "sci_duty": "去生科系辦公室，看牆上的值班表", "bell": "去鐘大道敲點名鐘，把他們叫到鐘下",
 	"door": "把教室的門釘牢或擋住", "rest": "到睡墊躺下等天黑", "free": "看黑板，還可以再選一件事", "dusk": "快天黑了，回教室關門",
 	"wave": "守住教室的門，別出聲", "hold_later": "把門關好，他們晚上會來", "hold_done": "守住了，到睡墊躺下等天亮", "go_sleep": "他們散開了，小心走回教室躺下",
 }
@@ -219,12 +224,13 @@ const ITEM := {
 	"mop": ["拖把", "打得到，但打不痛。容易斷。"], "bat": ["鋁棒", "結實。揮起來很吵。"],
 	"ext": ["滅火器", "按住攻擊鍵噴。能滅火，也能噴得他們看不見。"],
 	"spike": ["釘棒", "打得最重，動作慢一點。"], "spear": ["長柄刀", "刺得遠，也最安靜。"],
+	"pole": ["救生長竿", "伸得最遠，把人推得最開。打不太痛。"], "yam": ["番薯", "生的也能吃，沒有麵包飽。"], "alcohol": ["酒精", "材料。加兩塊布可以做護理包。"],
 	"sleeve": ["護臂", "擋得住一口。"], "pad": ["運動護具", "擋得住兩口。"], "pack": ["登山背包", "多六格空間。"],
 	"cloth": ["布條", "材料。"], "tape": ["膠帶", "材料。"], "wood": ["木條", "材料。"], "scrap": ["零件", "材料。釘子、鐵片、發條。"],
 	"plate": ["護片", "護膝、鍋蓋這類硬殼，只能拿來做護具。"], "pick": ["開鎖工具", "撬鎖用，失手三次就斷。"],
 }
 const MAKE := {
-	"bandage": ["繃帶", "恢復一格血。"], "ring": ["鬧鐘罐", "丟出去會響八秒。"], "sleeve": ["護臂", "擋得住一口。"],
+	"bandage": ["繃帶", "恢復一格血。"], "kit": ["護理包", "傷口全部恢復。酒精在健康中心和實驗室。"], "ring": ["鬧鐘罐", "丟出去會響八秒。"], "sleeve": ["護臂", "擋得住一口。"],
 	"pick": ["開鎖工具", "一次做兩支，撬置物櫃和門鎖。"], "pad": ["運動護具", "擋得住兩口。護片在體育中心。"],
 	"spear": ["長柄刀", "拖把加上刀片，刺得遠。"], "spike": ["釘棒", "打得最重。"], "mend": ["修理武器", "手上的武器補回一半。"],
 	"board": ["釘木板", "站在教室門邊，門會更耐撞。"],
@@ -255,6 +261,7 @@ const MUTTER := {
 	"door0": "…有人在嗎？", "door1": "我是…隔壁班的。", "door2": "讓我進去…好不好？", "door3": "我知道…你在裡面。", "door4": "開一下，外面好多人。", "door5": "他們走了…可以開了。", "door6": "我同學…在裡面嗎？", "door7": "…拜託。",
 	"song_far": "歌傳不到這裡，他們根本沒聽見。", "street_dark": "公車後面…整條街都是。不能再過去了。", "street_day": "他們就是從這條街下來的。先不要出去。",
 	"net_panic0": "他們在撞門！他們在撞門！", "net_panic1": "我幫你頂！……我、我幫你加油！", "net_panic2": "左邊！不對，右邊！我不知道！", "net_panic3": "怎麼辦怎麼辦怎麼辦……",
+	"pharm_key": "藥房的鑰匙，跟號碼牌綁在一起。", "cold_beeps": "它在叫，因為門開著。關上就不叫了。",
 	"net_heard": "這扇門後面，有人在敲鍵盤。", "net_key": "找到了。鑰匙上貼著『不要弄丟』。", "net_wait": "還在連，先不要跟我講話。", "net_shoo": "通了！門外那幾個，我叫別棟的喇叭把他們引走！", "net_off": "不行，我先拔掉！等他們走！",
 	"fan_call": "雪諾！等一下！等我！", "fan_rule1": "第一條！不要分開行動！", "fan_rule4": "這邊比較快！第四條，不要回頭看！",
 	"jiahao_lead": "大家跟我走！這邊！我是嘉豪！", "jiahao_mirror": "……我是嘉豪。我不怕。我是嘉豪。", "jiahao_come": "你走前面。我負責看後面有沒有人在看我。", "jiahao_home": "你們好，我是嘉豪。",
@@ -291,6 +298,9 @@ const PLAN := {
 	"find": "去找{0}", "find_note": "最後消息在{0}", "supplies": "搬補給", "supplies_note": "合作社還有一箱，推車載得動", "supplies_done": "已經搬回來了", "supplies_out": "箱子在{0}，還沒搬回來",
 	"gear": "做護具", "gear_note": "護片在體育中心更衣室的置物櫃", "gear_done": "已經做好了", "lab": "去看電學大樓的燈", "lab_note": "昨天半夜，2 樓還有一盞燈亮著",
 	"lab_done": "裡面的人叫阿哲", "lab_gone": "昨晚那盞燈滅了", "net": "去電學大樓的機房", "net_note": "2 樓，棕熊被鎖在裡面", "net_done": "專線接通了", "pals": "去接走散的朋友", "pals_note": "黃羌登在健身房，千咚咚在音樂教室", "pals_qian": "剩千咚咚，在音樂教室", "pals_huang": "剩黃羌登，在健身房", "pals_done": "兩個都到教室了", "door": "補門", "door_note": "兩扇門都要釘木板，或用桌子擋住", "door_done": "兩扇門都補好了",
+	"pharm": "去健康中心找藥", "pharm_note": "宿舍東邊的新校區。藥房鎖著，鑰匙應該在診間", "pharm_half": "鑰匙拿到了。藥房在同一條走廊的最裡面", "pharm_done": "藥拿到了",
+	"sci": "去生命科學館查清楚", "sci_note": "都在二樓：冷藏室的紀錄，和系辦公室的值班表", "sci_half": "冷藏室看過了。剩同一層系辦公室的值班表", "sci_done": "兩張紙都看過了",
+	"bell": "敲點名鐘", "bell_note": "一天一次。新校區的都會往鐘走，別的地方就空了", "bell_done": "敲過了，明天還可以再敲",
 	"rest": "休息，等天黑", "rest_note": "躺在睡墊上等", "end": "回顧這三天", "end_note": "看完還可以繼續留下來",
 }
 

@@ -10,11 +10,12 @@ extends RefCounted
 const FAR := 2                ## design pixels per tile on the whole plan
 const NEAR := 4               ## and when looking closely
 const LEVELS := 3
+const PAGE := 212            ## tiles on one page
 
 const FLOOR := {
 	"g": "cbdcab", "a": "ddd6c6", "i": "eadfc6", "b": "eadfc6", "y": "e6dcc0", "c": "e9e2d0", "s": "d2ccc4", "r": "e8ad92", "q": "a5cbd9",
 	"t": "fbf5e6", "k": "f7ecd3", "o": "f4ead2", "l": "ecdcc4", "n": "e3eef0", "p": "f8e9cb", "u": "dde9ea", "e": "e6e2ee", "f": "e8ecd9",
-	"h": "f2d6a0", "j": "dfe3ea", "w": "e9c48f", "d": "fbf5e6",
+	"h": "f2d6a0", "j": "dfe3ea", "w": "e9c48f", "W": "e9c48f", "z": "c0dde2", "m": "d9c0a0", "Y": "c9d38c", "d": "fbf5e6",
 }
 const TREES := {"palm": 0, "royal_palm": 0, "banyan": 2, "camphor": 2, "flame_tree": 1, "pine": 1}
 const WALL := Color("5a5068")
@@ -59,6 +60,16 @@ static func size(campus: Campus) -> Vector2i:
 	return Vector2i(campus.regions[0].w, campus.regions[0].h)
 
 
+static func page_of(x: float) -> int:
+	## The sheet is folded into three: the campus, the dormitories, what lies behind them.
+	return 0 if x <= 204.0 else (1 if x <= 325.0 else 2)
+
+
+static func page_from(campus: Campus, page: int) -> int:
+	## The first column of tiles on a page.
+	return [0, 116, size(campus).x - PAGE][page]
+
+
 static func _bake(campus: Campus) -> void:
 	var out := {}
 	for k: int in [FAR, NEAR]:
@@ -92,8 +103,11 @@ static func _tiles(c: UiCanvas, campus: Campus, q: Dictionary, k: int) -> void:
 		while x < many.x:              # equal tiles in a row are one stroke
 			var i := (from.y + y) * w + from.x + x
 			var col := _tone(campus.cells[i], row[from.x + x], campus.roof[i], tone)
+			if q != campus.regions[0] and _lump(campus, q, i, x, y):
+				x += 1
+				continue
 			var n := 1
-			while x + n < many.x and _tone(campus.cells[i + n], row[from.x + x + n], campus.roof[i + n], tone) == col:
+			while x + n < many.x and _tone(campus.cells[i + n], row[from.x + x + n], campus.roof[i + n], tone) == col and not (col == WALL and q != campus.regions[0]):
 				n += 1
 			if col.a > 0.0:
 				c.rect((to.x + x) * k, (to.y + y) * k, n * k, k, col)
@@ -125,7 +139,7 @@ static func _tiles(c: UiCanvas, campus: Campus, q: Dictionary, k: int) -> void:
 	for y in many.y:
 		for x in many.x:
 			var i := (from.y + y) * w + from.x + x
-			if not _solid(campus.cells[i]):
+			if not _solid(campus.cells[i]) or q != campus.regions[0] and _lump(campus, q, i, x, y):
 				continue
 			var at := Vector2i(to.x + x, to.y + y) * k
 			if y + 1 >= many.y or not _solid(campus.cells[i + w]):
@@ -166,6 +180,19 @@ static func _tiles(c: UiCanvas, campus: Campus, q: Dictionary, k: int) -> void:
 			_tree(c, Vector2(p.x, p.y - 8) * s + move, TREES[p.s], k)
 
 
+static func _lump(campus: Campus, q: Dictionary, i: int, x: int, y: int) -> bool:
+	## A tile of wall with nothing but wall around it: between two houses there is no storey at all.
+	if campus.cells[i] != Campus.WALL:
+		return false
+	for dy: int in range(-1, 3):
+		for dx: int in [-1, 0, 1]:
+			if x + dx < 0 or x + dx >= int(q.w) or y + dy < 0 or y + dy >= int(q.h):
+				continue
+			if campus.cells[i + dy * campus.w + dx] != Campus.WALL:
+				return false
+	return true
+
+
 static func _tree(c: UiCanvas, at: Vector2, kind: int, k: int) -> void:
 	var r: float = [1.0, 1.4, 1.9][kind] * k
 	c.disc(at.x + 1.0, at.y + 1.0, r, r * 0.9, Color("7f9a66"))
@@ -193,4 +220,4 @@ static func _solid(cell: int) -> bool:
 
 
 static func _ground(ch: String) -> int:
-	return "gaiqr".find(ch)
+	return "gaiqrzmY".find(ch)

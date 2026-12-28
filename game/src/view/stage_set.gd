@@ -40,6 +40,7 @@ class Piece:
 
 class Leaf:
 	var door: Door
+	var plain := false      ## a shutter without the name of the co-op
 	var at := Vector2.ZERO
 	var tick := -9           ## when it was last drawn
 	var parts: Array[Sprite2D] = []
@@ -53,7 +54,12 @@ class Leaf:
 	var full := ""
 	var size := Vector2.ZERO
 	var drawn := []
+	var cloth := false       ## a curtain: drawn or not, never cracked
 	var drop := 0.0          ## the leaf reaches the foot of the wall, a little below where it sorts
+
+	func face() -> String:
+		## The leaf itself; what breaks it looks alike on every shutter.
+		return "door_roller_h" if plain else full
 
 
 class Roof:
@@ -588,6 +594,11 @@ func _doors() -> void:
 		l.full = "door_%s_%s" % [def.kind, "h" if h else "v"]
 		if h and int(def.size) == 2:
 			l.full += "2"
+		l.plain = def.kind == "shutter" and String(def.id).begins_with("k_")
+		if def.kind == "curtain":
+			_curtain(l, r)
+			leaves[def.id] = l
+			continue
 		l.size = (art.bit(l.full).rect as Rect2).size
 		var foot := Vector2(r.get_center().x, r.end.y)
 		if h:
@@ -595,7 +606,7 @@ func _doors() -> void:
 		l.at = foot
 		var on := _part(_stage, foot)
 		for i in 2 if h and def.kind != "shutter" else 1:
-			l.parts.append(_put(l.full, foot, on, mat_prop))
+			l.parts.append(_put(l.face(), foot, on, mat_prop))
 			l.marks.append(_put(l.full + "_crack1", foot, on, mat_prop))
 		if l.full in ["door_slide_h", "door_slide_v"]:
 			l.nailed = "plank_h" if h else "plank_v"
@@ -612,6 +623,18 @@ func _doors() -> void:
 			l.lintel.set_instance_shader_parameter("beside", int(def.size) * 8.0 + 5.0)
 			l.sign = _props.get({"base_s": "sign_base", "clinic_s": "sign_clinic", "booth": "sign_booth", "coop_s": "sign_coop", "gate_s": "sign_exit"}.get(def.id, ""))
 		leaves[def.id] = l
+
+
+func _curtain(l: Leaf, r: Rect2) -> void:
+	## On a rail between two partitions of the ward. Torn down it is a heap on the floor.
+	l.cloth = true
+	l.full = "bay_drape"
+	l.size = (art.bit(l.full).rect as Rect2).size
+	l.at = Vector2(r.get_center().x, r.end.y)
+	var on := _part(_stage, l.at)
+	l.parts.append(_put(l.full, l.at, on, mat_prop))
+	l.wreck = _put("cloth_pile", l.at, on, mat_prop)
+	l.wreck.visible = false
 
 
 func _search_spots(over: Node2D) -> void:
@@ -811,6 +834,11 @@ func _show_doors(dt: float) -> void:
 		var foot := Vector2(d._rect.get_center().x, d._rect.end.y)
 		l.wreck.visible = d.broken
 		l.wreck.position = foot + jolt.round()
+		if l.cloth:
+			l.parts[0].visible = not d.broken
+			art.dress(l.parts[0], "bay_drape" if d.slide < 0.5 else "bay_drape_open")
+			l.parts[0].position = foot + jolt.round()
+			continue
 		_show_boards(l, jolt)
 		var hurt := d.hp / d._hp_max
 		var crack := "" if hurt > 0.5 else ("_crack1" if hurt > 0.2 else "_crack2")
@@ -833,7 +861,7 @@ func _show_doors(dt: float) -> void:
 				part = Rect2(0, l.size.y - show, l.size.x, show)
 				at = Vector2(-l.size.x * 0.5, -l.size.y)
 			at.y += l.drop
-			art.crop(s, l.full, part, (at + jolt).round())
+			art.crop(s, l.face(), part, (at + jolt).round())
 			if m.visible:
 				art.crop(m, l.full + crack, part, (at + jolt).round())
 			m.position = foot + Vector2(0, 0.1)

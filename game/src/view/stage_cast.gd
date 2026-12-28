@@ -18,7 +18,7 @@ const FIST := {
 	"any": [[[-7, -9]], [[1, -10]]],
 }
 ## How a weapon is carried: its angle from the front, where up is -PI / 2, and from the side.
-const SLOPE := {"mop": [-1.96, -0.60], "bat": [-2.05, -0.72], "spike": [-2.05, -0.72], "spear": [-1.86, -0.34], "ext": [0.0, 0.0]}
+const SLOPE := {"mop": [-1.96, -0.60], "bat": [-2.05, -0.72], "spike": [-2.05, -0.72], "spear": [-1.86, -0.34], "pole": [-1.80, -0.30], "ext": [0.0, 0.0]}
 
 
 ## What to show when a sheet has no such movement: the next best one, and so on.
@@ -33,6 +33,7 @@ const FPS := {"read": 0.8, "eat": 2.2, "guitar": 5.0, "dance": 6.0, "lift": 3.0,
 const BITE := 0.17                  ## seconds the leap onto somebody takes in the picture
 const TURNING := 0.34               ## how long they still look alive once they begin to move
 const RISE := 1.6                   ## seconds the simulation gives them to get up
+const DEEP := 7.0                   ## px of somebody that stand below the surface of shallow water
 const FAR := 90.0                   ## px beyond the picture at which nobody is looked after any more
 
 
@@ -42,6 +43,8 @@ class Actor:
 	var kind := ""
 	var sheet := ""                 ## key into Art.anims
 	var raised := 0.0               ## px above the floor, asleep in a bunk
+	var deep := 0.0                 ## px of them that are under water
+	var sunk := 0.0                 ## the same as drawn: whole px, and none while they lie
 	var node: Sprite2D
 	var mirror: Sprite2D
 	var spot: Sprite2D
@@ -304,6 +307,14 @@ func _moved(seen: Rect2) -> bool:
 	return from.distance_to(_last) < 24.0
 
 
+static func _wades(campus: Campus, p: Vector2) -> bool:
+	## In the water with both feet. On its edge the picture is already grass and stones.
+	for d: Vector2 in [Vector2(0, 10), Vector2(-7, 2), Vector2(7, 2)]:
+		if not campus.wet(p + d):
+			return false
+	return campus.shallow[campus.cell_index(p)] == 1
+
+
 func _step(a: Actor, b: Body, alpha: float) -> bool:
 	## Shared bookkeeping. True while they are actually covering ground.
 	a.at = b._prev.lerp(b.pos, alpha)
@@ -317,6 +328,8 @@ func _step(a: Actor, b: Body, alpha: float) -> bool:
 	a.jolt = a.jolt.lerp(Vector2.ZERO, 1.0 - exp(-_dt * 16.0))
 	if a.act != "":
 		a.act_t += _dt
+	var campus := _set.campus
+	a.deep = move_toward(a.deep, DEEP if _wades(campus, b.pos) else 0.0, _dt * 60.0)
 	return a.still < 0.07
 
 
@@ -366,14 +379,16 @@ func _play(a: Actor, anim: String, frame_n: int, lift := 0.0, sort := 0.0) -> vo
 	var foot := a.at.round()
 	var off := -FEET + a.jolt.round() - Vector2(0, roundf(lift))
 	off.y += a.low - a.raised
-	var film: bool = _light.env.film > 0.0 and lift < 2.0 and a.low == 0
+	var sunk := roundf(a.deep) if a.low == 0 and lift < 2.0 else 0.0
+	off.y += sunk
+	var film: bool = _light.env.film > 0.0 and lift < 2.0 and a.low == 0 and sunk == 0.0
 	var now := [cell, flip, foot, off, sort, a.squash, a.clear, a.flash, a.flat, a.tell, film, _set.lamps, a.shine]
 	if now == a.drawn:
 		return                 # most people stand on the same texel for several frames
 	a.drawn = now
 	var s := a.node
 	s.visible = true
-	a.spot.visible = lift < 2.0
+	a.spot.visible = lift < 2.0 and sunk == 0.0
 	a.mirror.visible = film
 	s.frame_coords = cell
 	s.flip_h = flip
@@ -388,9 +403,10 @@ func _play(a: Actor, anim: String, frame_n: int, lift := 0.0, sort := 0.0) -> vo
 	var way := _lamp_side(foot)
 	if flip:
 		way.x = -way.x
-	if way != a.way:
+	if way != a.way or sunk != a.sunk:
 		a.way = way
-		s.set_instance_shader_parameter("lamp_way", Color(way.x, way.y, 0.0, 0.0))
+		a.sunk = sunk
+		s.set_instance_shader_parameter("lamp_way", Color(way.x, way.y, sunk, 0.0))
 	a.spot.position = foot + Vector2(0, -1)
 	a.spot.texture = _art.oval(18, 7, 0.40) if a.low == 0 else _art.oval(30, 11, 0.40)
 	a.spot.offset = Vector2(-9, -3) if a.low == 0 else Vector2(-15, -11)
@@ -401,7 +417,7 @@ func _play(a: Actor, anim: String, frame_n: int, lift := 0.0, sort := 0.0) -> vo
 		a.mirror.position = foot
 		a.mirror.offset = off
 		a.mirror.modulate.a = a.clear
-	_set.throw_shadows(a.casts, s, foot, 34.0, false, a.clear * (1.0 - a.flat) if a.low == 0 else 0.0)
+	_set.throw_shadows(a.casts, s, foot, 34.0, false, a.clear * (1.0 - a.flat) if a.low == 0 and sunk == 0.0 else 0.0)
 
 
 func _lamp_side(foot: Vector2) -> Vector2:
@@ -517,7 +533,7 @@ func _carry(a: Actor, what: String, m: Material) -> void:
 		at = Vector2(8, -8) if a.dir == 0 else (Vector2(-8, -8) if a.dir == 1 else Vector2(3 * side, -8))
 	var behind := a.dir == 1
 	s.position = a.node.position + Vector2(0, -0.05 if behind else 0.05)
-	s.offset += at + Vector2(0, -(int(a.cycle) % 4) / 2)
+	s.offset += at + Vector2(0, a.sunk - (int(a.cycle) % 4) / 2)
 	s.scale = Vector2.ONE
 
 
@@ -563,7 +579,7 @@ func _wield(w: World, a: Actor, alpha: float) -> void:
 		var arms := 0.0                 # how far they are stretched
 		var back: float = m.land * 0.62
 		var past: float = m.land + 0.05
-		if th.kind == "spear":
+		if th.kind in ["spear", "pole"]:
 			arms = lerpf(0.6, -0.4, clampf(e / back, 0.0, 1.0)) if e < back else lerpf(-0.4, 1.6, clampf((e - back) / (m.land - back), 0.0, 1.0))
 		elif e < back:
 			var k := sin(clampf(e / back, 0.0, 1.0) * PI * 0.5)
@@ -573,7 +589,7 @@ func _wield(w: World, a: Actor, alpha: float) -> void:
 			var k := clampf((e - back) / (past - back), 0.0, 1.0)
 			turn = lerpf(2.15, -1.2, k)
 			arms = lerpf(0.2, 1.0, minf(1.0, k * 1.6))
-		var out := Vector2(0, -12 if side else (-13 if a.dir == 1 else -10)) + d * Vector2(9, 8 if th.kind == "spear" else 4) * arms
+		var out := Vector2(0, -12 if side else (-13 if a.dir == 1 else -10)) + d * Vector2(9, 8 if th.kind in ["spear", "pole"] else 4) * arms
 		var home := maxf(1.0 - e / 0.06, smoothstep(m.time - 0.14, m.time, e))      # out of the way it is carried, and back
 		angle = lerp_angle(d.angle() + turn * turned(d), angle, home)
 		grip = out.lerp(grip, home)
@@ -587,7 +603,7 @@ func _wield(w: World, a: Actor, alpha: float) -> void:
 	s.offset += Vector2(un.x, un.y * flip)
 	s.rotation = angle
 	s.scale = Vector2(1.0, flip)
-	s.position = a.node.position + Vector2(0, -0.05 if a.dir == 1 else 0.05)
+	s.position = a.node.position + Vector2(0, (-0.05 if a.dir == 1 else 0.05) + a.sunk)
 
 
 func _bottle(p: Player, a: Actor, s: Sprite2D, angle: float, grip: Vector2) -> void:

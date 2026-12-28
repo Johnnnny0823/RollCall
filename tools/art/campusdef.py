@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mapdef as M  # noqa: E402
 
 T = M.T
-W, H = 328, 213
+W, H = 512, 213
 GROUND = 127                    # rows below this one hold the upper storeys
 FREE, CAP, FACE, GLASS, LOW, TALL, VOID = M.FREE, M.CAP, M.FACE, M.GLASS, M.LOW, M.TALL, M.VOID
 NEW = "@"                       # solid, still to be turned into CAP or FACE
@@ -370,11 +370,13 @@ zone("stadium", "大操場", 147, 3, 58, 42)
 # --------------------------------------------------------------------------
 fill(142, 104, 8, 12, LOW, "q", 0)
 fill(141, 106, 10, 8, LOW, "q", 0)
-zone("pond", "鴨母池", 139, 98, 13, 23)
+zone("pond", "荷花池", 139, 98, 13, 23)            # 鴨母池 is the lake of the new campus
 fill(205, 0, W - 205, 50, VOID, "x")
-fill(325, 0, 3, GROUND + 4, VOID, "x")
+fill(325, 0, W - 325, GROUND + 4, VOID, "x")
 import dormdef  # noqa: E402
 dormdef.build(sys.modules[__name__])
+import eastdef  # noqa: E402
+eastdef.build(sys.modules[__name__])
 fill(0, 126, W, 5, VOID, "x")
 door("main_gate", "正門", "v", 6, 88, 3, latch="chain", kind="gate", hp=260)
 
@@ -427,6 +429,8 @@ cupboard("lounge1", "vending", 51.4, 103, 22, 9, ["bread", "bread", "can", "brea
 cupboard("music1", "cabinet", 66, 135, 26, 10, ["cloth", "scrap", "cloth", "ring"])
 cupboard("art1", "shelf_mid", 88, 135, 36, 10, ["wood", "tape", "cloth", "wood"])
 cupboard("teach_103", "bookshelf", 58, 63, 30, 10, ["cloth", "tape", "bread", "wood"])
+
+eastdef.fixtures(sys.modules[__name__])
 
 for _x in (112, 114.4, 116.8):              # three cubicles along the upper wall of the showers
     prop("shower_stall", _x, 21.2, 28, 14, True)
@@ -485,8 +489,10 @@ anchor("stash", 18.2, 12.4)                 # the box in the base classroom
 
 PLACES = [dict(id=b["id"], name=b["name"], x=b["x"], y=b["y"], w=b["w"], h=b["h"]) for b in BUILDINGS]
 PLACES += [dict(id="old", name="舊教學區（基地）", x=1, y=0, w=81, h=47), dict(id="stadium", name="大操場", x=147, y=4, w=58, h=40),
-           dict(id="avenue", name="向陽大道", x=7, y=83, w=144, h=14), dict(id="pond", name="鴨母池", x=139, y=102, w=13, h=16),
-           dict(id="main_gate", name="正門", x=1, y=84, w=8, h=11)]
+           dict(id="avenue", name="向陽大道", x=7, y=83, w=144, h=14), dict(id="pond", name="荷花池", x=139, y=102, w=13, h=16),
+           dict(id="main_gate", name="正門", x=1, y=84, w=8, h=11),
+           dict(id="lake", name="鴨母池", x=345, y=8, w=74, h=34), dict(id="bell_way", name="鐘大道", x=396, y=56, w=9, h=66),
+           dict(id="farm", name="實驗田", x=452, y=98, w=54, h=22)]
 
 # Where infected stand from the second day on. More than any day needs; the game picks from them.
 ROAM = [(16, 64), (14, 67), (30, 65), (28, 67), (45, 74), (60, 75), (56, 65), (24, 52), (52, 53), (90, 52), (84, 70), (98, 68), (104, 73), (116, 75), (122, 64),
@@ -638,7 +644,7 @@ def export() -> dict:
         sick=M.SICK_SPAWNS, crowd_paths=M.CROWD_PATHS, crowd_stand=M.CROWD_STAND, opening=M.OPENING,
         awnings=[[sx * T, 24 * T - 2, 1 if sx == 41 else 0] for sx in (33, 37, 41, 45, 49)],
         regions=REGIONS, stairs=STAIRS, spots=SPOTS, looks=LOOKS, lights=LIGHTS, signs=SIGNS, buildings=BUILDINGS, places=PLACES,
-        roam=ROAM, far_paths=CROWD_PATHS, far_stand=CROWD_STAND,
+        roam=ROAM, far_paths=CROWD_PATHS, far_stand=CROWD_STAND, east_roam=eastdef.ROAM, east_paths=eastdef.PATHS, east_stand=eastdef.STAND,
     )
 
 

@@ -28,6 +28,7 @@ var wait := 0.0
 var delay := 0.0            ## seconds until it walks in at the siren
 var spent := 0.0            ## daylight only: seconds of chasing it has had to pay for
 var hp := Tune.SICK_HP
+var back := Vector2(1e6, 0)     ## where it stood before the bell of the new campus called it
 var den := Vector2(1e6, 0)      ## where it was meant to end up when it came through the gate
 var kind := ""              ## "", runner, wailer, breaker (Kinds)
 var burn := 0.0             ## seconds it is still in flames

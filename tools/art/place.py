@@ -93,6 +93,7 @@ EXTRA: dict[str, tuple[int, int]] = {
     "bunting_v": (14, 64),        # like bunting_h, but the string runs away from us; pieces join
 }
 import place_dorm  # noqa: E402  0.5: 洛克齋; it brings the sizes of its own things along
+import place_east  # noqa: E402,F401  0.7: the new campus, through the same register
 EXTRA.update(place_dorm.SIZES)
 
 FAMILIES = ["_open", "_on"]                    # states: same record size and pivot as the piece without the ending

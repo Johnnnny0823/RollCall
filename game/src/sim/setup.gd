@@ -48,7 +48,7 @@ static func fill(w: World) -> void:
 static func extras(w: World) -> void:
 	## Useful things that were lying around the campus all along. Also called for saves from
 	## before they existed.
-	for q: Array in [["mop_1", "mop", 18.6, 6.2], ["mop_2", "mop", 33.4, 10.8], ["bat_1", "bat", 77.6, 31.6], ["pack_1", "pack", 68.4, 42.2]]:
+	for q: Array in [["mop_1", "mop", 18.6, 6.2], ["mop_2", "mop", 33.4, 10.8], ["bat_1", "bat", 77.6, 31.6], ["pack_1", "pack", 68.4, 42.2], ["pole_1", "pole", 475.0, 8.2]]:
 		if w.things.has(q[0]) or w.is_set("had_" + String(q[0])):
 			continue
 		w.flags["had_" + String(q[0])] = true
@@ -86,6 +86,8 @@ static func overnight(w: World) -> void:
 	var here := 0
 	var there := 0
 	for s in w.sick:
+		if East.here(w, s.pos):
+			continue
 		if s.pos.x < 88.0 * 16.0 and s.pos.y < 50.0 * 16.0:
 			here += 1
 			if here > 11 and not c.in_zone(s.pos, "base") and not c.in_zone(s.pos, "clinic"):
@@ -97,6 +99,7 @@ static func overnight(w: World) -> void:
 	for i in maxi(0, 10 + 4 * w.day - there):
 		var s := _sick(w, "far", Vector2.ZERO)
 		_post(w, s)
+	EastLife.overnight(w)
 
 
 static func _post(w: World, s: Sick) -> void:
@@ -211,7 +214,7 @@ static func night_wave(w: World) -> void:
 		s.delay = 3.0 + i * 1.6
 	var active: Array[Sick] = []
 	for s in w.sick:          # those who are inside already take the places of the last ones in the street
-		if s.delay <= 0.0 and not s in front:
+		if s.delay <= 0.0 and not s in front and not East.here(w, s.pos):
 			active.append(s)
 	for s in active:
 		var last: Sick = null
@@ -230,7 +233,7 @@ static func night_wave(w: World) -> void:
 			s.wait = 0.0
 			s.drop_path()
 	for s in w.sick:
-		if s.group != "far" and s.group != "street":
+		if not s.group in ["far", "street", "east"]:
 			s.den = s.home
 
 

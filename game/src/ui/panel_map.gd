@@ -7,15 +7,15 @@ const SHOW := Rect2i(12, 34, 424, 254)      ## the window onto the plan, relativ
 const SIDE := 448
 const WIDE := 160
 const PAN := 300.0            ## design px a second
-const ROADS := ["north_road", "south_road", "avenue"]
-const PAGE := 212            ## tiles: the sheet has two pages, the campus and, turned over to the right, the dormitory grounds
+const ROADS := ["north_road", "south_road", "avenue", "east_road_n", "east_road_s"]
+const FRONT := ["city_w", "city_e", "yard", "lane_w", "lane_e", "stadium", "lib_square", "pool_front"]      ## grounds whose middle lies in something else
 const HAND := {"stadium": 15, "avenue": 15, "old": 13, "pond": 12, "main_gate": 11}
 
 var w: World
 var who := ""
 
 var _level := 1
-var _east := false            ## the page with the dormitory
+var _page := 0                ## 0 the campus, 1 the dormitories, 2 the new campus behind them
 var _near := false
 var _eye := Vector2.ZERO      ## middle of the window when close, in tiles
 var _to := Vector2.ZERO
@@ -43,9 +43,9 @@ func open() -> void:
 	_read()
 	_level = _my_level
 	var start := _my_place
-	if not _goal.is_empty():
+	_page = UiMapArt.page_of(_me.x)          # where one stands; an arrow at the edge says where the goal is
+	if not _goal.is_empty() and UiMapArt.page_of((_goal.r as Rect2).get_center().x) == _page:
 		start = UiFacts.place_of(w, (_goal.r as Rect2).get_center() * 16.0)
-	_east = _me.x > 204.0 if _goal.is_empty() else (_goal.r as Rect2).get_center().x > 204.0
 	super()
 	focus("place:" + start)
 	_kept = focused()
@@ -100,7 +100,7 @@ func _rooms() -> void:
 	var done := {}
 	for z: Dictionary in w.campus.zones:
 		var id: String = z.id
-		if done.has(id) or id.ends_with("_yard") or id in ["city_w", "city_e", "yard", "lane_w", "lane_e", "stadium", "lib_square"]:
+		if done.has(id) or id.ends_with("_yard") or id in FRONT:
 			continue
 		done[id] = true
 		var at := UiFacts.on_plan(w, id)
@@ -110,12 +110,18 @@ func _rooms() -> void:
 		for q: Dictionary in w.campus.data.places:
 			if q.id == place:
 				name = name.trim_prefix(q.name)
-		name = name.trim_prefix(Words.MAP_SHORT.get(place, "")).trim_prefix("圖書館")
-		if not id in ["avenue", "north_road", "south_road", "pond"]:
+		name = name.trim_prefix(Words.MAP_SHORT.get(place, "")).trim_prefix("圖書館").strip_edges()
+		if not id in ROADS and id != "pond":
 			var rooms: Dictionary = _notes[place].rooms
 			if not rooms.has(at.level):
 				rooms[at.level] = []
-			rooms[at.level].append(name.trim_prefix("地下室") if at.level == 0 else name)
+			if name != "":
+				rooms[at.level].append(name.trim_prefix("地下室") if at.level == 0 else name)
+		if name == "":               # a place that is all one room
+			name = z.name
+			for q: Dictionary in w.campus.data.places:
+				if q.id == place:
+					r = Rect2(q.x, q.y, q.w, q.h) if place != "bell_way" else Rect2(z.x, 104, z.w, 14)       # a bridge crosses its upper half
 		var room := r.size.x * UiMapArt.NEAR - 6.0
 		var lines := PackedStringArray([name])
 		if UiLook.hand_width(name, 12) > room and r.size.y * UiMapArt.NEAR > 32.0:
@@ -177,9 +183,17 @@ func layout() -> void:
 			var r := Rect2i(int(q.x) * 2 - _from(), int(q.y) * 2, int(q.w) * 2, int(q.h) * 2).intersection(Rect2i(Vector2i.ZERO, SHOW.size))
 			if r.size.x >= int(q.w) and r.size.x > 14:         # more than half of it is on this page
 				spot("place:" + q.id, SHOW.position.x + r.position.x, SHOW.position.y + r.position.y, r.size.x, r.size.y, "place")
-		spot("page", SHOW.position.x + 4 if _east else SHOW.end.x - 62, SHOW.end.y - 21, 58, 17, "page")
+		if _page > 0:
+			spot("page:w", SHOW.position.x + 4, SHOW.end.y - 21, _tab(Words.MAP.west[_page - 1]), 17, "page", {"to": _page - 1})
+		if _page < 2:
+			var wide := _tab(Words.MAP.east[_page + 1])
+			spot("page:e", SHOW.end.x - 4 - wide, SHOW.end.y - 21, wide, 17, "page", {"to": _page + 1})
 	for i in 4:
 		spot("floor:%d" % i, SIDE + i * 40, 12, 37, 19, "floor", {"level": i})
+
+
+static func _tab(s: String) -> int:
+	return UiLook.width(s) + 14
 
 
 func press(s: Dictionary) -> void:
@@ -190,10 +204,12 @@ func press(s: Dictionary) -> void:
 		var r: Rect2i = s.r
 		closer(Vector2(r.get_center() - base - SHOW.position + Vector2i(_from(), 0)) / 2.0)
 	elif s.kind == "page":
-		_east = not _east
-		_kept = "place:dorm" if _east else "place:old"
+		_page = s.to
+		_kept = ["place:old", "place:dorm", "place:sci"][_page]
+		if not _goal.is_empty() and UiMapArt.page_of((_goal.r as Rect2).get_center().x) == _page:          # what one turned the page for
+			_kept = "place:" + UiFacts.place_of(w, (_goal.r as Rect2).get_center() * 16.0)
 		_refit()
-		focus("page")
+		focus(s.id if not find(s.id).is_empty() else ("page:w" if _page == 2 else "page:e"))
 
 
 func turn(level: int) -> void:
@@ -202,7 +218,7 @@ func turn(level: int) -> void:
 
 func _from() -> int:
 	## Design pixels by which the whole plan is shifted on this page.
-	return (UiMapArt.size(w.campus).x - PAGE) * UiMapArt.FAR if _east else 0
+	return UiMapArt.page_from(w.campus, _page) * UiMapArt.FAR
 
 
 func closer(at: Vector2) -> void:
@@ -215,7 +231,7 @@ func closer(at: Vector2) -> void:
 func away() -> void:
 	if _near:
 		_kept = "place:" + UiFacts.place_of(w, _eye * 16.0)
-		_east = _eye.x > 204.0
+		_page = UiMapArt.page_of(_eye.x)
 	_near = false
 	_refit()
 	focus(_kept)
@@ -334,13 +350,25 @@ func _draw() -> void:
 	pen.tex(UiLook.made("mapsheet", func() -> Texture2D: return _sheet_art(616, 322).tex()), x, y)
 	pen.tape(x + 270, y - 6, 70, 14, "cream", 5)
 	pen.hand(Words.MAP.title, x + 14, y + 7, UiLook.INK1, 20)
-	pen.hand(Words.fill(Words.MAP.you, w.campus.zone_name(w.campus.zone_id(w.player.pos))), x + 108, y + 13, UiLook.ORANGE, 14)
+	pen.hand(Words.fill(Words.MAP.you, _whereabouts()), x + 108, y + 13, UiLook.ORANGE, 14)
 	pen.right(Lines.clock(w.clock), x + SHOW.end.x, y + 16, UiLook.INK3)
 	_plan(pen, x + SHOW.position.x, y + SHOW.position.y)
 	_aim(pen, x + 12, y + 296)
 	_side(pen, x + SIDE, y + 12)
 	var keys: Array = [["=← ↑ ↓ →", Words.MAP.move if _near else Words.MAP.pick], ["use", Words.MAP.far if _near else Words.MAP.near], ["=0-3", Words.MAP.level], ["map", Words.MAP.close]]
 	foot(pen, keys)
+
+
+func _whereabouts() -> String:
+	## In words. The threshold of a house belongs to the ground before it, and some ground has no name of its own.
+	var id := w.campus.zone_id(w.player.pos)
+	var place := ""
+	for q: Dictionary in w.campus.data.places:
+		if q.id == _my_place:
+			place = q.name
+	if id == "campus":
+		return Words.fill(Words.MAP.beside, place)
+	return place if id.ends_with("_yard") and w.campus.indoor(w.player.pos) else w.campus.zone_name(id)
 
 
 func _plan(pen: UiPen, x: int, y: int) -> void:
@@ -359,7 +387,7 @@ func _plan(pen: UiPen, x: int, y: int) -> void:
 			if s.kind == "page":
 				var r: Rect2i = s.r
 				pen.tape(r.position.x, r.position.y, r.size.x, r.size.y, "yellow" if is_on(s.id) else "cream", 6)
-				pen.middle(Words.MAP.west if _east else Words.MAP.east, r.get_center().x, r.position.y + 3, UiLook.INK1)
+				pen.middle((Words.MAP.west if s.id == "page:w" else Words.MAP.east)[s.to], r.get_center().x, r.position.y + 3, UiLook.INK1)
 	for m: Array in _marks:
 		var p: Vector2 = o + m[1] * k
 		if m[2] == _level and _inside(p, 6.0):
@@ -418,7 +446,9 @@ func _far_names(pen: UiPen, o: Vector2) -> void:
 		var mid := o + Vector2(q.x + q.w * 0.5, q.y + q.h * 0.5) * 2.0
 		if q.id == "old":                # its rooms are small and well known, so it is named at the edge
 			mid = o + Vector2(q.x + q.w * 0.5, 40.5) * 2.0
-		if not _inside(mid, 16.0 if q.id != "main_gate" else 4.0) and not (q.id == "main_gate" and not _east):
+		elif q.id == "bell_way":         # its middle lies between two rows of houses
+			mid = o + Vector2(q.x + q.w * 0.5, 111.0) * 2.0
+		if not _inside(mid, 16.0 if q.id != "main_gate" else 4.0) and not (q.id == "main_gate" and _page == 0):
 			continue
 		if q.id in ["avenue", "stadium", "pond", "main_gate", "old"]:
 			var px: int = HAND[q.id]
@@ -437,7 +467,7 @@ func _far_names(pen: UiPen, o: Vector2) -> void:
 
 
 func _tall(id: String) -> bool:
-	return w.campus.regions.any(func(q: Dictionary) -> bool: return q.building == id and int(q.level) == _level)
+	return id == "sci" and _level == 2 or w.campus.regions.any(func(q: Dictionary) -> bool: return q.building == id and int(q.level) == _level)      # its second storey is one with the house across the bridge
 
 
 func _close_names(pen: UiPen, o: Vector2, k: int) -> void:
@@ -501,6 +531,8 @@ func _ring(pen: UiPen, o: Vector2, k: int) -> void:
 	var half := Vector2(clampf(r.size.x * k * 0.5 + 5.0, 13.0, 90.0), clampf(r.size.y * k * 0.5 + 4.0, 10.0, 60.0))
 	var win := Rect2(Vector2(base + SHOW.position), Vector2(SHOW.size))
 	if not win.grow(-4.0).intersects(Rect2(mid - half, half * 2.0)):
+		var q := mid.clamp(win.position + Vector2(11, 30), win.end - Vector2(11, 30))
+		pen.dart(q.x, q.y, mid - win.get_center(), UiLook.RED, UiLook.PAPER, 8.0 + absf(sin(t * 3.4)) * 1.5)
 		return
 	var pts := PackedVector2Array()
 	var far := TAU * 1.7 * clampf(t * 2.6 - 0.2, 0.0, 1.0)
@@ -589,7 +621,11 @@ func _side(pen: UiPen, x: int, y: int) -> void:
 	# the place under the cursor
 	var id := _kept.trim_prefix("place:") if not _near else UiFacts.place_of(w, _eye * 16.0)
 	var top := y + 27
-	pen.hand(Words.MAP_SHORT.get(id, id), x, top, UiLook.INK1, 18)
+	var title: String = Words.MAP_SHORT.get(id, "")
+	for q: Dictionary in w.campus.data.places:
+		if q.id == id and (title == "" or UiLook.hand_width(q.name, 18) < 110):
+			title = q.name
+	pen.hand(title, x, top, UiLook.INK1, 18)
 	top += 22
 	pen.box(x, top, WIDE - 4, 1, UiLook.INK4)
 	top += 5
@@ -601,6 +637,10 @@ func _side(pen: UiPen, x: int, y: int) -> void:
 			top += 16
 		elif not rooms.is_empty():
 			for s in UiLook.roll(gathered(rooms), WIDE - 4, 12).slice(0, 7 if int(n.all) == 0 and n.shut.is_empty() else 5):
+				pen.hand(s, x, top, UiLook.INK2, 12)
+				top += 15
+		elif Words.MAP_WHAT.get(id, "") != "":
+			for s in UiLook.wrap(Words.MAP_WHAT[id], WIDE - 4, 12):
 				pen.hand(s, x, top, UiLook.INK2, 12)
 				top += 15
 		if int(n.all) > 0:

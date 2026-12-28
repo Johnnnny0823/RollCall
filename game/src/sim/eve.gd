@@ -12,6 +12,7 @@ const BED := Vector2(254.6, 210.4) * T
 const BUNKS := {"cen": [Vector2(3993, 3216), 38], "man": [Vector2(3993, 3216), 16], "you": [Vector2(4205, 3216), 38], "yang": [Vector2(4205, 3216), 16]}      ## feet of the bed, px above the floor
 const COPIER := Vector2(90.1, 181.2) * T
 const WEST := 208.0 * T               ## the way to the campus
+const EAST := 322.0 * T               ## and to the new campus, where nobody is at this hour
 const SOUTH := 121.0 * T
 const NORTH := 57.5 * T
 const NEAR := 30.0
@@ -342,7 +343,7 @@ static func _hold_in(w: World) -> void:
 	var p := w.player
 	if w.campus.region_of(p.pos) != 0:
 		return
-	var in_x := maxf(p.pos.x, WEST - (4.0 * T if int(state(w).step) == MORNING else 0.0))
+	var in_x := clampf(p.pos.x, WEST - (4.0 * T if int(state(w).step) == MORNING else 0.0), EAST)
 	var at := Vector2(in_x, clampf(p.pos.y, NORTH, SOUTH))
 	if at != p.pos:
 		p.pos = at
