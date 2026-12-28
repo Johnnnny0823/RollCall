@@ -725,6 +725,31 @@ func _hands() -> Array:
 	return hud.body._hands.items.map(func(q: Dictionary) -> String: return q.icon)
 
 
+func test_first() -> void:
+	## A friend played it and walked a whole round before they noticed that there was something to do.
+	await use(World.eve(4))
+	hud.hint.learned.clear()
+	hud._talks.clear()
+	hud._drop_panel()
+	hud.top._card_t = 0.0
+	await wait(2.0)
+	check(hud.top._goal_t < 0.2 and hud.top._goal.shown < 0.05, "what the title card hides does not count as read (%.1f s)" % hud.top._goal_t)
+	check(hud.hint._now == "move", "a new game first says how to walk (%s)" % hud.hint._now)
+	await wait(1.6)
+	check(hud.top._goal.shown > 0.9 and hud.top._last_goal.begins_with("eve_book"), "then the task is there")
+	w.player.walked += 60.0
+	await wait(1.6)
+	check(hud.hint._now == "map", "then where to look it up: the map (%s)" % hud.hint._now)
+	hud.top._goal_t = 90.0
+	hud.hint.done("map")
+	await wait(1.6)
+	check(hud.hint._now == "tasks", "and the list (%s)" % hud.hint._now)
+	check(hud.top._goal.shown > 0.9, "a minute and a half later the task is still there")
+	Eve.state(w).step = Eve.BACK
+	await wait(0.5)
+	check(hud.top._last_goal.begins_with("eve_bed") and hud.top._goal.want == 1.0, "and gives way to the next one when it is done")
+
+
 func test_ext() -> void:
 	await _night()
 	hud.hint.learned.erase("ext")

@@ -138,6 +138,12 @@ func fair() -> void:
 			merry[k] = audio.voices.seen[k]
 	var band: AudioSpot = audio.places.parade
 	t.say(merry.size() >= 3 and merry.has("hawker") and band.p.playing and audio.places.beds.fair.now > 0.3, "ninety seconds of afternoon: %s; crowd at %.2f, the band at %.0f dB" % [merry, audio.places.beds.fair.now, band.p.volume_db])
+	var apart := band.p.volume_db
+	audio.places.tune = 1.5
+	t._ahead(day, 40)
+	var under := band.p.volume_db
+	t._ahead(day, 200)
+	t.say(under < apart - 25.0 and band.p.volume_db > under + 20.0, "while other music is close the band goes from %.0f to %.0f dB, and comes back to %.0f" % [apart, under, band.p.volume_db])
 	day.flags.strange = true
 	audio.places.worry(3)
 	t._ahead(day, 200)

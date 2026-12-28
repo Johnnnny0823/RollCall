@@ -1222,6 +1222,31 @@ func _log_a_day() -> void:
 		c += 3.0
 
 
+func shot_first() -> void:
+	## What somebody sees who has never played: twenty seconds into the first evening, and a minute later.
+	teach(false)
+	use(World.eve(4))
+	await play(0.4)
+	hud._talks.clear()
+	hud._drop_panel()
+	await play(12.0)
+	hud._talks.clear()
+	hud._drop_panel()
+	await still(1.0)
+	await snap("first_a")
+	w.player.walked += 60.0
+	await play(4.0)
+	hud._talks.clear()
+	hud._drop_panel()
+	await still(1.0)
+	await snap("first_b")
+	await play(60.0)
+	hud._talks.clear()
+	hud._drop_panel()
+	await still(1.0)
+	await snap("first_c")
+
+
 func shot_eve() -> void:
 	## The evening before: the sheets have their own words, and nobody is called a voice behind a door.
 	teach()

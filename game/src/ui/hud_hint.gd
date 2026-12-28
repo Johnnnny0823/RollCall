@@ -161,6 +161,14 @@ func _pick(w: World) -> String:
 	if _wait.has("alarm") and _alarm.distance_to(p.pos) < Tune.L_ALARM * 16.0 and not learned.has("alarm"):
 		return "alarm"
 	match w.phase:
+		"eve":                   # a new game begins here, so this is where the keys are learned
+			if not learned.has("move"):
+				return "move"
+			if Eve.goal(w) in ["eve_book", "eve_out"]:
+				if not learned.has("map"):
+					return "map"
+				if not learned.has("tasks"):
+					return "tasks"
 		"day":
 			if not learned.has("move"):
 				return "move"
