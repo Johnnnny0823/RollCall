@@ -388,8 +388,8 @@ static func goal_zone(w: World) -> String:
 					return (w.mates[id] as Mate).last_place
 		"go_base", "hold", "hold_later", "hold_done", "go_sleep", "wave", "roll", "eat", "plan", "free", "rest", "dusk", "door":
 			return "base"
-		"pharm", "sci", "bell":
-			return Finds.place(g)
+		"pharm", "pharm_in", "sci", "sci_duty", "bell":
+			return Finds.place(w, g.get_slice("_", 0))
 		"net_run", "net_tell":
 			return "e202"
 		"race_wait", "race_run":

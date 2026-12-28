@@ -5,7 +5,7 @@ walls cover the 16 px wide opening itself, so every record can be laid straight 
 """
 from __future__ import annotations
 
-from px import INK, Img, lerp_c, ramp, rgb, rng, shade, text
+from px import INK, Img, lerp_c, ramp, rgb, rng, shade, text, text_width
 
 PLASTER, TILE, AWN = ramp("plaster"), ramp("tile"), ramp("awning")
 TRACK, SKY, WOOD = ramp("track"), ramp("sky"), ramp("wood")
@@ -143,7 +143,7 @@ def metal_h() -> Img:
     return im
 
 
-def shutter_h() -> Img:
+def shutter_h(shop="合作社") -> Img:
     """Roller shutter: slats in guides, a lifting handle, the shop name painted on years ago."""
     im = Img(48, 32)
     im.rect(0, 0, 48, 32, shade(STEEL[0], -0.25))
@@ -152,7 +152,7 @@ def shutter_h() -> Img:
     for j in range(4, 28):
         im.hl(3, j, 42, slats[(j - 4) % 3])
     name = Img(48, 32)
-    text(name, "合作社", 6, 10, INK)
+    text(name, shop, (48 - text_width(shop)) // 2, 10, INK)
     r = rng("shutter paint")
     for j in range(32):
         for i in range(48):
@@ -762,6 +762,7 @@ def all_doors() -> dict[str, Img]:
         out[name + "_crack1"] = g[f + "_c1"]()
         out[name + "_crack2"] = g[f + "_c2"]()
         out[name + "_broken"] = g[f + "_x"]()
+    out["door_roller_h"] = shutter_h("")               # the snack shops have theirs written on the wall beside it
     out["lintel_h3"] = lintel(52, 16, False)
     out["lintel_h2"] = lintel(36, 16, False)
     out["lintel_v3"] = lintel(16, 48, True)

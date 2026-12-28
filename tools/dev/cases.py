@@ -18,7 +18,7 @@ START = {
     "save_push": "day", "save_cart": "crisis", "save_song": "crisis", "save_dawn": "dawn", "replay_keeps": "dawn", "down_retry": "crisis",
     "pause_focus": "day", "rebind": "day", "hold_toggle": "day", "cart_jam": "crisis", "table_wall": "day", "hands": "day",
     "flat_battery": "crisis", "with_nothing": "day", "left_alone": "crisis", "hurry": "day", "run_in": "day",
-    "bag_page": "day", "fight": "crisis", "shelter": "day",
+    "bag_page": "day", "fight": "dawn", "shelter": "day",
     # the days after, game/tests/play_days.gd
     "talk_box": "day", "pages": "day", "scene_gate": "day", "scene_safe": "day", "lockers": "dawn", "stash_box": "dawn", "stairs": "dawn",
     "sports_day": "day", "club_row": "day", "info_club": "dawn", "info_call": "dusk", "fan_book": "day", "bring_back": "dawn",
@@ -31,7 +31,7 @@ FROM = {"crisis": ["crisis_1"], "dawn": ["dawn_2", "crisis_1"], "dusk": ["crisis
 
 
 def run(box: str, plan: str, start: str, saves: str, no_import=True, limit=450) -> str:
-    begin = ["--eve", "--seed", "1"] if start == "eve" else ["--play", "--seed", "2" if plan == "a_all_home" else "1"] if start == "day" else ["--load", FROM[start][0].split("_")[0]]
+    begin = ["--eve", "--seed", "1"] if start == "eve" else ["--play", "--seed", "3" if plan == "a_all_home" else "1"] if start == "day" else ["--load", FROM[start][0].split("_")[0]]
     cmd = [sys.executable, "tools/dev/sbx.py", box, *(["--no-import"] if no_import else []), "--timeout", str(limit), "--", "--headless", "--fixed-fps", "60",
            "-s", "res://tests/play_keys.gd", "++", plan, *begin, "--saves", saves.replace("\\", "/"), "--unattended"]
     return subprocess.run(cmd, capture_output=True).stdout.decode("utf-8", "replace")

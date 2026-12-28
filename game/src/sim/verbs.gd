@@ -20,7 +20,7 @@ static func run(w: World, verb: String, f: Dictionary) -> void:
 			w.noise(p.pos, 3.0, "put", "player")
 			Act.start_work(w, "search", 1.5 - 0.25 * int(p.skill.hand), id.trim_prefix("s_"))
 		"pick_lock":
-			if id.begins_with("s_"):
+			if id.begins_with("s_") and not w.doors.has(id):         # a cupboard; doors of the science hall begin like that too
 				Locks.begin(w, id.trim_prefix("s_"), Items.spot_at(id.trim_prefix("s_")))
 			else:
 				Locks.begin(w, "door:" + id, (w.doors[id] as Door)._mid)

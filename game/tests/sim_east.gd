@@ -280,9 +280,19 @@ func _finds() -> void:
 	w.flags.ate = true
 	w.flags.settled = true
 	var east := w.sick.filter(func(s: Sick) -> bool: return East.here(w, s.pos))
-	ok(east.size() >= 12 and east.size() <= 16, "%d of them in the new campus on the second day" % east.size())
+	ok(east.size() >= 15 and east.size() <= 19, "%d of them in the new campus on the second day" % east.size())
 	ok(east.filter(func(s: Sick) -> bool: return s.pos.distance_to(w.anchor("h_queue")) < 90.0).size() >= 4, "four of them still in the queue for the doctor")
 	ok(east.all(func(s: Sick) -> bool: return w.fits(s.pos, s.r)), "all of them where one can stand")
+	var bare := EastLife.INSIDE.filter(func(id: String) -> bool: return not east.any(func(s: Sick) -> bool: return w.campus.in_zone(s.pos, id)))
+	ok(bare.is_empty(), "one in every large building %s" % [bare])
+	# a game of 0.6 on its second day
+	var kept := w.sick.duplicate()
+	w.sick.assign(w.sick.filter(func(s: Sick) -> bool: return not East.here(w, s.pos)))
+	w.flags.erase("east_day")
+	var again := World.from_dict(JSON.parse_string(JSON.stringify(w.to_dict())))
+	ok(again != null and again.sick.filter(func(s: Sick) -> bool: return East.here(again, s.pos)).size() >= 15, "a game from before the new campus finds them there as well")
+	w.sick.assign(kept)
+	w.flags.east_day = w.day
 	w.sick.clear()
 	var th: Thing = w.things.get("pole_1")
 	ok(th != null and w.campus.in_zone(th.pos, "pool_hall"), "the pole is by the pool")
@@ -308,16 +318,20 @@ func _finds() -> void:
 	ok(row.size() == 1 and row[0][3], "the board knows about it")
 	o.choose = "plan:pharm"
 	run(0.1)
-	ok(Story.goal(w) == "pharm" and UiFacts.goal_zone(w) == "h_1f", "it can be the plan: %s %s" % [Story.goal(w), UiFacts.goal_zone(w)])
+	ok(Story.goal(w) == "pharm" and UiFacts.goal_zone(w) == "h_exam", "it can be the plan: %s %s" % [Story.goal(w), UiFacts.goal_zone(w)])
 	place(w.player, w.anchor("exam_desk"))
 	run(0.1)
 	_tap()
 	ok(w.is_set("pharm_key"), "the key is in the desk")
+	ok(Story.goal(w) == "pharm_in" and UiFacts.goal_zone(w) == "h_pharm", "and the goal goes on: %s %s" % [Story.goal(w), UiFacts.goal_zone(w)])
 	place(w.player, w.anchor("pharm_out"))
 	run(0.1)
 	_tap()
 	run(1.2)
 	ok(not (w.doors.h_pharm as Door).latched and w.noted("pharm_open"), "and opens it")
+	run(1.0)
+	ok(w.flags.plan == "pharm", "an open door is not yet a cure")
+	w.flags.searched_med2 = true
 	run(1.0)
 	ok(w.flags.plan == "" and w.noted("plan_pharm_2"), "done")
 	ok(Days.plans(w).any(func(r: Array) -> bool: return r[0] == "plan:sci"), "then the science hall is on the board")
@@ -354,6 +368,21 @@ func _finds() -> void:
 	run(0.1)
 	_tap()
 	ok("cold_log" in talks and w.is_set("clue_cold"), "the book by the door")
+	w.flags.plan = "sci"
+	ok(Story.goal(w) == "sci_duty" and int(UiFacts.on_plan(w, UiFacts.goal_zone(w)).level) == 2, "now the office, on the second floor")
+	w.flags.plan = ""
+	Items.give(w, "pick", 1)
+	w.flags.erase("clue_cold")
+	place(w.player, (w.doors.s_office as Door)._mid + Vector2(0, 16))
+	run(0.1)
+	_tap()
+	ok(w.flags.has("lock") and w.flags.lock.id == "door:s_office", "without its key a pick opens the lock as well")
+	w.flags.erase("lock")
+	for v: String in w.player.bag.duplicate():
+		if (w.things[v] as Thing).kind == "pick":
+			w.player.bag.erase(v)
+			w.things.erase(v)
+	w.flags.clue_cold = true
 	place(w.player, (w.doors.s_office as Door)._mid + Vector2(0, 16))
 	run(0.1)
 	_tap()

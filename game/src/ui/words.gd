@@ -16,7 +16,7 @@ const BRACING := "頂住門了，放開 {use} 離開"
 const BUSY := {
 	"unlatch": "拉開門閂", "pry": "拆木板", "unlock": "開鎖", "board": "扶大西瓜上車", "bandage": "包紮", "clinic_plug": "接上電池",
 	"eat": "吃熱食", "cold": "吃冷罐頭", "sleep": "按住 {use} 躺下來", "breakfast": "吃早餐", "supplies": "把箱子搬出來",
-	"heal": "包紮", "search": "翻找", "revive": "扶人起來", "make": "動手做", "bread": "吃麵包", "lock": "撬鎖", "force": "把鎖扳開", "stash": "收進箱子",
+	"heal": "包紮", "search": "翻找", "revive": "扶人起來", "make": "動手做", "bread": "吃麵包", "yam_eat": "啃番薯", "lock": "撬鎖", "force": "把鎖扳開", "stash": "收進箱子",
 	"baby_take": "把他抱起來", "baby_soothe": "輕輕拍他", "bell": "拉繩子", "yam": "挖土", "card": "接上電池",
 }
 const BUSY_ANY := "先等一下"
@@ -404,7 +404,7 @@ const LOCK := {"left": "剩 {0} 支", "set": "開了一道", "miss": "沒對準"
 # --- the campus map -------------------------------------------------------------------------------------------------
 const MAP := {
 	"east": ["", "宿舍區 →", "新校區 →"], "west": ["← 校園", "← 宿舍區", ""], "cellar": "地下", "no_cellar": "這裡沒有地下室", "down": "在地下室",
-	"title": "校園地圖", "floor": "{0} 樓", "you": "你在{0}", "goal": "現在：", "home": "基地",
+	"title": "校園地圖", "floor": "{0} 樓", "you": "你在{0}", "beside": "{0}附近", "goal": "現在：", "home": "基地",
 	"people": "同伴最後的消息", "with": "在你旁邊", "legend": "記號", "ring": "現在的目標", "tick": "翻過了", "lock": "試過，鎖著", "stairs": "樓梯", "door": "門",
 	"searched": "翻過 {0}／{1} 處", "rooms": "這層有", "shut": "鎖著：{0}", "here": "{0}最後在這裡", "single": "這裡沒有 {0} 樓", "near": "看近一點", "far": "看全部",
 	"move": "移動", "pick": "選地方", "level": "樓層", "close": "收起來", "up": "在 {0} 樓", "bed": "把嬰兒放這裡",
@@ -413,6 +413,14 @@ const MAP := {
 const MAP_SHORT := {
 	"teach": "教學大樓", "union": "活動中心", "biz": "商學院", "ee": "電學大樓", "lib": "圖書館", "sport": "體育中心", "old": "舊校區", "stadium": "大操場",
 	"avenue": "向陽大道", "pond": "荷花池", "main_gate": "正門", "dorm": "洛克齋",
+	"ducks": "鴨寮", "pool": "游泳館", "nteach": "新教學樓", "sci": "生科館", "health": "健康中心", "common": "共同大樓", "snack": "小吃部", "lit": "文學院",
+	"glass1": "溫室 1", "glass2": "溫室 2", "lake": "鴨母池", "bell_way": "鐘大道", "farm": "實驗田",
+}
+## What there is to say about a place that has no rooms.
+const MAP_WHAT := {
+	"lake": "池邊水淺，走得過去，但是走不快。兩座橋通到湖心亭。", "bell_way": "點名鐘在路中間。", "farm": "玉米田裡蹲下，外面看不到人。",
+	"glass1": "一間大溫室，兩排苗床。", "glass2": "一間大溫室，兩排苗床。", "ducks": "養鴨的小屋。",
+	"stadium": "", "pond": "", "avenue": "", "main_gate": "",
 }
 
 ## Things and recipes that Lines may not describe yet.

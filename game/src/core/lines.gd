@@ -6,6 +6,7 @@ extends RefCounted
 const NAMES := {"cen": "李晨恩", "you": "李幹機", "man": "大西瓜", "player": "雪諾", "yang": "揚塵家", "huang": "黃羌登", "qian": "千咚咚", "wei": "阿偉", "su": "蘇同學", "zhan": "老詹", "liao": "料子嫌", "ke": "科承佑", "niao": "尿沐風", "jiahao": "嘉豪", "manga": "漫畫通", "believer": "發傳單的人", "warden": "舍監", "teacher": "班導", "yandere": "常幫忙的同學", "magician": "魔術社社長", "net_head": "棕熊", "dance_head": "熱舞社社長", "go_head": "圍棋社社長", "chess_head": "象棋社社長", "cheer": "啦啦隊隊長", "runner_head": "田徑隊隊長", "seven": "七號", "caller": "司儀", "washer": "洗手的人", "viewer": "看電視的同學", "sick206": "發燒的同學", "guard_day": "警衛", "pa": "校園廣播", "guard": "林伯", "girl": "黃外套女生", "zhe": "阿哲", "stu_a": "阿妤", "stu_b": "阿凱", "stu_c": "小昀", "voice": "門後的聲音", "suit": "許先生"}
 
 const SAY := {
+	"far_home": "從新校區走回教室要兩分鐘。想在天黑前到，差不多該走了。", "far_run": "再不走就來不及了。用跑的。",
 	"door_worn": "教室的門被撞鬆了。天黑前要釘木板，或用桌子擋住。",
 	# --- 揚塵家 signs when somebody can see it, and writes a message when nobody can ---
 	"yang_arrived": "（敲兩下桌子：到。）", "yang_home": "（比了比教室的方向，點頭。）", "yang_hurt": "（甩開那隻手，退了兩步。）", "yang_flee": "（訊息）有人追我。我先躲。",
@@ -200,7 +201,7 @@ const GOAL := {
 	"help_cen": "李晨恩倒下了，去扶他起來", "help_you": "李幹機倒下了，去扶他起來", "help_man": "大西瓜倒下了，去扶他起來",
 	"supplies": "把合作社的補給箱搬回教室", "find_cen": "去找李晨恩", "find_you": "去找李幹機", "find_man": "去找大西瓜",
 	"look_gate": "東校門有怪聲，過去看看", "panic": "快跑，離校門遠一點", "gear": "去體育中心更衣室撬置物櫃，找護片", "lab": "去電學大樓 2 樓看看那盞燈", "pals": "去健身房和音樂教室，把朋友接回來", "pals_qian": "去音樂教室，把千咚咚接回來", "pals_huang": "去健身房，把黃羌登接回來", "net_run": "頂住機房的門，等它連上", "net_tell": "過去看棕熊的螢幕", "net": "去電學大樓 2 樓的機房找棕熊",
-	"pharm": "去健康中心，找藥房的鑰匙", "sci": "去生命科學館，看誰來過冷藏室", "bell": "去鐘大道敲點名鐘，把他們叫到鐘下",
+	"pharm": "去健康中心，找藥房的鑰匙", "pharm_in": "打開藥房，找藥帶回去", "sci": "去生命科學館，看誰來過冷藏室", "sci_duty": "去生科系辦公室，看牆上的值班表", "bell": "去鐘大道敲點名鐘，把他們叫到鐘下",
 	"door": "把教室的門釘牢或擋住", "rest": "到睡墊躺下等天黑", "free": "看黑板，還可以再選一件事", "dusk": "快天黑了，回教室關門",
 	"wave": "守住教室的門，別出聲", "hold_later": "把門關好，他們晚上會來", "hold_done": "守住了，到睡墊躺下等天亮", "go_sleep": "他們散開了，小心走回教室躺下",
 }
@@ -297,8 +298,8 @@ const PLAN := {
 	"find": "去找{0}", "find_note": "最後消息在{0}", "supplies": "搬補給", "supplies_note": "合作社還有一箱，推車載得動", "supplies_done": "已經搬回來了", "supplies_out": "箱子在{0}，還沒搬回來",
 	"gear": "做護具", "gear_note": "護片在體育中心更衣室的置物櫃", "gear_done": "已經做好了", "lab": "去看電學大樓的燈", "lab_note": "昨天半夜，2 樓還有一盞燈亮著",
 	"lab_done": "裡面的人叫阿哲", "lab_gone": "昨晚那盞燈滅了", "net": "去電學大樓的機房", "net_note": "2 樓，棕熊被鎖在裡面", "net_done": "專線接通了", "pals": "去接走散的朋友", "pals_note": "黃羌登在健身房，千咚咚在音樂教室", "pals_qian": "剩千咚咚，在音樂教室", "pals_huang": "剩黃羌登，在健身房", "pals_done": "兩個都到教室了", "door": "補門", "door_note": "兩扇門都要釘木板，或用桌子擋住", "door_done": "兩扇門都補好了",
-	"pharm": "去健康中心找藥", "pharm_note": "宿舍東邊的新校區。藥房鎖著，鑰匙應該在診間", "pharm_done": "藥房打開了",
-	"sci": "去生命科學館查清楚", "sci_note": "冷藏室的紀錄，和二樓辦公室的值班表", "sci_done": "兩張紙都看過了",
+	"pharm": "去健康中心找藥", "pharm_note": "宿舍東邊的新校區。藥房鎖著，鑰匙應該在診間", "pharm_half": "鑰匙拿到了。藥房在同一條走廊的最裡面", "pharm_done": "藥拿到了",
+	"sci": "去生命科學館查清楚", "sci_note": "都在二樓：冷藏室的紀錄，和系辦公室的值班表", "sci_half": "冷藏室看過了。剩同一層系辦公室的值班表", "sci_done": "兩張紙都看過了",
 	"bell": "敲點名鐘", "bell_note": "一天一次。新校區的都會往鐘走，別的地方就空了", "bell_done": "敲過了，明天還可以再敲",
 	"rest": "休息，等天黑", "rest_note": "躺在睡墊上等", "end": "回顧這三天", "end_note": "看完還可以繼續留下來",
 }

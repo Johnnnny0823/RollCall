@@ -40,6 +40,7 @@ class Piece:
 
 class Leaf:
 	var door: Door
+	var plain := false      ## a shutter without the name of the co-op
 	var at := Vector2.ZERO
 	var tick := -9           ## when it was last drawn
 	var parts: Array[Sprite2D] = []
@@ -55,6 +56,10 @@ class Leaf:
 	var drawn := []
 	var cloth := false       ## a curtain: drawn or not, never cracked
 	var drop := 0.0          ## the leaf reaches the foot of the wall, a little below where it sorts
+
+	func face() -> String:
+		## The leaf itself; what breaks it looks alike on every shutter.
+		return "door_roller_h" if plain else full
 
 
 class Roof:
@@ -589,6 +594,7 @@ func _doors() -> void:
 		l.full = "door_%s_%s" % [def.kind, "h" if h else "v"]
 		if h and int(def.size) == 2:
 			l.full += "2"
+		l.plain = def.kind == "shutter" and String(def.id).begins_with("k_")
 		if def.kind == "curtain":
 			_curtain(l, r)
 			leaves[def.id] = l
@@ -600,7 +606,7 @@ func _doors() -> void:
 		l.at = foot
 		var on := _part(_stage, foot)
 		for i in 2 if h and def.kind != "shutter" else 1:
-			l.parts.append(_put(l.full, foot, on, mat_prop))
+			l.parts.append(_put(l.face(), foot, on, mat_prop))
 			l.marks.append(_put(l.full + "_crack1", foot, on, mat_prop))
 		if l.full in ["door_slide_h", "door_slide_v"]:
 			l.nailed = "plank_h" if h else "plank_v"
@@ -855,7 +861,7 @@ func _show_doors(dt: float) -> void:
 				part = Rect2(0, l.size.y - show, l.size.x, show)
 				at = Vector2(-l.size.x * 0.5, -l.size.y)
 			at.y += l.drop
-			art.crop(s, l.full, part, (at + jolt).round())
+			art.crop(s, l.face(), part, (at + jolt).round())
 			if m.visible:
 				art.crop(m, l.full + crack, part, (at + jolt).round())
 			m.position = foot + Vector2(0, 0.1)

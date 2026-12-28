@@ -848,5 +848,5 @@ static func goal(w: World) -> String:
 				return "net_run"
 			if plan == "pals" and Pals.at_home(w, "huang") != Pals.at_home(w, "qian"):
 				return "pals_qian" if Pals.at_home(w, "huang") else "pals_huang"
-			return plan if plan in ["supplies", "gear", "lab", "net", "pals", "door", "rest", "pharm", "sci", "bell"] else "find_" + plan
+			return plan if plan in ["supplies", "gear", "lab", "net", "pals", "door", "rest"] else (Finds.goal(w, plan) if plan in Finds.LINES else "find_" + plan)
 	return ""

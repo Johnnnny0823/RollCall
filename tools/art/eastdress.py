@@ -114,7 +114,7 @@ def swimming() -> None:
     r.grid("bleacher", (8, 13, 18, 23, 28, 33, 38, 43, 48), (2.6,))
     for x in (3.0, 57.4):
         r.put("bench", x, 21.6)
-    r.grid("start_block", (6.0,), (9.6, 11.6, 13.6, 15.6, 17.6, 19.6)), r.put("guard_chair", 30.4, 21.6), r.put("board_rack", 3.0, 7.4), r.hang(("ring_hook", 2.4), ("swim_pole", 28.0), ("ring_hook", 57.6)), r.put("whiteboard", 52.6, 1.6), r.put("yoga_mats", 55.6, 2.4), r.put("bins", 2.4, 1.2), r.put("floodlight", 1.6, 5.0), r.put("floodlight", 58.4, 5.0), r.put("wet_sign", 35.6, 21.0), r.put("bag_lost", 26.2, 21.8)
+    r.grid("start_block", (6.0,), (9.6, 11.6, 13.6, 15.6, 17.6, 19.6)), r.put("guard_chair", 30.4, 21.6), r.put("board_rack", 3.0, 7.4), r.hang(("ring_hook", 2.4), ("ring_hook", 28.0), ("ring_hook", 57.6)), r.put("whiteboard", 52.6, 1.6), r.put("yoga_mats", 55.6, 2.4), r.put("bins", 2.4, 1.2), r.put("floodlight", 1.6, 5.0), r.put("floodlight", 58.4, 5.0), r.put("wet_sign", 35.6, 21.0), r.put("bag_lost", 26.2, 21.8)
     for rid in ("pool_men", "pool_women"):
         r = R(rid, (6.4, 3.0, WHITE, 0.56, 130))
         r.lamp(6.4, 9.0, WHITE, 0.48)
@@ -305,7 +305,7 @@ def streets(D) -> None:
         lantern(D, 396.6, y), lantern(D, 404.4, y)
     for x, y in ((394.0, 86.6), (407.0, 86.6), (394.0, 95.4), (407.0, 95.4)):
         put("bench", x, y, True)
-    for x in (333, 349, 379, 412, 427, 445, 459, 476, 492, 506):
+    for x in (333, 349, 379, 412, 424, 445, 458, 480, 492, 506):          # none of them in front of a name
         lantern(D, x, 81.9)
     for x in (346, 356, 377, 384, 415, 421, 441, 449, 477, 485, 503):
         put("flower_bed", x, 81.7, True)
@@ -324,6 +324,13 @@ def streets(D) -> None:
         put(n, x, 123.3, True)
     for x in (336, 352, 372, 412, 440, 462, 482, 502):
         lantern(D, x, 57.0)
+    # and what was left on the way to the new campus: the shuttle bus, a half closed lane, bicycles somebody ran into
+    put("road_sign_e", 213.6, 57.4, True), put("road_sign_e", 284.6, 57.4, True)
+    put("bus", 239.0, 55.7, True), put("bus_stop", 234.8, 57.6, True)
+    put("barricade_a", 264.4, 51.4, True), put("cone", 261.4, 51.8, True), put("cone", 267.6, 52.2, True), put("cone", 268.6, 54.0, True), put("tent_folded", 263.4, 57.7, True)
+    put("suitcase", 244.6, 57.2, True, late=True), put("bag_lost", 236.6, 53.6, late=True), put("bag_lost", 304.6, 52.2, late=True)
+    put("bike_fallen", 303.0, 53.8, late=True), put("bike_fallen", 306.4, 52.8, late=True), put("bike_fallen", 308.8, 54.4, late=True)
+    put("road_sign_w", 325.4, 57.4, True), put("road_sign_w", 408.4, 119.2, True)
     put("roll_bell", E.BELL[0], E.BELL[1], own="roll_bell", id="roll_bell")
     lantern(D, 395.0, 91.6), lantern(D, 406.0, 91.6)
     for n in E.CORN:                                # rows of corn: nobody bumps into them, a crouching person cannot be seen in them
@@ -333,7 +340,7 @@ def streets(D) -> None:
                 if D.C.floor[y + j][x + 2 * i] == "Y" and D.C.floor[y + j][x + 2 * i + 1] == "Y" and (i * 7 + j * 5) % 13:
                     put("corn_a" if (i + j) % 2 else "corn_b", x + 2 * i + 1 + (0.3 if j % 2 else 0), y + j + 0.9, True)
     # the farm: a shed's worth of tools at the head of the road
-    for x, y in ((409.8, 104.0), (410.4, 112.6), (424.0, 104.6), (431.6, 102.0), (437.6, 101.4), (506.8, 92.0), (507.0, 100.6), (507.0, 111.0), (446.0, 119.4), (466.6, 119.6)):
+    for x, y in ((409.8, 104.0), (410.4, 112.6), (424.0, 104.6), (431.6, 102.0), (437.6, 101.4), (506.8, 92.0), (507.0, 111.0), (446.0, 119.4), (466.6, 119.6)):
         put("camphor" if int(x) % 2 else "pine", x, y, True)
     put("crates", 449.0, 113.0, True), put("water_tank", 449.4, 117.4, True), put("bench", 483.4, 101.0, True)
     flo("leaves", 409, 101, 40 * 16, 18 * 16, 160)

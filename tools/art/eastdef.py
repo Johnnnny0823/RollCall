@@ -138,12 +138,13 @@ def teaching(C) -> None:
     C.chamber("n201", "新 201 教室", 342, 134, 17, 8, "k")
     C.chamber("n2_hall", "新教學樓 2 樓樓梯間", 360, 134, 12, 8, "t")
     C.chamber("n202", "新 202 語言教室", 373, 134, 16, 8, "o")
-    C.chamber("n_2f", "新教學樓二樓走廊", 329, 145, 60, 4, "t")
+    C.chamber("n_2f", "新教學樓 2 樓走廊", 329, 145, 60, 4, "t")
     C.carve(360, 142, 12, 3, "t")
     C.door("n_proj", "放映室門", "h", 336, 142, 2)
     C.door("n201", "新 201 教室門", "h", 354, 142, 2)
     C.door("n202", "新 202 教室門", "h", 376, 142, 2)
     C.chamber("skyway", "空橋", 390, 145, 16, 4, "t")
+    C.fill(390, 131, 16, 10, C.VOID, "x")           # no storey behind the bridge: one looks into the crowns of the trees
     C.door("sky_w", "空橋西門", "v", 389, 145, 3, "open", kind="metal", hp=140)
     C.door("sky_e", "空橋東門", "v", 406, 145, 3, kind="metal", hp=140)
     for wx in (331, 340, 349, 361, 371, 380, 391, 398):
@@ -153,7 +154,7 @@ def teaching(C) -> None:
     C.chamber("n302", "自學中心", 349, 158, 10, 8, "l")
     C.chamber("n3_hall", "新教學樓 3 樓樓梯間", 360, 158, 12, 8, "t")
     C.chamber("n303", "廣播社", 373, 158, 16, 8, "o")
-    C.chamber("n_3f", "新教學樓三樓走廊", 329, 169, 60, 4, "t")
+    C.chamber("n_3f", "新教學樓 3 樓走廊", 329, 169, 60, 4, "t")
     C.carve(360, 166, 12, 3, "t")
     C.door("n301", "新 301 教室門", "h", 341, 166, 2)
     C.door("n302", "自學中心門", "h", 353, 166, 2)
@@ -181,10 +182,10 @@ def science(C) -> None:
     for wx in (411, 419, 439, 448):
         C.window("h", wx, 77, 7)
     C.chamber("s201", "培養室", 407, 134, 14, 8, "f")
-    C.chamber("s2_hall", "生命科學館 2 樓樓梯間", 422, 134, 12, 8, "t")
+    C.chamber("s2_hall", "生科館 2 樓樓梯間", 422, 134, 12, 8, "t")
     C.chamber("s_cold", "冷藏室", 435, 134, 9, 8, "u")
     C.chamber("s_office", "生科系辦公室", 445, 134, 10, 8, "o")
-    C.chamber("s_2f", "生命科學館二樓走廊", 407, 145, 48, 4, "t")
+    C.chamber("s_2f", "生科館 2 樓走廊", 407, 145, 48, 4, "t")
     C.carve(422, 142, 12, 3, "t")
     C.door("s201", "培養室門", "h", 416, 142, 2)
     C.door("s_cold", "冷藏室門", "h", 438, 142, 3, latch="card", kind="metal", hp=180)
@@ -289,8 +290,9 @@ def farm(C) -> None:
 
 def zones(C) -> None:
     for z in (("lake", "鴨母池", 325, 0, 119, 50), ("pool_front", "游泳館前", 444, 0, 67, 50), ("east_road_n", "環校北路", 325, 47, 186, 11),
-              ("bell_way", "鐘大道", 392, 56, 17, 66), ("n_yard", "新教學樓前", 325, 56, 67, 30), ("sci_yard", "生命科學館前", 409, 56, 102, 30),
-              ("common_yard", "小吃部前", 325, 86, 67, 36), ("farm", "實驗田", 409, 86, 102, 36), ("east_road_s", "環校南路", 325, 119, 186, 8)):
+              ("bell_way", "鐘大道", 392, 56, 17, 66), ("n_yard", "新教學樓前", 325, 56, 67, 30), ("sci_yard", "生命科學館前", 409, 56, 50, 30), ("health_yard", "健康中心前", 459, 56, 52, 30),
+              ("common_yard", "小吃部前", 325, 86, 67, 36), ("farm", "實驗田", 409, 86, 102, 36), ("east_road_s", "環校南路", 325, 119, 186, 8),
+              ("east_road_n", "環校北路", 205, 47, 120, 9)):              # behind the dormitory, where nothing had a name yet
         C.zone(*z)
 
 

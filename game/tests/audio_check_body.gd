@@ -186,7 +186,7 @@ func cases() -> Dictionary:
 		"swing_hit": _kinds(Items.WEAPON.keys(), {"dir": Vector2.RIGHT, "n": 1, "weak": false}) + [{"dir": Vector2.RIGHT, "kind": "bat", "n": 2, "weak": true}],
 		"sick_hit": [{"n": 1, "dir": Vector2.RIGHT, "left": 0.5}, {"n": 1, "dir": Vector2.RIGHT, "left": 0.0}], "sick_down": [{"n": 1}],
 		"wear": _kinds(Items.WEAR.keys(), {"slot": "body"}), "unwear": _kinds(Items.WEAR.keys(), {"slot": "body"}), "gear_broken": [{"kind": "mop", "slot": "weapon"}, {"kind": "pad", "slot": "body"}],
-		"make_no": [{"why": "mats"}], "made": [{"id": "bandage"}, {"id": "board"}], "found": [{"id": "desk", "items": {"cloth": 2}}], "rummage": [{}],
+		"make_no": [{"why": "mats"}], "made": [{"id": "bandage"}, {"id": "board"}], "found": [{"id": "desk", "items": {"cloth": 2}}], "rummage": [{}], "creak": [{}], "roll_bell": [{"n": 0}], "cold_beep": [{}],
 		"xp": [{"n": 3, "why": "search"}], "level": [{"level": 2, "points": 1}], "learned": [{"id": "arm", "n": 1}], "settled": [{}], "hungry": [{"empty": false}, {"empty": true}], "munch": [{}],
 		"heal_no": [{"why": "well"}], "ring": [{}], "ring_out": [{}], "plank_broken": [{"id": "base_e"}], "pried": [{"id": "base_e"}],
 		"mate_down": [{"who": "cen"}, {"who": "man"}], "mate_silent": [{"who": "cen"}], "mate_up": [{"who": "cen"}, {"who": "you"}], "mate_dead": [{"who": "man"}],

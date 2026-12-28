@@ -103,8 +103,11 @@ static func _tiles(c: UiCanvas, campus: Campus, q: Dictionary, k: int) -> void:
 		while x < many.x:              # equal tiles in a row are one stroke
 			var i := (from.y + y) * w + from.x + x
 			var col := _tone(campus.cells[i], row[from.x + x], campus.roof[i], tone)
+			if q != campus.regions[0] and _lump(campus, q, i, x, y):
+				x += 1
+				continue
 			var n := 1
-			while x + n < many.x and _tone(campus.cells[i + n], row[from.x + x + n], campus.roof[i + n], tone) == col:
+			while x + n < many.x and _tone(campus.cells[i + n], row[from.x + x + n], campus.roof[i + n], tone) == col and not (col == WALL and q != campus.regions[0]):
 				n += 1
 			if col.a > 0.0:
 				c.rect((to.x + x) * k, (to.y + y) * k, n * k, k, col)
@@ -136,7 +139,7 @@ static func _tiles(c: UiCanvas, campus: Campus, q: Dictionary, k: int) -> void:
 	for y in many.y:
 		for x in many.x:
 			var i := (from.y + y) * w + from.x + x
-			if not _solid(campus.cells[i]):
+			if not _solid(campus.cells[i]) or q != campus.regions[0] and _lump(campus, q, i, x, y):
 				continue
 			var at := Vector2i(to.x + x, to.y + y) * k
 			if y + 1 >= many.y or not _solid(campus.cells[i + w]):
@@ -175,6 +178,19 @@ static func _tiles(c: UiCanvas, campus: Campus, q: Dictionary, k: int) -> void:
 	for p: Dictionary in campus.data.props:
 		if TREES.has(p.s) and px.has_point(Vector2(p.x, p.y)):
 			_tree(c, Vector2(p.x, p.y - 8) * s + move, TREES[p.s], k)
+
+
+static func _lump(campus: Campus, q: Dictionary, i: int, x: int, y: int) -> bool:
+	## A tile of wall with nothing but wall around it: between two houses there is no storey at all.
+	if campus.cells[i] != Campus.WALL:
+		return false
+	for dy: int in range(-1, 3):
+		for dx: int in [-1, 0, 1]:
+			if x + dx < 0 or x + dx >= int(q.w) or y + dy < 0 or y + dy >= int(q.h):
+				continue
+			if campus.cells[i + dy * campus.w + dx] != Campus.WALL:
+				return false
+	return true
 
 
 static func _tree(c: UiCanvas, at: Vector2, kind: int, k: int) -> void:

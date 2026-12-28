@@ -56,10 +56,23 @@ static func _all(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, 
 	var o := Vector2(x - left * k, y) + ((Vector2(SIZE) - tiles * k) * 0.5).floor()
 	var home := Rect2i()          # the box the ringed place is in
 	var names: Array[Rect2] = []
-	for q: Dictionary in w.campus.data.places:
+	var list: Array = (w.campus.data.places as Array).duplicate()       # the ringed one is named first, then the large ones
+	var mid := (ring.r as Rect2).get_center()
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ina := Rect2(a.x, a.y, a.w, a.h).has_point(mid)
+		return ina if ina != Rect2(b.x, b.y, b.w, b.h).has_point(mid) else a.w * a.h > b.w * b.h)
+	var boxes: Array[Rect2i] = []
+	for q: Dictionary in list:
 		var r := Rect2i(Rect2(o + Vector2(q.x, q.y) * k, Vector2(q.w, q.h) * k))
 		var name: String = Words.MAP_SHORT.get(q.id, q.name)
 		if q.id in ["pond", "main_gate"] or q.x < left or q.x + q.w > left + tiles.x:
+			continue
+		if q.id == "bell_way":
+			_dashed(pen, r, soft)
+			var at := o + Vector2(q.x + q.w + 22.0, 112.0) * k          # beside its lower end, where nothing else is
+			pen.hand_middle(name, at.x, at.y - 5, ink, 9)
+			var half := UiLook.hand_width(name, 9) / 2.0
+			names.append(Rect2(at.x - half - 1, at.y - 6, half * 2.0 + 2, 12))
 			continue
 		if q.id in ["avenue", "stadium"]:
 			if q.id == "avenue":                 # too narrow at this size to carry its name
@@ -70,14 +83,21 @@ static func _all(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, 
 			continue
 		var short := UiLook.hand_width(name, 9) + 5 - r.size.x
 		if short > 0:
-			r = r.grow_individual(short / 2, 0, (short + 1) / 2, 0)
+			var wider := r.grow_individual(short / 2, 0, (short + 1) / 2, 0)
+			if boxes.any(func(b: Rect2i) -> bool: return b.intersects(wider)):
+				name = ""
+			else:
+				r = wider
+		boxes.append(r)
 		pen.edge(r.position.x, r.position.y, r.size.x, r.size.y, ink)
 		pen.box(r.position.x + 1, r.end.y, r.size.x, 1, Color(ink, 0.4))
+		if r.has_point(Vector2i(o + mid * k)):
+			home = r
+		if name == "":
+			continue
 		pen.hand_middle(name, r.get_center().x, r.get_center().y - 5, ink, 9)
 		var long := UiLook.hand_width(name, 9)
 		names.append(Rect2(r.get_center().x - long / 2.0 - 1, r.get_center().y - 6, long + 2, 12))
-		if r.has_point(Vector2i(o + (ring.r as Rect2).get_center() * k)):
-			home = r
 	var c := o + (ring.r as Rect2).get_center() * k
 	var half := Vector2(UiLook.icon_size("ui_circle")) / 2.0
 	c = c.clamp(Vector2(x, y) + half - Vector2(5, 5), Vector2(x, y) + Vector2(SIZE) - half + Vector2(5, 5)).round()

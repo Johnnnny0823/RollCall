@@ -107,7 +107,7 @@ def material(x: int, y: int) -> str:
     if x < OW and y < OH and not (GAP[0] <= x < GAP[0] + GAP[2] and GAP[1] <= y):
         return ""
     if f == "x":
-        return "trees" if CODE[y, x] in (C.VOID, C.TALL, C.LOW) and y < GROUND + 4 else ""
+        return "trees" if CODE[y, x] in (C.VOID, C.TALL, C.LOW) and (y < GROUND + 4 or 390 <= x < 406 and y < 141) else ""     # and behind the bridge
     if f == "d":
         return "d"
     b, storey = WL.home_of(x, y)

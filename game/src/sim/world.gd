@@ -772,6 +772,7 @@ static func from_dict(d: Dictionary) -> World:
 		for b: Body in w.bodies():
 			if not w.fits(b.pos, b.r):
 				b.pos = w.campus.open_near(b.pos, b.r)
+	EastLife.late(w)
 	w._after_load()
 	w._slow_t = float(d.get("slow_t", 0.0))
 	w._seen_spots.assign(Array(Pack.points(d.get("spots", []))))

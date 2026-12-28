@@ -705,7 +705,7 @@ def outside(D) -> None:
         put(n, x, 59.4, True)
     for x in (219, 236, 258, 276, 298, 316):
         lantern(x, 57.0)
-    for x, n in ((218, "car_a"), (227, "car_b"), (250, "car_a"), (281, "car_b"), (290, "car_a")):
+    for x, n in ((218, "car_a"), (227, "car_b"), (251, "car_a"), (281, "car_b"), (290, "car_a")):
         put(n, x, 55.9, True)
     for x in (226.0, 293.0):
         put(("car_a", "car_b")[x > 260], x, 123.3, True)

@@ -439,7 +439,31 @@ func shot_east() -> void:
 	await still(0.3)
 	await _panel("tasks", "")
 	await snap("tasks_four")
+	hud.back()
+	await still(0.3)
 	Scenes.four = false
+	w.day = 2
+	w.flags.ate = true
+	w.flags.planned = true
+	for q: Array in [["pharm", "", "place:health"], ["pharm", "pharm_key", "place:lake"], ["sci", "searched_med1", "place:farm"], ["sci", "clue_cold", "place:sci"], ["bell", "clue_duty", "place:bell_way"]]:
+		w.flags.plan = q[0]
+		if q[1] != "":
+			w.flags[q[1]] = true
+		w.player.pos = Vector2(474.0, 76.0) * 16.0 if q[0] != "bell" else Vector2(502.0, 71.4) * 16.0
+		hud.toggle_map()
+		await still(0.7)
+		hud.panel.focus(q[2])
+		hud.panel.moved()
+		await still(0.5)
+		await snap("goal_%s_%s" % [q[0], q[2].get_slice(":", 1)])
+		hud.back()
+		await still(0.3)
+		await _panel("tasks", "")
+		hud.panel.focus("plan:" + String(q[0]))
+		await still(0.2)
+		await snap("tasks_%s_%s" % [q[0], q[2].get_slice(":", 1)])
+		hud.back()
+		await still(0.3)
 
 
 func shot_bear() -> void:

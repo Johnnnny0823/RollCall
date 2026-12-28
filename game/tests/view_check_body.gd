@@ -255,7 +255,7 @@ func things() -> void:
 			turns[snappedf(arm.fist.rotation, 0.1)] = true
 			w.player.swing_t -= Tune.DT
 		w.player.swing_t = 0.0
-		if turns.size() < (3 if k == "spear" else 10):
+		if turns.size() < (3 if k in ["spear", "pole"] else 10):
 			odd.append("%s swings through %d angles" % [k, turns.size()])
 		w.player.gear.weapon = ""
 		w.things.erase(th.id)

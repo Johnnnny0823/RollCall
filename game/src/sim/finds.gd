@@ -11,6 +11,7 @@ const BEEP := 2.4            ## while its door stands open
 const L_BEEP := 9.0
 const SEEN := {"cold_log": "clue_cold", "duty_torn": "clue_duty"}
 const ROOM := {"prof_phone": "prof_room"}
+const SHELVES := ["med1", "med2", "med3"]
 
 
 static func step(w: World) -> void:
@@ -148,12 +149,12 @@ static func _truth(w: World) -> void:
 # --------------------------------------------------------------------------
 static func finished(w: World, k: String) -> bool:
 	match k:
-		"pharm":
-			return not (w.doors.h_pharm as Door).latched
+		"pharm":             # an open door heals nobody
+			return SHELVES.any(func(id: String) -> bool: return w.is_set("searched_" + id))
 		"sci":
 			return w.is_set("clue_cold") and w.is_set("clue_duty")
 		"bell":
-			return w.noted("rang_bell")
+			return East.rung(w)
 	return false
 
 
@@ -163,9 +164,20 @@ static func line(w: World) -> Array:
 	for k: String in LINES:
 		if not finished(w, k) or k == LINES.back():
 			var over := finished(w, k)
-			return ["plan:" + k, p[k], p[k + "_done"] if over else p[k + "_note"], not over, place(k)]
+			var note := "_done" if over else ("_half" if goal(w, k) != k else "_note")
+			return ["plan:" + k, p[k], p[k + note], not over, place(w, k)]
 	return []
 
 
-static func place(k: String) -> String:
-	return {"pharm": "h_1f", "sci": "s_hall", "bell": "bell_way"}[k]
+static func goal(w: World, k: String) -> String:
+	## The one-line objective changes with what has been done on the way.
+	match k:
+		"pharm":
+			return "pharm_in" if w.is_set("pharm_key") or not (w.doors.h_pharm as Door).latched else k
+		"sci":
+			return "sci_duty" if w.is_set("clue_cold") and not w.is_set("clue_duty") else k
+	return k
+
+
+static func place(w: World, k: String) -> String:
+	return {"pharm": "h_exam", "pharm_in": "h_pharm", "sci": "s_cold", "sci_duty": "s_office", "bell": "bell_way"}[goal(w, k)]

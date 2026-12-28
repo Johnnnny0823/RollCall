@@ -117,7 +117,7 @@ FOUND = ["mop", "bat", "spike", "spear", "sleeve", "pad", "pack", "cloth", "tape
 
 
 def wanted() -> list[str]:
-    n = [d + s for d in DOORS for s in ("", "_crack1", "_crack2", "_broken")] + ["lintel_h3", "lintel_h2", "lintel_v3"]
+    n = [d + s for d in DOORS for s in ("", "_crack1", "_crack2", "_broken")] + ["door_roller_h", "lintel_h3", "lintel_h2", "lintel_v3"]
     n += ["mark_hear", "mark_seen", "mark_ask"]
     for stem, k in (("note", 4), ("confetti", 4), ("leaf", 4), ("splinter", 4), ("glass", 4), ("spark", 4), ("drop", 3), ("moth", 2)):
         n += [f"{stem}{i}" for i in range(k)]

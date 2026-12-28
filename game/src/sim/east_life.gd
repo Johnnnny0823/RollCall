@@ -4,8 +4,9 @@ extends RefCounted
 ## what is left of them afterwards. Dice of its own, so that nothing on the other side of the dormitories changes.
 
 const LATE := 15.0           ## seconds after the gate until the bell means anything to them: it is a long way off
-const FIRST := 6             ## infected on the first evening are FIRST + MORE, and MORE more with every day
+const FIRST := 9             ## infected on the first evening are FIRST + MORE, and MORE more with every day
 const MORE := 4
+const INSIDE := ["h_ward", "pool_hall", "glass1", "n_big", "s101", "l_read", "h_1f"]      ## every morning one is in each of these, so that no building is only furniture
 const QUEUE := 4             ## of the second day's, that many still stand where they waited for the doctor
 ## who stands in which part of the list of places (tools/art/eastdef.py, STAND)
 const KINDS := [[7, ["any", "parent", "elder", "any"]], [15, ["any", "any", "alumni"]], [24, ["elder", "any", "parent", "elder"]], [29, ["athlete"]], [99, ["any", "alumni", "press"]]]
@@ -58,13 +59,19 @@ static func overnight(w: World) -> void:
 		if s.hp > 0.0 and s.delay <= 0.0 and East.here(w, s.pos):
 			n += 1
 	var roam: Array = w.campus.data.get("east_roam", [])
+	w.flags.east_day = w.day
+	var rooms := INSIDE.filter(func(id: String) -> bool: return not w.sick.any(func(s: Sick) -> bool: return s.hp > 0.0 and w.campus.in_zone(s.pos, id)))
 	for i in maxi(0, FIRST + MORE * w.day - n):
 		var s := Setup._sick(w, "east", Vector2.ZERO)
 		if w.day == 2 and i < QUEUE:
 			_put(w, s, w.anchor("h_queue") + Vector2(w.rng.randf_range(-30, 30), w.rng.randf_range(-24, 24)))
 			continue
+		var room: String = "" if rooms.is_empty() else rooms.pop_front()
+		var there := roam.filter(func(q: Array) -> bool: return room == "" or w.campus.in_zone(Vector2(q[0] + 0.5, q[1] + 0.5) * 16.0, room))
+		if there.is_empty():
+			there = roam
 		for _try in 40:
-			var q: Array = roam[w.rng.randi() % roam.size()]
+			var q: Array = there[w.rng.randi() % there.size()]
 			var at := Vector2(q[0] + 0.5, q[1] + 0.5) * 16.0
 			if at.distance_to(w.player.pos) > 420.0 and not w.sick.any(func(k: Sick) -> bool: return k != s and k.pos.distance_squared_to(at) < 60.0 * 60.0):
 				_put(w, s, at)
@@ -72,6 +79,12 @@ static func overnight(w: World) -> void:
 		if s.pos == Vector2.ZERO:
 			w.sick.erase(s)
 	w.rng.state = keep
+
+
+static func late(w: World) -> void:
+	## A game begun before there was a new campus has nobody there, and the bell would call to an empty lawn.
+	if w.day >= 2 and w.phase in ["dawn", "night"] and int(w.flags.get("east_day", 0)) != w.day:
+		overnight(w)
 
 
 static func _put(w: World, s: Sick, at: Vector2) -> void:

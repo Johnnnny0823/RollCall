@@ -94,9 +94,10 @@ static func east_bell(b: Bot) -> void:
 	b.check(await b.tap("roll_bell") and await b.until(func() -> bool: return w.flags.has("bell_t"), 4.0), "the rope", w.player.busy)
 	b.check(await b.travel(w.campus.open_near(Vector2(413.0, 122.5) * 16.0), 14.0, 60.0) or w.player.hp > 0, "away from it")
 	b.check(int(w.flags.get("bell_n", 0)) >= 6, "they come", "%d of %d" % [int(w.flags.get("bell_n", 0)), before])
-	await b.wait(12.0)
-	var under := w.sick.filter(func(s: Sick) -> bool: return s.pos.distance_to(w.anchor("roll_bell")) < 130.0).size()
-	b.check(under >= 5, "and stand under it", str(under))
+	var from := w.time
+	var under := func() -> int: return w.sick.filter(func(s: Sick) -> bool: return s.pos.distance_to(w.anchor("roll_bell")) < 130.0).size()
+	await b.until(func() -> bool: return under.call() >= 5, 40.0)       # some come from the far end of the new campus
+	b.check(under.call() >= 5, "and stand under it", "%d after %.0f s" % [under.call(), w.time - from])
 	b.check(await b.travel(w.campus.open_near((w.doors.h_s as Door)._mid + Vector2(0, 40)), 20.0, 120.0), "meanwhile the way to the health centre is free", "hp %d" % w.player.hp)
 	b.check(w.noted("rang_bell") and w.player.hp > 0, "it is in the book")
 

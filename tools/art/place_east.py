@@ -6,10 +6,31 @@ from __future__ import annotations
 
 from place_dorm import CARD, CREAM, GLOW, piece, pillow
 from place_kit import (AWN, DENIM, INKR, LEAF, LED, ORG, PLASTER, RED, SKIN, SKY, STEEL, STONE, TILE, TRACK, VIO, WHITE, WOOD, Cv, box, leg, lerp_c,
-                       plate, rgb, ring, rng, screen, shade)
+                       plate, rgb, ring, rng, screen, shade, text)
 
+GREEN = rgb("#1f7a5c")
 BRONZE = rgb("#a9743a")
 MINT = rgb("#a9d3c4")
+
+
+# --------------------------------------------------------------------------
+# Road signs: which way the new campus lies, and which way back
+# --------------------------------------------------------------------------
+def road_sign(s, words, right) -> None:
+    for x in (12, 53):
+        s.rect(x, 14, 3, 32, STEEL[3]), s.vl(x, 14, 32, STEEL[5]), s.vl(x + 2, 14, 32, STEEL[1]), s.rect(x - 1, 44, 5, 2, STONE[2])
+    b = Cv(68, 46)
+    b.rect(0, 0, 68, 21, GREEN), b.frame(1, 1, 66, 19, WHITE), b.hl(0, 0, 68, shade(GREEN, 0.3)), b.hl(0, 20, 68, shade(GREEN, -0.35))
+    text(b, words, 5 if right else 25, 4, WHITE)
+    x = 48 if right else 6                                  # an arrow of its own: the letters have none that is bold enough
+    b.rect(x, 9, 13, 3, WHITE)
+    for i in range(6):
+        b.vl(x + 12 - i if right else x + i, 10 - i, 2 * i + 1, WHITE)
+    s.lay(b)
+
+
+piece("road_sign_e", 68, 46, (48, 5, 0))(lambda s: road_sign(s, "新校區", True))
+piece("road_sign_w", 68, 46, (48, 5, 0))(lambda s: road_sign(s, "舊校區", False))
 
 
 # --------------------------------------------------------------------------
