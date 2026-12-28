@@ -18,7 +18,7 @@
 
 - **0.6「社團與運動會」做完了**，第二次獨立驗收的結論是可以發布：運動會、社團攤位、資訊社與棕熊、人物的戲份。內容與結果在 `STATUS.md`，當初的決定在 `docs/NEXT.md`。
 - **0.6.0 已經上傳 GitHub**，Release `v0.6.0` 附執行檔（2026-12-28）。
-- **0.7「新校區」在分支 `v0.7-campus`**，工作資料夾 `D:\AI-Workspace\worktrees\RollCall-07`。內容在 `STATUS.md`，計畫與完成條件在 `docs/CAMPUS.md`。**使用者說 0.6 驗收過了，這個分支的 PR 才可以合併。**
+- **0.7「新校區」在分支 `v0.7-campus`**，工作資料夾 `D:\AI-Workspace\worktrees\RollCall-07`。做完了，第二次獨立驗收的結論是可以發布，還沒匯出成執行檔。內容在 `STATUS.md`，計畫在 `docs/CAMPUS.md`。**使用者說 0.6 驗收過了，這個分支的 PR 才可以合併。**
 - 原始碼公開在 https://github.com/Johnnnny0823/RollCall （使用者 2026-12-27 同意）。除了上面那一條，之後的推送仍要先問。
 - `scratch\RollCall\v05` 是舊的工作副本，內容已合回，之後**直接在正式專案改**。
 - 測試細節與數字在 `STATUS.md`。
