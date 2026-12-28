@@ -114,7 +114,7 @@ def swimming() -> None:
     r.grid("bleacher", (8, 13, 18, 23, 28, 33, 38, 43, 48), (2.6,))
     for x in (3.0, 57.4):
         r.put("bench", x, 21.6)
-    r.grid("start_block", (6.0,), (9.6, 11.6, 13.6, 15.6, 17.6, 19.6)), r.put("guard_chair", 30.4, 21.6), r.put("board_rack", 3.0, 7.4), r.hang(("ring_hook", 2.4), ("ring_hook", 28.0), ("ring_hook", 57.6)), r.put("whiteboard", 52.6, 1.6), r.put("yoga_mats", 55.6, 2.4), r.put("bins", 2.4, 1.2), r.put("floodlight", 1.6, 5.0), r.put("floodlight", 58.4, 5.0), r.put("wet_sign", 35.6, 21.0), r.put("bag_lost", 26.2, 21.8)
+    r.grid("start_block", (4.6,), (9.6, 11.6, 13.6, 15.6, 17.6, 19.6)), r.put("guard_chair", 30.4, 21.6), r.put("board_rack", 3.0, 7.4), r.hang(("ring_hook", 2.4), ("ring_hook", 28.0), ("ring_hook", 57.6)), r.put("whiteboard", 52.6, 1.6), r.put("yoga_mats", 55.6, 2.4), r.put("bins", 2.4, 1.2), r.put("wet_sign", 35.6, 21.0), r.put("bag_lost", 26.2, 21.8)
     for rid in ("pool_men", "pool_women"):
         r = R(rid, (6.4, 3.0, WHITE, 0.56, 130))
         r.lamp(6.4, 9.0, WHITE, 0.48)
@@ -137,8 +137,8 @@ def lecture() -> None:
         r.grid("lecture_row", (4.9, 8.95, 13.9, 17.95, 22.9, 26.95), (y,))
     r = R("n_hall", (6, 4.0, WHITE, 0.60, 150))
     r.lamp(6, 12.0, WHITE, 0.52, 140)
-    r.put("info_map", 9.0, 0.9)
-    r.put("bench", 10.0, 14.6), r.put("plant_tall", 11.2, 6.4), r.put("bins", 1.4, 14.7), r.put("notice_board", 6.4, 0.02), r.put("vending", 11.0, 1.0)
+    r.put("info_map", 8.4, 0.9)
+    r.put("bench", 10.0, 14.6), r.put("plant_tall", 11.2, 6.4), r.put("bins", 1.4, 14.7), r.put("vending", 11.0, 1.0)
     r = R("n101", (8, 4.0, WHITE, 0.58, 150))
     r.wal("blackboard", 4.4, 112, "")
     r.put("teacher_desk", 3.4, 1.9), r.grid("school_desk", (2, 4.2, 6.4, 11.4, 13.6), (3.6, 5.2, 6.8))
@@ -155,7 +155,7 @@ def upstairs() -> None:
     r = R("n202", (8, 4.0, COOL, 0.52, 150))
     r.grid("pc_desk", (2.0, 5.2, 9.2, 12.4), (3.0, 5.2)), r.put("whiteboard", 7.6, 1.0)
     r = R("n2_hall", (6, 5.4, WHITE, 0.56, 130))
-    r.put("vending", 11.1, 7.6), r.put("bench", 10.6, 5.4)
+    r.put("vending", 11.1, 7.6), r.put("bench", 10.6, 3.6)
     r = R("n_2f")
     for i in range(6):
         r.lamp(5 + i * 10, 1.4, WHITE, 0.44, 124)
@@ -257,7 +257,7 @@ def greenhouses() -> None:
         r.grid("plant_shelf", (1.6, 4.0, 6.4, 14.6, 17.0, 19.4), (1.0,)), r.grid("seed_table", (3.2, 17.8), (3.8, 6.4))
     R("glass2").put("scarecrow", 9.0, 1.2), R("glass2").put("crates", 11.6, 1.2)
     r = R("ducks", (5, 2.0, GOLD, 0.30, 90))
-    r.put("cardboard", 1.4, 1.2), r.put("cat_bowl", 6.6, 2.6)
+    r.put("cardboard", 1.4, 1.2), r.put("cat_bowl", 6.6, 2.6), r.put("duck_a", 3.4, 2.6), r.put("duck_b", 5.6, 2.0), r.put("duck_a", 7.6, 3.4)
 
 
 def lantern(D, x, y) -> None:

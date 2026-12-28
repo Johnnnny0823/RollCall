@@ -65,13 +65,18 @@ static func rung(w: World) -> bool:
 static func reach(w: World, out: Array[Dictionary]) -> void:
 	if w.player.pos.x < EDGE:
 		return
-	for f in out:                       # nobody braces a curtain
+	for i in range(out.size() - 1, -1, -1):
+		var f := out[i]
 		var d: Door = w.doors.get(f.id)
-		if d != null and f.text in ["open", "shut"]:
-			if d._kind == "curtain":
-				f.merge({"text": "drape_" + String(f.text), "hold": "", "text2": ""}, true)
-			elif roller(d):
-				f.text = "roller_" + String(f.text)
+		if d == null or not f.text in ["open", "shut", "shut_after", "shut_soon"]:
+			continue
+		if d._kind == "curtain":            # nobody braces one, and nobody draws it through the wall beside it
+			if absf(w.player.pos.x - d._mid.x) > d._rect.size.x / 2.0 + 8.0:
+				out.remove_at(i)
+			else:
+				f.merge({"text": "drape_open" if f.text == "open" else "drape_shut", "hold": "", "text2": ""}, true)
+		elif roller(d):
+			f.text = "roller_open" if f.text == "open" else "roller_shut"
 	Finds.reach(w, out)
 	if not w.flags.has("bell_t"):
 		Reach._spot(w, out, "roll_bell", "roll_bell", "bell", "bell_tied" if rung(w) else "bell", "", 0.0, 26.0)

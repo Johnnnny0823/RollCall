@@ -148,6 +148,7 @@ const GOT := "找到{0}"
 const MADE := "做好了：{0}"
 const BROKE := "{0}壞了"
 const PUT_ON := "裝備了{0}"
+const STOWED := "{0}收進背包了"
 const LEVEL_UP := "升到 {0} 級，打開背包學一樣本事"
 const LEARNED := "{0}進步了"
 
@@ -410,6 +411,7 @@ const MAP := {
 	"move": "移動", "pick": "選地方", "level": "樓層", "close": "收起來", "up": "在 {0} 樓", "bed": "把嬰兒放這裡",
 }
 ## Shorter names for a small sketch.
+const MAP_TINY := {"health": "健康"}          ## on the small sketch, when the house next door has a name as well
 const MAP_SHORT := {
 	"teach": "教學大樓", "union": "活動中心", "biz": "商學院", "ee": "電學大樓", "lib": "圖書館", "sport": "體育中心", "old": "舊校區", "stadium": "大操場",
 	"avenue": "向陽大道", "pond": "荷花池", "main_gate": "正門", "dorm": "洛克齋",

@@ -309,10 +309,10 @@ func _moved(seen: Rect2) -> bool:
 
 static func _wades(campus: Campus, p: Vector2) -> bool:
 	## In the water with both feet. On its edge the picture is already grass and stones.
-	for d: Vector2 in [Vector2.ZERO, Vector2(0, 10), Vector2(-7, 2), Vector2(7, 2)]:
-		if not campus.shallow[campus.cell_index(p + d)]:
+	for d: Vector2 in [Vector2(0, 10), Vector2(-7, 2), Vector2(7, 2)]:
+		if not campus.wet(p + d):
 			return false
-	return true
+	return campus.shallow[campus.cell_index(p)] == 1
 
 
 func _step(a: Actor, b: Body, alpha: float) -> bool:

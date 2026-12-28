@@ -32,7 +32,7 @@ static func reach(w: World, out: Array[Dictionary]) -> void:
 		if not w.is_set("dug_" + k):
 			Reach._spot(w, out, k, k, "yam", "yam", k, 2.0, 24.0)
 	if not w.is_set("pharm_key") and (w.doors.h_pharm as Door).latched:
-		Reach._spot(w, out, "exam_desk", "exam_desk", "pharm_key", "net_key", "", 2.0, 26.0)
+		Reach._spot(w, out, "exam_desk", "exam_desk", "pharm_key", "net_key", "", 2.0, 33.0)          # from either side of the desk
 	for k: String in SEEN:
 		if not w.is_set(SEEN[k]):
 			Reach._spot(w, out, k, k, "clue_east", k, k, -2.0, 28.0)

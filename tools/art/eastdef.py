@@ -309,7 +309,7 @@ def fixtures(C) -> None:
     C.locker("lk_new2", 346.6, 146, ["tape", "scrap", "bandage", "bread"], 2)
     C.locker("lk_sci1", 452.4, 74, ["plate", "alcohol", "cloth", "tape"], 2)
     c = C.cupboard
-    c("pool_kit", "cabinet", 495.4, 33, 26, 10, ["bandage", "kit", "cloth", "tape"])
+    c("pool_kit", "cabinet", 490.0, 33, 26, 10, ["bandage", "kit", "cloth", "tape"])
     c("pool_tools", "shelf_tools", 505.6, 33, 34, 10, ["scrap", "wood", "tape", "battery"])
     c("n_desk", "cabinet", 388.4, 63, 26, 10, ["tape", "cloth", "wood", "scrap"])
     c("n_club", "cabinet", 387.2, 159, 26, 10, ["battery", "tape", "scrap", "ring"])
@@ -328,7 +328,7 @@ def fixtures(C) -> None:
     c("lit_desk", "cabinet", 377.6, 108, 26, 10, ["tape", "tape", "cloth", "bandage"])
     c("ducks", "crates", 354.4, 10.2, 30, 16, ["cloth", "tape", "cloth", "wood"], False)
     c("glass", "tool_rack", 422.4, 91, 32, 8, ["scrap", "tape", "wood", "scrap"])
-    for k, x, y in (("roll_bell", BELL[0], BELL[1] + 0.4), ("exam_desk", 480.6, 66.0), ("cold_log", 440.6, 134.7), ("duty_torn", 450.0, 134.7), ("pharm_in", 503.6, 68.2),
+    for k, x, y in (("roll_bell", BELL[0], BELL[1] + 0.4), ("exam_desk", 482.75, 65.3), ("cold_log", 440.6, 134.7), ("duty_torn", 450.0, 134.7), ("pharm_in", 503.6, 68.2),
                     ("pharm_out", 503.0, 73.5), ("pool_pole", 475.0, 6.8), ("h_queue", 473.0, 66.4), ("yam_a", 459.4, 114.6), ("yam_b", 496.6, 115.4), ("yam_c", 462.4, 117.6), ("prof_phone", 374.6, 110.8)):
         C.anchor(k, x, y)
 

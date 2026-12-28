@@ -83,7 +83,7 @@ func _init() -> void:
 		"unlock": _simple, "ate": _ate, "release": _release, "door_broken": _door_broken, "door_crack": _door_crack,
 		"roll_start": _roll_start, "roll_name": _roll_name, "roll_end": _roll_end, "plan_set": _plan_set, "horn": _horn, "saved": _saved,
 		"rest_stop": _rest_stop, "loaded": _loaded,
-		"wear": _wear, "gear_broken": _broke, "make_no": _why, "heal_no": _why, "made": _made, "found": _found, "xp": _xp, "level": _level, "learned": _learned,
+		"take": _take, "wear": _wear, "gear_broken": _broke, "make_no": _why, "heal_no": _why, "made": _made, "found": _found, "xp": _xp, "level": _level, "learned": _learned,
 		"hurt": _hurt, "plank_broken": _simple, "pried": _simple, "hungry": _hungry, "settled": _settled,
 		"mate_down": _mate, "mate_silent": _mate, "mate_up": _mate, "mate_dead": _mate,
 		"dialog": _dialog, "mutter": _mutter, "caption": _caption, "scream": _scream, "far_scream": _far, "crash": _car, "car_alarm": _car, "slap": _far, "knocking": _far, "phone_ring": _far, "bell": _bell, "roll_bell": _toll, "odd": _odd, "panic": _panic,
@@ -611,6 +611,11 @@ func _rest_stop(e: Dictionary, _w: World, _v: Node) -> void:
 
 func _why(e: Dictionary, _w: World, _v: Node) -> void:
 	top.near(Lines.WHY.get(e.get("why", ""), ""))
+
+
+func _take(e: Dictionary, _w: World, _v: Node) -> void:
+	if panel == null and Items.WEAR.has(e.get("kind", "")):          # says so only when the hands are full: otherwise it is put on at once
+		top.near(Words.fill(Words.STOWED, Words.item(e.kind)[0]))
 
 
 func _wear(e: Dictionary, _w: World, _v: Node) -> void:

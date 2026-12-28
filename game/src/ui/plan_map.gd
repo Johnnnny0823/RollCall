@@ -64,7 +64,7 @@ static func _all(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, 
 	var boxes: Array[Rect2i] = []
 	for q: Dictionary in list:
 		var r := Rect2i(Rect2(o + Vector2(q.x, q.y) * k, Vector2(q.w, q.h) * k))
-		var name: String = Words.MAP_SHORT.get(q.id, q.name)
+		var name: String = Words.MAP_SHORT.get(q.id, q.name) if q.id != "glass1" else "溫室"
 		if q.id in ["pond", "main_gate"] or q.x < left or q.x + q.w > left + tiles.x:
 			continue
 		if q.id == "bell_way":
@@ -85,7 +85,9 @@ static func _all(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, 
 		if short > 0:
 			var wider := r.grow_individual(short / 2, 0, (short + 1) / 2, 0)
 			if boxes.any(func(b: Rect2i) -> bool: return b.intersects(wider)):
-				name = ""
+				name = Words.MAP_TINY.get(q.id, "")
+				if name == "" and not r.has_point(Vector2i(o + mid * k)):          # no room for its name: a sketch leaves such a house out
+					continue
 			else:
 				r = wider
 		boxes.append(r)
@@ -95,8 +97,10 @@ static func _all(pen: UiPen, w: World, x: int, y: int, ink: Color, soft: Color, 
 			home = r
 		if name == "":
 			continue
-		pen.hand_middle(name, r.get_center().x, r.get_center().y - 5, ink, 9)
 		var long := UiLook.hand_width(name, 9)
+		if r.size.y < 12:                    # too low for its name: no line of the box runs through it
+			pen.box(r.get_center().x - long / 2 - 1, r.position.y, long + 2, r.size.y + 1, UiLook.PAPER if ink != UiLook.CHALK else Color("29574e"))
+		pen.hand_middle(name, r.get_center().x, r.get_center().y - 5, ink, 9)
 		names.append(Rect2(r.get_center().x - long / 2.0 - 1, r.get_center().y - 6, long + 2, 12))
 	var c := o + (ring.r as Rect2).get_center() * k
 	var half := Vector2(UiLook.icon_size("ui_circle")) / 2.0

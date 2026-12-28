@@ -206,6 +206,8 @@ func press(s: Dictionary) -> void:
 	elif s.kind == "page":
 		_page = s.to
 		_kept = ["place:old", "place:dorm", "place:sci"][_page]
+		if not _goal.is_empty() and UiMapArt.page_of((_goal.r as Rect2).get_center().x) == _page:          # what one turned the page for
+			_kept = "place:" + UiFacts.place_of(w, (_goal.r as Rect2).get_center() * 16.0)
 		_refit()
 		focus(s.id if not find(s.id).is_empty() else ("page:w" if _page == 2 else "page:e"))
 
@@ -465,7 +467,7 @@ func _far_names(pen: UiPen, o: Vector2) -> void:
 
 
 func _tall(id: String) -> bool:
-	return w.campus.regions.any(func(q: Dictionary) -> bool: return q.building == id and int(q.level) == _level)
+	return id == "sci" and _level == 2 or w.campus.regions.any(func(q: Dictionary) -> bool: return q.building == id and int(q.level) == _level)      # its second storey is one with the house across the bridge
 
 
 func _close_names(pen: UiPen, o: Vector2, k: int) -> void:

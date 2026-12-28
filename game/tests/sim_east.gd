@@ -319,7 +319,16 @@ func _finds() -> void:
 	o.choose = "plan:pharm"
 	run(0.1)
 	ok(Story.goal(w) == "pharm" and UiFacts.goal_zone(w) == "h_exam", "it can be the plan: %s %s" % [Story.goal(w), UiFacts.goal_zone(w)])
-	place(w.player, w.anchor("exam_desk"))
+	for at: Vector2 in [Vector2(481.0, 66.0), Vector2(482.7, 67.2), Vector2(484.4, 65.2)]:
+		place(w.player, at * 16.0)
+		w.player.face = (w.anchor("exam_desk") - w.player.pos).normalized()
+		var near := Reach.list(w).map(func(q: Dictionary) -> String: return q.id)
+		ok("exam_desk" in near, "the drawer can be opened from %s: %s" % [at, near])
+	place(w.player, Vector2(484.6, 65.8) * 16.0)
+	w.player.face = Vector2.RIGHT
+	ok(not "drape0" in Reach.list(w).map(func(q: Dictionary) -> String: return q.id), "but nobody draws the curtain next door through the wall")
+	place(w.player, Vector2(482.7, 67.2) * 16.0)
+	w.player.face = Vector2.UP
 	run(0.1)
 	_tap()
 	ok(w.is_set("pharm_key"), "the key is in the desk")

@@ -234,6 +234,11 @@ func indoor(p: Vector2) -> bool:
 	return roof[cell_index(p)] == 1
 
 
+func wet(p: Vector2) -> bool:
+	## Water, whether one can stand in it or not.
+	return ground(p) in ["z", "q"]
+
+
 func ground(p: Vector2) -> String:
 	var c := cell_of(p)
 	return floor_ch[c.y][c.x]

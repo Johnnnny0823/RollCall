@@ -5,7 +5,7 @@ extends UiBit
 
 static var learned := {}
 
-const ONCE := {"tasks": 13.0, "ext": 9.0, "baby": 9.0, "fire": 6.0, "alarm": 5.0, "blind": 5.0}      ## said once: seconds after which it counts as read
+const ONCE := {"tasks": 13.0, "map": 13.0, "ext": 9.0, "baby": 9.0, "fire": 6.0, "alarm": 5.0, "blind": 5.0}      ## said once: seconds after which it counts as read
 
 const URGENT := ["strike", "shove", "revive", "blind", "baby", "fire", "fire_hold", "alarm", "ext", "lock"]
 const READ := 5.0          ## so long a note stays once it is there, unless something urgent comes up or it has been done

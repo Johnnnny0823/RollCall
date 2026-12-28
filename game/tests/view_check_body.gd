@@ -27,7 +27,7 @@ func _all() -> void:
 	view = poses.view
 	await get_tree().process_frame
 	var want := OS.get_cmdline_user_args()
-	for n: String in ["pictures", "rebind", "events", "things", "people", "roles", "regions", "scenes", "windows", "leaves", "jump", "ground", "rises", "alarms", "burnt", "pools", "bystanders", "panic", "perf", "pixels", "scroll"]:
+	for n: String in ["pictures", "rebind", "events", "things", "people", "roles", "regions", "scenes", "windows", "water", "leaves", "jump", "ground", "rises", "alarms", "burnt", "pools", "bystanders", "panic", "perf", "pixels", "scroll"]:
 		if want.is_empty() or n in want:
 			ears.heard.clear()
 			view.camera_lock = Vector2.INF
@@ -764,6 +764,20 @@ func windows() -> void:
 					blind.append(out)
 			x += 1
 		say((tried > 0 or b.id in ["ducks", "snack"]) and blind.is_empty(), "windows: %s, looked out at %d places, %d of them blind %s" % [b.id, tried, blind.size(), blind.slice(0, 5) if blind else ""])
+
+
+func water() -> void:
+	## Whoever stands in it stands in it: up to the edge of the deep part, and not on the grass beside it.
+	poses.bind(poses._day_world(985.0))
+	var w := poses.w
+	var edge := 0
+	for at: Vector2 in [Vector2(349.7, 24.4), Vector2(373.8, 11.7)]:
+		poses.place(w.player, at * 16.0, Vector2.DOWN)
+		settle(20)
+		edge += 1 if view._cast.actors["player"].sunk >= 7.0 else 0
+	poses.place(w.player, w.anchor("roll_bell") + Vector2(0, 40), Vector2.DOWN)
+	settle(20)
+	say(edge == 2 and view._cast.actors["player"].sunk == 0.0, "water: legs under the surface beside the deep part (%d of 2), and dry on land" % edge)
 
 
 func leaves() -> void:
