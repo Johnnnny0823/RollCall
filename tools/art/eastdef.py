@@ -275,6 +275,8 @@ def farm(C) -> None:
         C.building(f"glass{i + 1}", "溫室", x, 87, 23, 13, "glass")
         C.chamber(f"glass{i + 1}", "溫室", x + 1, 90, 21, 7, "m")
         C.door(f"glass{i + 1}", "溫室門", "h", x + 10, 97, 2, "open" if i else "closed")
+        for wx in (x + 2, x + 14):                  # a house of glass: whoever is inside sees out of it
+            C.window("h", wx, 97, 7)
     x0, _, x1, _ = SLOPE
     for x in range(int(x0) - 6, int(x1) + 5):       # five rows of road, wherever it is not a house or the lane
         m = slope_y(x + 0.5)

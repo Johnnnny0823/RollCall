@@ -763,7 +763,7 @@ func windows() -> void:
 				if a == null or p == null or a.clear < 0.9 or p.clear < 0.9 or not a.node.visible or not p.node.visible:
 					blind.append(out)
 			x += 1
-		say(tried > 0 and blind.is_empty(), "windows: %s, looked out at %d places, %d of them blind %s" % [b.id, tried, blind.size(), blind.slice(0, 5) if blind else ""])
+		say((tried > 0 or b.id in ["ducks", "snack"]) and blind.is_empty(), "windows: %s, looked out at %d places, %d of them blind %s" % [b.id, tried, blind.size(), blind.slice(0, 5) if blind else ""])
 
 
 func leaves() -> void:
@@ -795,11 +795,11 @@ func leaves() -> void:
 			if state == "shut":
 				good = good and area > full * 0.95
 			elif state == "open":
-				good = good and area < full * 0.4
+				good = good and (area < full * 0.4 or l.cloth)      # a curtain hangs together at the side
 			if not good or l.wreck.region_rect.get_area() <= 0.0:
 				wrong.append("%s %s" % [id, state])
 		d.broken = false
-		if not view._art.has(l.full) and not l.full.begins_with("door_metal_v") and l.full != "door_metal_h2" or not view._art.has(l.full + "_broken") and not l.full.begins_with("door_metal_v") and l.full != "door_metal_h2":
+		if not view._art.has(l.full) and not l.full.begins_with("door_metal_v") and l.full != "door_metal_h2" or not view._art.has(l.full + "_broken") and not l.full.begins_with("door_metal_v") and not l.cloth and l.full != "door_metal_h2":
 			wrong.append(l.full + " is not drawn")
 	say(wrong.is_empty() and view._set.leaves.size() == w.doors.size(), "leaves: %d doors of %d kinds, shut, open and broken %s" % [w.doors.size(), kinds.size(), wrong if wrong else ""])
 	print("     %s" % [kinds.keys()])

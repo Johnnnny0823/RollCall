@@ -26,12 +26,13 @@ START = {
     # the new campus, game/tests/play_east.gd
     "east_lake": "dawn", "east_bell": "dawn", "east_pool": "dawn", "east_pharm": "dawn", "east_sci": "dawn",
 }
+SEED = os.environ.get("RC_SEED", "3")      # of the played run the later cases start from: another one is another morning
 # start -> the saves the played run had made by then (steps/SLOT_DAY.json), the first is loaded
 FROM = {"crisis": ["crisis_1"], "dawn": ["dawn_2", "crisis_1"], "dusk": ["crisis_2", "dawn_2"], "third": ["dawn_3", "crisis_2"]}
 
 
 def run(box: str, plan: str, start: str, saves: str, no_import=True, limit=450) -> str:
-    begin = ["--eve", "--seed", "1"] if start == "eve" else ["--play", "--seed", "3" if plan == "a_all_home" else "1"] if start == "day" else ["--load", FROM[start][0].split("_")[0]]
+    begin = ["--eve", "--seed", "1"] if start == "eve" else ["--play", "--seed", SEED if plan == "a_all_home" else "1"] if start == "day" else ["--load", FROM[start][0].split("_")[0]]
     cmd = [sys.executable, "tools/dev/sbx.py", box, *(["--no-import"] if no_import else []), "--timeout", str(limit), "--", "--headless", "--fixed-fps", "60",
            "-s", "res://tests/play_keys.gd", "++", plan, *begin, "--saves", saves.replace("\\", "/"), "--unattended"]
     return subprocess.run(cmd, capture_output=True).stdout.decode("utf-8", "replace")
@@ -39,7 +40,7 @@ def run(box: str, plan: str, start: str, saves: str, no_import=True, limit=450) 
 
 def main() -> int:
     args = [a for a in sys.argv[1:] if a != "--fresh"]
-    played = os.path.join(OUT, "_played")
+    played = os.path.join(OUT, "_played" + ("" if SEED == "3" else SEED))
     os.makedirs(OUT, exist_ok=True)
     boxes = (BOX, BOX + "2", BOX + "3", BOX + "4")
     with ThreadPoolExecutor(4) as pool:

@@ -91,7 +91,15 @@ static func calm(w: World) -> bool:
 
 static func quiet(w: World) -> bool:
 	## Safe enough to stand still and talk.
-	return w.phase in ["day", "eve"] or not (w.danger_near(w.player.pos, 150.0) or w.player.hurt_t > 0.0)
+	if w.phase in ["day", "eve"]:
+		return true
+	if w.player.hurt_t > 0.0:
+		return false
+	for s in w.sick:         # one that wanders about behind a wall is no reason to hold one's tongue
+		var far := s.pos.distance_to(w.player.pos)
+		if s.delay <= 0.0 and far < 150.0 and (far < 60.0 or s.tgt == "player" or s.mode in Infected.HUNT or w.sees(w.player.pos, s.pos, false)):
+			return false
+	return true
 
 
 static func _once(w: World, key: String) -> bool:

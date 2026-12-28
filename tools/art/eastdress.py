@@ -133,7 +133,7 @@ def lecture() -> None:
     for x in (5, 15, 25):
         r.lamp(x, 4.0, WARM, 0.52, 160, 70, 52), r.lamp(x, 11.0, WARM, 0.46, 160, 70, 52)
     r.put("projector_screen", 15.0, 0.02), r.put("podium", 9.4, 2.2), r.put("teacher_desk", 20.4, 2.0), r.put("speaker_small", 7.0, 1.0), r.put("speaker_small", 23.6, 1.0)
-    for y in (5.2, 7.2, 9.2, 11.2, 13.2):
+    for y in (5.1, 7.1, 9.1, 11.1, 13.1):                    # so that the middle of a tile is free between two rows, and a way can be found there
         r.grid("lecture_row", (4.9, 8.95, 13.9, 17.95, 22.9, 26.95), (y,))
     r = R("n_hall", (6, 4.0, WHITE, 0.60, 150))
     r.lamp(6, 12.0, WHITE, 0.52, 140)

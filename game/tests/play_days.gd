@@ -671,7 +671,17 @@ static func bring_back(b: Bot) -> void:
 		await b.tap("fitness", 2.0)
 	await b.stand_off()
 	b.check(await b.go(w.campus.open_near(q.pos + Vector2(16, 8)), 10.0), "to him", "hp %d" % w.player.hp)
-	b.check(await b.until(func() -> bool: return Story.quiet(w), 20.0) and await b.reply("p_pal_huang", "pal:huang") and await b.until(func() -> bool: return Pals.state(w, "huang") == "come", 3.0), "he comes along", Pals.state(w, "huang"))
+	for _i in 4:                # with one of them standing about in the hall he only holds his breath
+		if await b.until(func() -> bool: return Story.quiet(w), 5.0) or not b.alive():
+			break
+		var close := b.threats(160.0)
+		if close.is_empty():
+			continue
+		b.say("in the way: %s %s, %.0f px" % [close[0].id, close[0].mode, close[0].pos.distance_to(w.player.pos)])
+		await b.go(close[0].pos, 34.0)
+		await b.stand_off(20.0)
+	await b.go(w.campus.open_near(q.pos + Vector2(16, 8)), 10.0)
+	b.check(Story.quiet(w) and await b.reply("p_pal_huang", "pal:huang") and await b.until(func() -> bool: return Pals.state(w, "huang") == "come", 3.0), "he comes along", Pals.state(w, "huang"))
 	await C.frames(b, 60)
 	b.check(await _bring(b, q, (w.doors.gate_s as Door)._mid + Vector2(0, 18), 400.0), "back to the south gate", "hp %d, he is %.0f px away, %s" % [w.player.hp, q.pos.distance_to(w.player.pos), Pals.state(w, "huang")])
 	b.check(await _bring(b, q, w.anchor("seat_player") + Vector2(0, 14), 160.0), "and to the classroom")
